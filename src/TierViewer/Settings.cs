@@ -25,6 +25,20 @@ public sealed class Settings
     public string TagKeys { get; set; } = Config.TagSpec;
     /// <summary>Command -> keys, only where the user changed the default.</summary>
     public Dictionary<string, List<string>> Hotkeys { get; set; } = new();
+    /// <summary>Recently opened folders and files, newest first.</summary>
+    public List<string> Recent { get; set; } = new();
+
+    public void AddRecent(IEnumerable<string> paths)
+    {
+        foreach (var p in paths.Reverse())
+        {
+            Recent.RemoveAll(r => string.Equals(r, p, StringComparison.OrdinalIgnoreCase));
+            Recent.Insert(0, p);
+        }
+        if (Recent.Count > 12) Recent.RemoveRange(12, Recent.Count - 12);
+        Save();
+    }
+
     /// <summary>Resume positions, oldest first; only the most recent are kept.</summary>
     public List<Position> Positions { get; set; } = new();
 

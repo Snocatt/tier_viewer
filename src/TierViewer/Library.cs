@@ -209,6 +209,14 @@ public sealed class Library
 
     static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Take an item out of this session's list (the file and its rating stay).</summary>
+    public void Remove(MediaItem item)
+    {
+        Items.Remove(item);
+        _pending.RemoveAll(m => m.Item == item);
+        Changed?.Invoke();
+    }
+
     /// <summary>Re-read every item's rating and tags (after tier names change).</summary>
     public void RefreshAll()
     {

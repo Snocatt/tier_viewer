@@ -88,6 +88,28 @@ public partial class MainWindow : Window
         {
             if (e.Button == WinForms.MouseButtons.Left) RunCommand("fullscreen");
         };
+        // Wheel over the video: volume. Wheel messages go to the focused window, not the one under
+        // the mouse, so catch them on the thread's message queue.
+        System.Windows.Interop.ComponentDispatcher.ThreadFilterMessage += (ref System.Windows.Interop.MSG msg, ref bool handled) =>
+        {
+            const int WM_MOUSEWHEEL = 0x020A;
+            if (handled || msg.message != WM_MOUSEWHEEL || !IsLoaded || !VideoHost.IsVisible) return;
+            if (_overlay is { IsMouseOver: true }) return; // over the fullscreen controls
+            var p = WinForms.Cursor.Position;
+            var topLeft = VideoHost.PointToScreen(new Point(0, 0));
+            var bottomRight = VideoHost.PointToScreen(new Point(VideoHost.ActualWidth, VideoHost.ActualHeight));
+            if (p.X < topLeft.X || p.X >= bottomRight.X || p.Y < topLeft.Y || p.Y >= bottomRight.Y) return;
+            int delta = (short)((msg.wParam.ToInt64() >> 16) & 0xFFFF);
+            int steps = Math.Max(1, Math.Abs(delta) / 120); // one wheel notch = 120
+            try { _mpv?.Command("add", "volume", ((delta > 0 ? 5 : -5) * steps).ToString()); } catch { }
+            if (_fullscreen) ShowOverlay();
+            handled = true;
+        };
+        // Wheel click: play / pause.
+        VideoPanel.MouseClick += (_, e) =>
+        {
+            if (e.Button == WinForms.MouseButtons.Middle) RunCommand("pause");
+        };
     }
 
     // ---------------- keys ----------------
@@ -186,7 +208,7 @@ public partial class MainWindow : Window
     /// <summary>Run a command on an item (default: the one playing).</summary>
     void RunCommand(string cmd, MediaItem? target = null)
     {
-        var item = target ?? _current;
+        var item = target ?? (cmd is "remove" or "trash" ? Playlist.FocusedItem : null) ?? _current;
         // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
         switch (cmd)
@@ -219,6 +241,56 @@ public partial class MainWindow : Window
         else if (cmd.StartsWith("rate:")) _library.Rate(item, int.Parse(cmd[5..]));
         else if (cmd.StartsWith("tag:")) _library.ToggleTag(item, cmd[4..]);
         else if (cmd == "addtag") PromptTag(item);
+        else if (cmd == "remove") RemoveItem(item, trash: false);
+        else if (cmd == "trash") RemoveItem(item, trash: true);
+    }
+
+    /// <summary>Del: take the item out of the list. Shift+Del: also send the file to the Recycle Bin.</summary>
+    async void RemoveItem(MediaItem item, bool trash)
+    {
+        if (_library == null) return;
+        bool playing = item == _current;
+        var next = playing ? NextInOrder(+1) : null;
+        if (next == item) next = null;
+        if (playing)
+        {
+            // Let go of the file before it moves.
+            try { _mpv?.Command("stop"); } catch { }
+            _current = null;
+            _library.Playing = null;
+        }
+
+        if (trash)
+        {
+            string? error = null;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                try
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.FullPath,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                    error = null;
+                    break;
+                }
+                catch (Exception ex) { error = ex.Message; await Task.Delay(200); }
+            }
+            if (error != null)
+            {
+                Osd("Could not move to the Recycle Bin: " + error);
+                if (playing) Play(item);
+                return;
+            }
+        }
+
+        // The rating stays in the database, so a file restored from the Recycle Bin keeps it.
+        _library.Remove(item);
+        Osd((trash ? "Moved to the Recycle Bin: " : "Removed from the list: ") + item.Name);
+        if (playing)
+        {
+            if (next != null && _library.Items.Contains(next)) Play(next);
+            else { UpdateInfo(); Title = "TierViewer"; }
+        }
     }
 
     void Osd(string text)
@@ -233,6 +305,27 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog { Title = "Choose a video folder" };
         if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
+    }
+
+    void FileMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender) return; // ignore the recent submenu opening
+        RecentMenu.Items.Clear();
+        foreach (var path in Settings.Current.Recent)
+        {
+            var exists = Directory.Exists(path) || File.Exists(path);
+            var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : "Not found" };
+            mi.Click += (_, _) => OpenPaths([path]);
+            RecentMenu.Items.Add(mi);
+        }
+        if (RecentMenu.Items.Count > 0)
+        {
+            RecentMenu.Items.Add(new Separator());
+            var clear = new MenuItem { Header = "Clear the list" };
+            clear.Click += (_, _) => { Settings.Current.Recent.Clear(); Settings.Current.Save(); };
+            RecentMenu.Items.Add(clear);
+        }
+        RecentMenu.IsEnabled = RecentMenu.Items.Count > 0;
     }
 
     void Window_DragOver(object sender, DragEventArgs e)
@@ -257,6 +350,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        Settings.Current.AddRecent(paths);
         if (_library != null) { _library.Playing = null; _library.ProcessPending(); _library.SaveMetaIfChanged(); }
         _library = library;
         _library.Message += Osd;

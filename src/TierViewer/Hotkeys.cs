@@ -27,6 +27,8 @@ public static class Hotkeys
         new("rate:clear", "Clear rating", new[] { "0", "`" }),
         new("addtag", "Add a tag…", new[] { "t" }),
         new("undo", "Undo", new[] { "u" }),
+        new("remove", "Remove from the list (file stays)", new[] { "DEL" }),
+        new("trash", "Move the file to the Recycle Bin", new[] { "Shift+DEL" }),
         new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),
         new("search", "Search the list", new[] { "/" }),
         new("reorganize", "Reorganize into tier folders…", new[] { "R" }),

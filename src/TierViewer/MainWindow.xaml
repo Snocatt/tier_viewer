@@ -63,8 +63,9 @@
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
                 <Menu VerticalAlignment="Center" FontSize="14">
-                    <MenuItem Header="_File">
+                    <MenuItem Header="_File" SubmenuOpened="FileMenu_Opened">
                         <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
+                        <MenuItem x:Name="RecentMenu" Header="Open recent" />
                         <Separator />
                         <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />
                     </MenuItem>

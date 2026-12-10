@@ -256,6 +256,9 @@ public partial class PlaylistView : UserControl
 
     MediaItem? SelectedItem => (List.SelectedItem as Row)?.Item;
 
+    /// <summary>The selected item, but only while the list has the keyboard focus.</summary>
+    public MediaItem? FocusedItem => List.IsKeyboardFocusWithin ? SelectedItem : null;
+
     // ---------------- scope and hidden groups ----------------
 
     void SetScopeOnly(Row header) => ScopeOnly(header.GroupId!, header.Label);
@@ -487,6 +490,9 @@ public partial class PlaylistView : UserControl
         tags.Items.Add(MenuItem("Add tag...   (t)", () => ItemCommand?.Invoke(item, "addtag")));
         menu.Items.Add(tags);
 
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Remove from the list   (Del)", () => ItemCommand?.Invoke(item, "remove")));
+        menu.Items.Add(MenuItem("Move to the Recycle Bin   (Shift+Del)", () => ItemCommand?.Invoke(item, "trash")));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Show in Explorer", () =>
             Process.Start("explorer.exe", $"/select,\"{item.FullPath}\"")));

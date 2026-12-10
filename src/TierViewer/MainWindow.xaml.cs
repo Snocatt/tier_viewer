@@ -36,6 +36,15 @@ public partial class MainWindow : Window
     readonly Dictionary<string, string?> _startupValues = new();
     readonly List<(System.Windows.Controls.Primitives.ToggleButton Button, string Id, int? Stars)> _segments = new();
 
+    // Fullscreen controller: shown on mouse move or a key, hidden after a short idle time.
+    static readonly TimeSpan OverlayIdle = TimeSpan.FromSeconds(2);
+    FullscreenOverlay? _overlay;
+    readonly DispatcherTimer _overlayTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    System.Drawing.Point _lastCursor;
+    DateTime _lastActivity;
+    Brush? _barBackground, _infoBackground;
+    Thickness _infoBorder;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -48,6 +57,8 @@ public partial class MainWindow : Window
         Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
 
         _uiTimer.Tick += (_, _) => UpdateTime();
+        _overlayTimer.Tick += (_, _) => OverlayTick();
+        SizeChanged += (_, _) => { if (_fullscreen) Dispatcher.BeginInvoke(PlaceOverlay, DispatcherPriority.Loaded); };
         // Slider marks clicks handled once it has moved, so listen to handled events too.
         SeekSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
         {
@@ -128,6 +139,7 @@ public partial class MainWindow : Window
             _mpv.Observe("video-format", Mpv.Kind.String);
             _mpv.Observe("audio-params/hr-channels", Mpv.Kind.String);
             _uiTimer.Start();
+            TrySet("cursor-autohide", ((int)OverlayIdle.TotalMilliseconds).ToString()); // hide with the controls
         }
         catch (Exception ex)
         {
@@ -196,6 +208,8 @@ public partial class MainWindow : Window
     void RunCommand(string cmd, MediaItem? target = null)
     {
         var item = target ?? _current;
+        // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
+        if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
         switch (cmd)
         {
             case "next": Step(+1); return;
@@ -582,8 +596,7 @@ public partial class MainWindow : Window
     {
         if (on == _fullscreen) return;
         _fullscreen = on;
-        var shown = on ? Visibility.Collapsed : Visibility.Visible;
-        MenuBarPanel.Visibility = ControlBar.Visibility = InfoPanel.Visibility = shown;
+        MenuBarPanel.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         if (_playlistWindow == null) SetPanelVisible(!on && PlaylistToggle.IsChecked == true);
         if (on)
         {
@@ -591,11 +604,99 @@ public partial class MainWindow : Window
             WindowStyle = WindowStyle.None;
             WindowState = WindowState.Normal; // so Maximized covers the taskbar too
             WindowState = WindowState.Maximized;
+            MovePanelsToOverlay();
+            _lastCursor = WinForms.Cursor.Position;
+            _overlayTimer.Start();
+            Dispatcher.BeginInvoke(ShowOverlay, DispatcherPriority.Loaded);
         }
         else
         {
+            _overlayTimer.Stop();
+            MovePanelsBack();
             WindowStyle = WindowStyle.SingleBorderWindow;
             WindowState = _stateBeforeFullscreen;
+        }
+    }
+
+    // ---------------- fullscreen controller ----------------
+
+    /// <summary>The control bar and the file info move into the overlay, so there is one implementation of each.</summary>
+    void MovePanelsToOverlay()
+    {
+        _overlay ??= CreateOverlay();
+        _barBackground = ControlBar.Background;
+        _infoBackground = InfoPanel.Background;
+        _infoBorder = InfoPanel.BorderThickness;
+        MainGrid.Children.Remove(ControlBar);
+        MainGrid.Children.Remove(InfoPanel);
+        ControlBar.Background = InfoPanel.Background = Brushes.Transparent;
+        InfoPanel.BorderThickness = new Thickness(0);
+        InfoPanel.HorizontalAlignment = HorizontalAlignment.Left;
+        _overlay.SetPanels(InfoPanel, ControlBar);
+    }
+
+    void MovePanelsBack()
+    {
+        if (_overlay == null) return;
+        _overlay.Hide();
+        _overlay.SetPanels(null, null);
+        ControlBar.Background = _barBackground;
+        InfoPanel.Background = _infoBackground;
+        InfoPanel.BorderThickness = _infoBorder;
+        InfoPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        InfoPanel.MaxWidth = double.PositiveInfinity;
+        Grid.SetRow(ControlBar, 1);
+        Grid.SetRow(InfoPanel, 2);
+        MainGrid.Children.Add(ControlBar);
+        MainGrid.Children.Add(InfoPanel);
+    }
+
+    FullscreenOverlay CreateOverlay()
+    {
+        var overlay = new FullscreenOverlay(this);
+        // Keys pressed while a control in the overlay has focus still reach the shortcuts.
+        overlay.KeyDown += Window_KeyDown;
+        overlay.MouseMove += (_, _) => _lastActivity = DateTime.Now;
+        return overlay;
+    }
+
+    /// <summary>Lay the overlay over the video area (the playlist may be showing beside it).</summary>
+    void PlaceOverlay()
+    {
+        if (_overlay == null || !_fullscreen || PresentationSource.FromVisual(VideoHost) is not { } source) return;
+        var fromDevice = source.CompositionTarget!.TransformFromDevice;
+        var topLeft = fromDevice.Transform(VideoHost.PointToScreen(new Point(0, 0)));
+        var bottomRight = fromDevice.Transform(VideoHost.PointToScreen(new Point(VideoHost.ActualWidth, VideoHost.ActualHeight)));
+        _overlay.Cover(new Rect(topLeft, bottomRight));
+    }
+
+    /// <summary>Mouse movement or a key: show the controls and restart the idle clock.</summary>
+    void ShowOverlay()
+    {
+        if (!_fullscreen || _overlay == null) return;
+        _lastActivity = DateTime.Now;
+        if (_overlay.IsVisible) return;
+        PlaceOverlay();
+        _overlay.Show();
+    }
+
+    void OverlayTick()
+    {
+        var cursor = WinForms.Cursor.Position;
+        if (cursor != _lastCursor)
+        {
+            _lastCursor = cursor;
+            ShowOverlay();
+            return;
+        }
+        if (_overlay is not { IsVisible: true }) return;
+        // Stay while the mouse is on the controls, a slider is dragged or a menu is open.
+        bool busy = _overlay.IsMouseOver || Mouse.Captured != null || _seeking;
+        if (!busy && DateTime.Now - _lastActivity > OverlayIdle)
+        {
+            _overlay.Hide();
+            // Hand the keyboard back to the main window if the overlay had it.
+            if (!IsActive) Activate();
         }
     }
 

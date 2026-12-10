@@ -55,6 +55,8 @@ public sealed class Mpv : IDisposable
         SetOption("keep-open", "no");
         // TierViewer handles drops itself (folders become a library, not a bare mpv playlist).
         SetOption("drag-and-drop", "no");
+        // Embedded: a click must not start dragging the window, or double-clicks never arrive.
+        SetOption("window-dragging", "no");
         Check(mpv_initialize(_ctx), "initialize");
 
         _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };

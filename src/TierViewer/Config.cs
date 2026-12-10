@@ -11,9 +11,21 @@ public static class Config
     public const string TierSpec = "5:1_S,4:2_A,3:3_B,2:4_C,1:5_D";
     public const string TagSpec = "a:action,s:scenery,d:people,g:music,h:rewatch,j:edit";
 
-    public static readonly IReadOnlyList<Tier> Tiers = ParseTiers(TierSpec);
-    public static readonly IReadOnlyList<(string Key, string Tag)> TagKeys = ParseTags(TagSpec);
+    public static IReadOnlyList<Tier> Tiers { get; private set; } = ParseTiers(TierSpec);
+    public static IReadOnlyList<(string Key, string Tag)> TagKeys { get; private set; } = ParseTags(TagSpec);
     public static int MaxStars { get; } = Tiers.Max(t => t.Stars);
+
+    /// <summary>Apply display names and quick-tag keys from the preferences.</summary>
+    public static void Apply(Settings s)
+    {
+        Tiers = ParseTiers(TierSpec)
+            .Select(t => s.TierNames.TryGetValue(t.Stars, out var n) && !string.IsNullOrWhiteSpace(n) ? t with { Label = n.Trim() } : t)
+            .ToList();
+        TagKeys = ParseTags(s.TagKeys);
+        StarsByName = BuildStarsByName();
+    }
+
+    public static string DefaultLabel(int stars) => ParseTiers(TierSpec).FirstOrDefault(t => t.Stars == stars)?.Label ?? "";
 
     public static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,7 +35,7 @@ public static class Config
         ".mp3", ".flac", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".wma",
     };
 
-    static readonly Dictionary<string, int> StarsByName = BuildStarsByName();
+    static Dictionary<string, int> StarsByName = BuildStarsByName();
 
     /// <summary>"1_S" -> "S".</summary>
     public static string BareTier(string name) => Regex.Replace(name, @"^\d\d?[\s_.\-]+", "");
@@ -52,7 +64,7 @@ public static class Config
             .OrderByDescending(t => t.Stars)
             .ToList();
 
-    static List<(string, string)> ParseTags(string spec) =>
+    public static List<(string, string)> ParseTags(string spec) =>
         Regex.Matches(spec, @"([^,:\s]+)\s*:\s*([^,]+)")
             .Select(m => (m.Groups[1].Value, m.Groups[2].Value.Trim()))
             .ToList();

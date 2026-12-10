@@ -75,7 +75,11 @@ public sealed class Mpv : IDisposable
     /// <summary>Make a key inside the video send <c>script-message &lt;message&gt;</c> to us.</summary>
     public void BindKey(string key, string message) => Command("keybind", key, "script-message " + message);
 
-    public void Play(string path) => Command("loadfile", path, "replace");
+    public void Play(string path, double? start = null)
+    {
+        if (start is { } s) Command("loadfile", path, "replace", "-1", "start=" + s.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+        else Command("loadfile", path, "replace");
+    }
 
     public enum Kind { String = FormatString, Flag = FormatFlag, Double = FormatDouble }
 

@@ -1,0 +1,79 @@
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TierViewer;
+
+/// <summary>What happens when a file finishes playing.</summary>
+public enum EndAction { Next, Stop, Repeat }
+
+/// <summary>
+/// App-wide preferences, saved in %APPDATA%\TierViewer\settings.json.
+/// Library-specific options (auto-move after rating) stay in the library's .tags.json.
+/// </summary>
+public sealed class Settings
+{
+    public double SeekStep { get; set; } = 5;
+    public double SeekStepLong { get; set; } = 60;
+    /// <summary>Continue a file where it was left. Off by default.</summary>
+    public bool Resume { get; set; }
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public EndAction EndAction { get; set; } = EndAction.Next;
+    /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>
+    public Dictionary<int, string> TierNames { get; set; } = new();
+    public string TagKeys { get; set; } = Config.TagSpec;
+    /// <summary>Command -> keys, only where the user changed the default.</summary>
+    public Dictionary<string, List<string>> Hotkeys { get; set; } = new();
+    /// <summary>Resume positions, oldest first; only the most recent are kept.</summary>
+    public List<Position> Positions { get; set; } = new();
+
+    public sealed record Position(string Key, double Seconds);
+
+    const int MaxPositions = 500;
+
+    public static string FilePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "settings.json");
+
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    public static Settings Current { get; private set; } = Load();
+
+    static Settings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
+        }
+        catch { /* a broken file falls back to defaults; it is rewritten on the next save */ }
+        return new();
+    }
+
+    /// <summary>Atomic: write .tmp, keep .bak, then replace.</summary>
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak");
+            else File.Move(tmp, FilePath);
+        }
+        catch { /* preferences are not worth crashing over */ }
+    }
+
+    public double? GetPosition(string key) => Positions.FindLast(p => p.Key == key)?.Seconds;
+
+    public void SetPosition(string key, double? seconds)
+    {
+        Positions.RemoveAll(p => p.Key == key);
+        if (seconds is { } s) Positions.Add(new Position(key, Math.Round(s, 1)));
+        if (Positions.Count > MaxPositions) Positions.RemoveRange(0, Positions.Count - MaxPositions);
+    }
+}

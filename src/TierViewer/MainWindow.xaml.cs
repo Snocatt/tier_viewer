@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Config.Apply(Settings.Current);
         Loaded += OnLoaded;
         Closed += OnClosed;
 
@@ -92,26 +93,23 @@ public partial class MainWindow : Window
     // ---------------- keys ----------------
 
     /// <summary>Key -> command. The same keys work in the video (via mpv) and in the playlist.</summary>
-    static readonly Dictionary<string, string> KeyCommands = BuildKeyCommands();
+    Dictionary<string, string> _keyMap = new();
+    readonly HashSet<string> _boundKeys = new(StringComparer.Ordinal);
 
-    static Dictionary<string, string> BuildKeyCommands()
+    /// <summary>(Re)bind every shortcut from the preferences, in mpv and for the window.</summary>
+    void ApplyHotkeys()
     {
-        var map = new Dictionary<string, string>(StringComparer.Ordinal);
-        map["f"] = "fullscreen"; // first, so a configured tag key can take it over
-        map["/"] = "search";
-        foreach (var t in Config.Tiers) map[t.Stars.ToString()] = $"rate:{t.Stars}";
-        map["0"] = map["`"] = "rate:clear";
-        foreach (var (key, tag) in Config.TagKeys) map[key] = "tag:" + tag;
-        map["t"] = "addtag";
-        map["u"] = "undo";
-        map["r"] = "random";
-        map["R"] = "reorganize";
-        map["M"] = "move";
-        map["I"] = "import";
-        map["v"] = "view";
-        map["n"] = map[">"] = "next";
-        map["p"] = map["<"] = "prev";
-        return map;
+        _keyMap = Hotkeys.Map();
+        if (_mpv == null) return;
+        foreach (var old in _boundKeys.Where(k => !_keyMap.ContainsKey(k)).ToList())
+        {
+            try { _mpv.Command("keybind", old, "ignore"); } catch { }
+            _boundKeys.Remove(old);
+        }
+        foreach (var (key, cmd) in _keyMap)
+        {
+            try { _mpv.BindKey(key, "tv " + cmd); _boundKeys.Add(key); } catch { /* a name mpv doesn't know */ }
+        }
     }
 
     void OnLoaded(object sender, RoutedEventArgs e)
@@ -124,12 +122,9 @@ public partial class MainWindow : Window
             {
                 if (args.Length == 2 && args[0] == "tv") RunCommand(args[1]);
             });
-            foreach (var (key, cmd) in KeyCommands) _mpv.BindKey(key, "tv " + cmd);
-            _mpv.BindKey("NEXT", "tv next");
+            ApplyHotkeys();
+            _mpv.BindKey("NEXT", "tv next"); // media keys
             _mpv.BindKey("PREV", "tv prev");
-            _mpv.BindKey("Ctrl+r", "tv reset");
-            _mpv.BindKey("ESC", "tv exitfs");
-            _mpv.BindKey("MBTN_LEFT_DBL", "tv fullscreen");
 
             foreach (var prop in ResetProps) _startupValues[prop] = _mpv.GetString(prop);
             _mpv.PropertyChanged += OnMpvProperty;
@@ -160,6 +155,7 @@ public partial class MainWindow : Window
     void OnClosed(object? sender, EventArgs e)
     {
         _durationScan?.Cancel();
+        RememberPosition();
         _mpv?.Dispose();
         if (_library != null)
         {
@@ -174,37 +170,14 @@ public partial class MainWindow : Window
     {
         // Typing into a text box is not a command.
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
-        if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control) { RunCommand("reset"); e.Handled = true; return; }
-        if (e.Key == Key.Escape && _fullscreen) { SetFullscreen(false); e.Handled = true; return; }
-        if (e.Key == Key.Space && _mpv != null) { _mpv.Command("cycle", "pause"); e.Handled = true; return; }
-        var key = KeyName(e.Key, Keyboard.Modifiers);
-        if (key != null && KeyCommands.TryGetValue(key, out var cmd))
+        // Arrow keys still move through the list when it has focus.
+        if (e.Key is Key.Up or Key.Down && Keyboard.FocusedElement is ListViewItem or ListView) return;
+        var key = Hotkeys.Name(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
+        if (key != null && _keyMap.TryGetValue(key, out var cmd))
         {
             RunCommand(cmd);
             e.Handled = true;
         }
-    }
-
-    static string? KeyName(Key key, ModifierKeys mods)
-    {
-        if (mods.HasFlag(ModifierKeys.Control) || mods.HasFlag(ModifierKeys.Alt)) return null;
-        bool shift = mods.HasFlag(ModifierKeys.Shift);
-        if (key is >= Key.D0 and <= Key.D9 && !shift) return ((char)('0' + (key - Key.D0))).ToString();
-        if (key is >= Key.NumPad0 and <= Key.NumPad9) return ((char)('0' + (key - Key.NumPad0))).ToString();
-        if (key is >= Key.A and <= Key.Z)
-        {
-            var c = (char)('a' + (key - Key.A));
-            return (shift ? char.ToUpperInvariant(c) : c).ToString();
-        }
-        return key switch
-        {
-            Key.Oem3 when !shift => "`",
-            Key.Oem2 when !shift => "/",
-            Key.Divide => "/",
-            Key.OemPeriod when shift => ">",
-            Key.OemComma when shift => "<",
-            _ => null,
-        };
     }
 
     // ---------------- commands ----------------
@@ -231,6 +204,12 @@ public partial class MainWindow : Window
             case "exitfs": SetFullscreen(false); return;
             case "search": Playlist.FocusSearch(); return;
             case "reset": ResetSettings(); return;
+            case "prefs": OpenPreferences(); return;
+            case "pause": _mpv?.Command("cycle", "pause"); return;
+            case "seek:back": SeekBy(-Settings.Current.SeekStep); return;
+            case "seek:fwd": SeekBy(Settings.Current.SeekStep); return;
+            case "seek:back-long": SeekBy(-Settings.Current.SeekStepLong); return;
+            case "seek:fwd-long": SeekBy(Settings.Current.SeekStepLong); return;
         }
         if (_library == null || item == null) { Osd("Play something first"); return; }
 
@@ -343,13 +322,16 @@ public partial class MainWindow : Window
     void Play(MediaItem item)
     {
         if (_mpv == null || _library == null) return;
+        RememberPosition();
+        double? start = Settings.Current.Resume ? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
         _timePos = 0;
         _duration = item.Duration?.TotalSeconds ?? 0;
         _videoW = _videoH = _fps = null;
         _codec = _channels = null;
-        _mpv.Play(item.FullPath);
+        _mpv.Play(item.FullPath, start);
+        if (start is { } resumeAt) Osd("Resumed at " + FormatTime(resumeAt, _duration));
         Playlist.ShowCurrent(item);
         Title = $"TierViewer — {item.Name}";
         UpdateInfo();
@@ -381,6 +363,15 @@ public partial class MainWindow : Window
     /// <summary>The current file ended.</summary>
     void Advance()
     {
+        switch (Settings.Current.EndAction)
+        {
+            case EndAction.Repeat when _current != null: Play(_current); return;
+            case EndAction.Stop:
+                _mpv?.Command("stop");
+                if (_library != null) { _library.Playing = null; _library.ProcessPending(); }
+                Osd("Stopped (Preferences › Playback › When a file ends)");
+                return;
+        }
         if (_random) { RandomJump(); return; }
         if (NextInOrder(+1) is { } next) { Play(next); return; }
         _mpv?.Command("stop");
@@ -715,6 +706,34 @@ public partial class MainWindow : Window
     void Fullscreen_Click(object sender, RoutedEventArgs e) => SetFullscreen(!_fullscreen);
     void ImportTags_Click(object sender, RoutedEventArgs e) => RunCommand("import");
     void CycleView_Click(object sender, RoutedEventArgs e) => RunCommand("view");
+    /// <summary>Resume: keep where the current file was left (forget it if it was near the start or end).</summary>
+    void RememberPosition()
+    {
+        if (!Settings.Current.Resume || _current == null) return;
+        bool middle = _timePos > 10 && (_duration <= 0 || _duration - _timePos > 10);
+        Settings.Current.SetPosition(_current.Key, middle ? _timePos : null);
+        Settings.Current.Save();
+    }
+
+    void SeekBy(double seconds)
+    {
+        try { _mpv?.Command("seek", seconds.ToString("0.###", CultureInfo.InvariantCulture), "relative+exact"); } // exact: keyframes can be far apart
+        catch { /* nothing loaded */ }
+    }
+
+    void OpenPreferences()
+    {
+        var dlg = new PreferencesWindow(_library) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        Config.Apply(Settings.Current);
+        ApplyHotkeys();
+        _library?.RefreshAll();
+        OnLibraryChanged();
+        UpdateBadges();
+    }
+
+    void Preferences_Click(object sender, RoutedEventArgs e) => RunCommand("prefs");
+
     void ResetSettings_Click(object sender, RoutedEventArgs e) => RunCommand("reset");
     void Search_Click(object sender, RoutedEventArgs e) => RunCommand("search");
 

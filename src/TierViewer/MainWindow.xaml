@@ -86,6 +86,8 @@
                         <MenuItem Header="Switch list view" InputGestureText="v" Click="CycleView_Click" />
                     </MenuItem>
                     <MenuItem Header="T_ools">
+                        <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Click="Preferences_Click" />
+                        <Separator />
                         <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Click="ResetSettings_Click" />
                         <MenuItem Header="Search the list" InputGestureText="/" Click="Search_Click" />
                     </MenuItem>

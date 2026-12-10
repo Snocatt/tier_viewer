@@ -209,6 +209,12 @@ public sealed class Library
 
     static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Re-read every item's rating and tags (after tier names change).</summary>
+    public void RefreshAll()
+    {
+        foreach (var item in Items) Refresh(item);
+    }
+
     public void ToggleMoveOnRate()
     {
         Db.MoveOnRate = !Db.MoveOnRate;

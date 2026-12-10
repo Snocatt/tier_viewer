@@ -1,53 +1,113 @@
 <UserControl x:Class="TierViewer.PlaylistView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TierViewer"
              Background="#1e1e1e">
+    <UserControl.Resources>
+        <!-- Item rows: one cell per column. -->
+        <Style x:Key="ItemRowStyle" TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="#ddd" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <!-- Own row template: the Windows theme paints selected rows near-white on this dark list. -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Row" Background="Transparent" Padding="0,2">
+                            <GridViewRowPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#2c2c2c" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#2d4a6e" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Dim}" Value="True">
+                    <Setter Property="Opacity" Value="0.4" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Item.IsPlaying}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold" />
+                    <Setter Property="Foreground" Value="#ffcc44" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Group header rows: tier / folder / tag. -->
+        <Style x:Key="HeaderRowStyle" TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="#9cc4ff" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Row" Background="#262a30" Padding="4,4" Margin="0,4,0,0"
+                                ToolTip="Double-click: play only this group. Ctrl+click: add it to the playing groups.">
+                            <DockPanel>
+                                <TextBlock x:Name="Arrow" Text="{Binding Arrow}" Tag="fold" Width="18" Cursor="Hand"
+                                           ToolTip="Fold / unfold" />
+                                <TextBlock Text="{Binding Count}" DockPanel.Dock="Right" Foreground="#888" Margin="8,0" />
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Scoped}" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#3b3520" />
+                                <Setter Property="Foreground" Value="#ffcc44" />
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#2d4a6e" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <local:RowStyleSelector x:Key="RowStyles" ItemStyle="{StaticResource ItemRowStyle}"
+                                HeaderStyle="{StaticResource HeaderRowStyle}" />
+    </UserControl.Resources>
+
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Background="#2a2a2a">
             <Button x:Name="DetachButton" DockPanel.Dock="Right" Content="Detach" Padding="8,2" Margin="4"
                     ToolTip="Show the playlist in its own window, or attach it back" Click="DetachButton_Click" />
-            <TextBlock x:Name="HeaderText" Text="Playlist" Foreground="#ddd" VerticalAlignment="Center" Margin="8,0" />
+            <Button x:Name="HiddenButton" DockPanel.Dock="Right" Padding="8,2" Margin="4" Visibility="Collapsed"
+                    ToolTip="Show hidden groups again" Click="HiddenButton_Click" />
+            <ComboBox x:Name="ViewBox" DockPanel.Dock="Left" Width="90" Margin="4" SelectedIndex="0"
+                      ToolTip="Group the list by tier, folder or tag (V)" SelectionChanged="ViewBox_SelectionChanged">
+                <ComboBoxItem Content="Tiers" Tag="tiers" />
+                <ComboBoxItem Content="Folders" Tag="folders" />
+                <ComboBoxItem Content="Tags" Tag="tags" />
+            </ComboBox>
+            <TextBlock x:Name="HeaderText" Foreground="#ddd" VerticalAlignment="Center" Margin="6,0"
+                       TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <ListView x:Name="List" Background="#1e1e1e" Foreground="#ddd" BorderThickness="0"
-                  SelectionMode="Single" GridViewColumnHeader.Click="Header_Click"
-                  MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="Foreground" Value="#ddd" />
-                    <!-- Own row template: the Windows theme paints selected rows near-white on this dark list. -->
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListViewItem">
-                                <Border x:Name="Row" Background="Transparent" Padding="0,2">
-                                    <GridViewRowPresenter />
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Row" Property="Background" Value="#2c2c2c" />
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Row" Property="Background" Value="#2d4a6e" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                            <Setter Property="FontWeight" Value="Bold" />
-                            <Setter Property="Foreground" Value="#ffcc44" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </ListView.ItemContainerStyle>
+                  SelectionMode="Single" ItemContainerStyleSelector="{StaticResource RowStyles}"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  GridViewColumnHeader.Click="Header_Click"
+                  PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown"
+                  MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown"
+                  ContextMenuOpening="List_ContextMenuOpening">
+            <ListView.ContextMenu>
+                <ContextMenu />
+            </ListView.ContextMenu>
             <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="#" Width="40" DisplayMemberBinding="{Binding Number}" />
-                    <GridViewColumn Header="Name" Width="220" DisplayMemberBinding="{Binding Name}" />
-                    <GridViewColumn Header="Time" Width="60" DisplayMemberBinding="{Binding DurationText}" />
-                    <GridViewColumn Header="Size" Width="70" DisplayMemberBinding="{Binding SizeText}" />
-                    <GridViewColumn Header="Modified" Width="120"
-                                    DisplayMemberBinding="{Binding Modified, StringFormat=yyyy-MM-dd HH:mm}" />
+                <GridView x:Name="Grid">
+                    <GridView.ColumnHeaderContextMenu>
+                        <ContextMenu x:Name="ColumnMenu" />
+                    </GridView.ColumnHeaderContextMenu>
+                    <GridViewColumn x:Name="ColNumber" Header="#" Width="40" DisplayMemberBinding="{Binding Item.Number}" />
+                    <GridViewColumn x:Name="ColRating" Header="Rating" Width="90" DisplayMemberBinding="{Binding Item.RatingText}" />
+                    <GridViewColumn x:Name="ColName" Header="Name" Width="230" DisplayMemberBinding="{Binding Item.Name}" />
+                    <GridViewColumn x:Name="ColTags" Header="Tags" Width="110" DisplayMemberBinding="{Binding Item.TagsText}" />
+                    <GridViewColumn x:Name="ColTime" Header="Time" Width="60" DisplayMemberBinding="{Binding Item.DurationText}" />
+                    <GridViewColumn x:Name="ColSize" Header="Size" Width="70" DisplayMemberBinding="{Binding Item.SizeText}" />
+                    <GridViewColumn x:Name="ColModified" Header="Modified" Width="120"
+                                    DisplayMemberBinding="{Binding Item.Modified, StringFormat=yyyy-MM-dd HH:mm}" />
                 </GridView>
             </ListView.View>
         </ListView>

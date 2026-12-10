@@ -1,32 +1,73 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace TierViewer;
 
-/// <summary>One playable item in the library (for now: a video file).</summary>
+/// <summary>One playable item in the library (a video or audio file).</summary>
 public sealed class MediaItem : INotifyPropertyChanged
 {
     public MediaItem(int number, string path)
     {
         Number = number;
-        FullPath = path;
-        Name = Path.GetFileName(path);
         var info = new FileInfo(path);
         Size = info.Length;
         Modified = info.LastWriteTime;
+        SetPath(path);
     }
 
     public int Number { get; }
-    public string FullPath { get; }
-    public string Name { get; }
     public long Size { get; }
     public DateTime Modified { get; }
 
+    public string FullPath { get; private set; } = "";
+    public string Name { get; private set; } = "";
+    /// <summary>Database key: "lowercased filename|size".</summary>
+    public string Key { get; private set; } = "";
+    public string NameSortKey { get; private set; } = "";
+
+    /// <summary>After the file is moved on disk.</summary>
+    public void SetPath(string path)
+    {
+        FullPath = path;
+        Name = Path.GetFileName(path);
+        Key = TagDb.AsciiLower(Name) + "|" + Size;
+        NameSortKey = NaturalKey(Name);
+        OnChanged(nameof(FullPath));
+        OnChanged(nameof(Name));
+    }
+
+    /// <summary>Digits padded so "clip2" sorts before "clip10".</summary>
+    public static string NaturalKey(string s) =>
+        Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(12, '0'));
+
     public string SizeText => Size >= 1L << 30 ? $"{Size / (double)(1L << 30):0.0} GB" : $"{Size / (double)(1L << 20):0.0} MB";
 
+    // ---- rating and tags (copied from the database by Library.Refresh) ----
+
+    int? _stars;
+    public int? Stars
+    {
+        get => _stars;
+        set { _stars = value; OnChanged(); OnChanged(nameof(RatingText)); OnChanged(nameof(TierLabel)); }
+    }
+
+    public string TierLabel => _stars is { } s ? Config.ByStars(s)?.Label ?? "" : "";
+    public string RatingText => _stars is { } s ? $"{TierLabel}  {Config.StarsText(s)}" : "";
+
+    IReadOnlyList<string> _tags = Array.Empty<string>();
+    public IReadOnlyList<string> Tags
+    {
+        get => _tags;
+        set { _tags = value; OnChanged(); OnChanged(nameof(TagsText)); }
+    }
+
+    public string TagsText => string.Join(" ", _tags.Select(t => "#" + t));
+
+    // ---- play time ----
+
     TimeSpan? _duration;
-    /// <summary>Play time, filled in later from Windows' file properties.</summary>
     public TimeSpan? Duration
     {
         get => _duration;

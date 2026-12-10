@@ -1,0 +1,487 @@
+using System.IO;
+using System.Windows.Threading;
+
+namespace TierViewer;
+
+/// <summary>
+/// An opened library: its root folder, database and items, plus everything that changes them
+/// (rating, tags, moving files into tier folders, undo).
+/// </summary>
+public sealed class Library
+{
+    public string Root { get; }
+    public TagDb Db { get; }
+    public List<MediaItem> Items { get; }
+
+    /// <summary>The item mpv has open. Its file is never moved until playback leaves it.</summary>
+    public MediaItem? Playing { get; set; }
+
+    /// <summary>Something that affects grouping changed (rating, tags, file location).</summary>
+    public event Action? Changed;
+    /// <summary>A short message for the on-screen display.</summary>
+    public event Action<string>? Message;
+
+    readonly List<Move> _pending = new();
+    readonly List<object> _undo = new();
+    readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    bool _metaDirty;
+
+    Library(string root, List<MediaItem> items)
+    {
+        Root = root;
+        Db = TagDb.Load(root);
+        Items = items;
+        _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
+        foreach (var item in Items) Refresh(item);
+    }
+
+    // ---------------- opening ----------------
+
+    public static Library? Open(IReadOnlyList<string> paths)
+    {
+        var files = new List<string>();
+        foreach (var path in paths)
+        {
+            if (Directory.Exists(path))
+                files.AddRange(Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
+                    .Where(f => IsMedia(f) && !IsInHiddenFolder(f, path))
+                    .OrderBy(f => MediaItem.NaturalKey(f), StringComparer.Ordinal));
+            else if (File.Exists(path) && IsMedia(path))
+                files.Add(path);
+        }
+        if (files.Count == 0) return null;
+
+        var first = Path.GetFullPath(paths[0]);
+        var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
+        var items = files.Select((f, i) => new MediaItem(i + 1, Path.GetFullPath(f))).ToList();
+        return new Library(FindRoot(start), items);
+    }
+
+    public static bool IsMedia(string path) => Config.MediaExtensions.Contains(Path.GetExtension(path));
+
+    // Folders starting with "." are skipped, like the original script.
+    static bool IsInHiddenFolder(string file, string root) =>
+        Path.GetRelativePath(root, Path.GetDirectoryName(file)!)
+            .Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.') && p != ".");
+
+    /// <summary>The nearest folder (up to 8 levels) holding a .tags.json; else the opened folder,
+    /// or its parent when the opened folder is itself a tier folder.</summary>
+    static string FindRoot(string start)
+    {
+        var d = start;
+        for (int i = 0; i < 8 && d != null; i++, d = Path.GetDirectoryName(d))
+            if (File.Exists(Path.Combine(d, TagDb.FileName))) return Trim(d);
+        var parent = Path.GetDirectoryName(start);
+        if (parent != null && Config.StarsOf(Path.GetFileName(start)) != null) return Trim(parent);
+        return Trim(start);
+    }
+
+    static string Trim(string p) => p.Length > 3 ? p.TrimEnd('\\', '/') : p;
+    public static bool Same(string a, string b) =>
+        string.Equals(Trim(Path.GetFullPath(a)), Trim(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+    public static bool IsUnder(string path, string root) =>
+        Path.GetFullPath(path).StartsWith(Trim(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+
+    // ---------------- tiers ----------------
+
+    /// <summary>Tier implied by a &lt;root&gt;/&lt;tier folder&gt;/file layout.</summary>
+    public int? FolderStars(MediaItem item)
+    {
+        var dir = Path.GetDirectoryName(item.FullPath);
+        var parent = dir == null ? null : Path.GetDirectoryName(dir);
+        return parent != null && Same(parent, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
+    }
+
+    int? EffectiveStars(MediaItem item)
+    {
+        var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
+        // With auto-move on, the folder a file sits in is the truth; otherwise the saved rating wins.
+        return Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
+    }
+
+    public void Refresh(MediaItem item)
+    {
+        item.Stars = EffectiveStars(item);
+        item.Tags = Db.Get(item.Key)?.Tags.ToArray() ?? Array.Empty<string>();
+    }
+
+    /// <summary>Folder of the item relative to the root ("" for the root itself).</summary>
+    public string RelativeFolder(MediaItem item)
+    {
+        var dir = Path.GetDirectoryName(item.FullPath)!;
+        if (!IsUnder(item.FullPath, Root)) return dir;
+        var rel = Path.GetRelativePath(Root, dir);
+        return rel == "." ? "" : rel;
+    }
+
+    // ---------------- rating and tags ----------------
+
+    sealed record EntryUndo(MediaItem Item, string Key, Entry? Prev)
+    {
+        public Move? Move { get; set; }
+    }
+
+    sealed record BatchUndo(List<Move> Moves, Dictionary<string, Entry?> Prevs, TagDb? DestDb, List<string> DestKeys);
+
+    sealed class Move
+    {
+        public required MediaItem Item;
+        public required string From;
+        public required string ToDir;
+        public required TagDb Db;
+        public string? To;
+        public bool Done;
+        public string? NewKey;
+        public int Tries;
+    }
+
+    void PushUndo(object rec)
+    {
+        _undo.Add(rec);
+        if (_undo.Count > 200) _undo.RemoveAt(0);
+    }
+
+    /// <summary>Set (1..5) or clear (null) the rating.</summary>
+    public void Rate(MediaItem item, int? stars)
+    {
+        var tier = stars is { } s ? Config.ByStars(s) : null;
+        if (stars != null && tier == null) { Say($"{stars} stars has no tier in the config"); return; }
+
+        var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
+        var entry = Db.GetOrCreate(item.Key);
+        entry.Tier = tier?.Folder;
+        Db.Set(item.Key, entry);
+        var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : "Rating cleared";
+
+        if (Db.MoveOnRate && !_pending.Any(m => m.Item == item))
+        {
+            var target = tier != null ? Path.Combine(Root, tier.Folder) : Root;
+            // Clearing a rating only moves an item out of a tier folder, never out of a topic folder.
+            if (!Same(Path.GetDirectoryName(item.FullPath)!, target) && (tier != null || FolderStars(item) != null))
+            {
+                var move = new Move { Item = item, From = item.FullPath, ToDir = target, Db = Db };
+                _pending.Add(move);
+                rec.Move = move;
+                note += $"  →  {Path.GetFileName(target)}/";
+            }
+        }
+        Save();
+        PushUndo(rec);
+        Refresh(item);
+        Say(note);
+        ProcessPending();
+        Changed?.Invoke();
+    }
+
+    public void ToggleTag(MediaItem item, string tag)
+    {
+        tag = CleanTag(tag);
+        if (tag == "") return;
+        PushUndo(new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone()));
+        var e = Db.GetOrCreate(item.Key);
+        int i = e.TagIndex(tag);
+        if (i >= 0) e.Tags.RemoveAt(i);
+        else { e.Tags.Add(tag); e.Tags.Sort(StringComparer.Ordinal); }
+        Db.Set(item.Key, e);
+        Save();
+        Refresh(item);
+        Say((i >= 0 ? "Tag removed: " : "Tag added: ") + tag);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Add free tags (comma separated).</summary>
+    public void AddTags(MediaItem item, string text)
+    {
+        var tags = text.Split(',').Select(CleanTag).Where(t => t != "").ToList();
+        if (tags.Count == 0) return;
+        PushUndo(new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone()));
+        var e = Db.GetOrCreate(item.Key);
+        var added = tags.Where(t => e.TagIndex(t) < 0).Distinct().ToList();
+        e.Tags.AddRange(added);
+        e.Tags.Sort(StringComparer.Ordinal);
+        Db.Set(item.Key, e);
+        Save();
+        Refresh(item);
+        Say(added.Count > 0 ? "Tag added: " + string.Join(", ", added) : "Already tagged");
+        Changed?.Invoke();
+    }
+
+    static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    public void ToggleMoveOnRate()
+    {
+        Db.MoveOnRate = !Db.MoveOnRate;
+        Save();
+        foreach (var item in Items) Refresh(item);
+        Say(Db.MoveOnRate ? "This library: rating moves the file to its tier folder"
+                          : "This library: rating is recorded only (files stay put)");
+        Changed?.Invoke();
+    }
+
+    /// <summary>Add each item's subfolder names (tier folders excluded) as tags.</summary>
+    public void ImportFolderTags()
+    {
+        int added = 0;
+        foreach (var item in Items.Where(i => IsUnder(i.FullPath, Root)))
+        {
+            var rel = RelativeFolder(item);
+            if (rel == "") continue;
+            foreach (var part in rel.Split(Path.DirectorySeparatorChar))
+            {
+                if (Config.StarsOf(part) != null) continue;
+                var tag = CleanTag(part);
+                var e = Db.GetOrCreate(item.Key);
+                if (tag == "" || e.TagIndex(tag) >= 0) continue;
+                e.Tags.Add(tag);
+                e.Tags.Sort(StringComparer.Ordinal);
+                added++;
+            }
+            Db.Set(item.Key, Db.GetOrCreate(item.Key));
+            Refresh(item);
+        }
+        Save();
+        Say($"Added {added} folder-name tags");
+        Changed?.Invoke();
+    }
+
+    // ---------------- undo ----------------
+
+    /// <summary>Undo the last change. Returns the item it touched (to show it), if any.</summary>
+    public MediaItem? Undo()
+    {
+        if (_undo.Count == 0) { Say("Nothing to undo"); return null; }
+        var rec = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        if (rec is BatchUndo batch) { UndoBatch(batch); return null; }
+
+        var r = (EntryUndo)rec;
+        if (r.Move is { Done: true } m)
+        {
+            if (m.Item == Playing)
+            {
+                _undo.Add(rec);
+                Say("Cannot undo a move of what's playing. Switch to another item and try again");
+                return null;
+            }
+            if (!MoveBack(m))
+            {
+                _undo.Add(rec);
+                Say("Undo failed: the file could not be moved back");
+                return null;
+            }
+        }
+        else if (r.Move != null) _pending.Remove(r.Move);
+
+        Db.Set(r.Key, r.Prev?.Clone());
+        Save();
+        Refresh(r.Item);
+        Say("Undone: " + r.Item.Name);
+        Changed?.Invoke();
+        return r.Item;
+    }
+
+    void UndoBatch(BatchUndo rec)
+    {
+        int restored = 0, waiting = 0, failed = 0;
+        for (int i = rec.Moves.Count - 1; i >= 0; i--)
+        {
+            var m = rec.Moves[i];
+            if (!m.Done) { _pending.Remove(m); continue; }
+            if (m.Item == Playing)
+            {
+                // Move it back once playback leaves it.
+                _pending.Add(new Move { Item = m.Item, From = m.To!, ToDir = Path.GetDirectoryName(m.From)!, Db = m.Db });
+                waiting++;
+            }
+            else if (MoveBack(m)) restored++;
+            else failed++;
+        }
+        // Tier folders the reorganize created and that are empty again.
+        foreach (var dir in rec.Moves.Select(m => m.ToDir).Distinct(StringComparer.OrdinalIgnoreCase))
+            try { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch (Exception) { }
+        foreach (var (key, prev) in rec.Prevs) Db.Set(key, prev?.Clone());
+        Save();
+        if (rec.DestDb != null)
+        {
+            foreach (var k in rec.DestKeys) rec.DestDb.Files.Remove(k);
+            rec.DestDb.Save();
+        }
+        foreach (var item in Items) Refresh(item);
+        Say($"Reorganize undone: {restored} files moved back" +
+            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
+            (failed > 0 ? $", {failed} could not be moved (locked)" : ""));
+        Changed?.Invoke();
+    }
+
+    bool MoveBack(Move m)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(m.From)!);
+            File.Move(m.To!, m.From);
+        }
+        catch (Exception) { return false; }
+        if (m.NewKey != null && m.Db.Files.Remove(m.NewKey, out var e)) m.Db.Files[TagDb.FileKey(m.From)] = e;
+        m.Item.SetPath(m.From);
+        m.Done = false;
+        return true;
+    }
+
+    // ---------------- moving files ----------------
+
+    /// <summary>Run moves that were waiting for their file to stop playing.</summary>
+    public void ProcessPending()
+    {
+        bool retry = false, changed = false;
+        foreach (var m in _pending.ToList())
+        {
+            if (m.Item == Playing) continue;
+            if (DoMove(m, out var error)) { _pending.Remove(m); changed = true; continue; }
+            if (++m.Tries < 6) retry = true;
+            else { _pending.Remove(m); Say($"Move failed: {m.Item.Name}\n{error}"); }
+        }
+        if (retry) _retry.Start();
+        if (changed) { foreach (var i in Items) Refresh(i); Changed?.Invoke(); }
+    }
+
+    bool DoMove(Move m, out string? error)
+    {
+        error = null;
+        try
+        {
+            Directory.CreateDirectory(m.ToDir);
+            var dest = UniqueDest(m.ToDir, Path.GetFileName(m.From));
+            var oldKey = m.Item.Key;
+            File.Move(m.From, dest);
+            m.To = dest;
+            m.Done = true;
+            m.Item.SetPath(dest);
+            if (m.Item.Key != oldKey)
+            {
+                if (m.Db.Files.Remove(oldKey, out var e)) m.Db.Files[m.Item.Key] = e;
+                if (m.Db.Meta.Remove(oldKey, out var secs)) m.Db.Meta[m.Item.Key] = secs;
+                m.NewKey = m.Item.Key;
+                m.Db.Save();
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    static string UniqueDest(string dir, string name)
+    {
+        var dest = Path.Combine(dir, name);
+        if (!File.Exists(dest) && !Directory.Exists(dest)) return dest;
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var ext = Path.GetExtension(name);
+        for (int i = 1; i < 1000; i++)
+        {
+            dest = Path.Combine(dir, $"{stem} ({i}){ext}");
+            if (!File.Exists(dest)) return dest;
+        }
+        throw new IOException("Too many files with the same name");
+    }
+
+    // ---------------- reorganize ----------------
+
+    public sealed record ReorganizePlan(string Main, List<(MediaItem Item, Config.Tier Tier)> Moves,
+        int Unrated, int InPlace, int Outside);
+
+    public ReorganizePlan PlanReorganize(string main)
+    {
+        var moves = new List<(MediaItem, Config.Tier)>();
+        int unrated = 0, inPlace = 0, outside = 0;
+        foreach (var item in Items)
+        {
+            if (!IsUnder(item.FullPath, Root)) { outside++; continue; }
+            if (item.Stars is not { } s || Config.ByStars(s) is not { } tier) { unrated++; continue; }
+            if (Same(Path.GetDirectoryName(item.FullPath)!, Path.Combine(main, tier.Folder))) inPlace++;
+            else moves.Add((item, tier));
+        }
+        return new ReorganizePlan(main, moves, unrated, inPlace, outside);
+    }
+
+    public void RunReorganize(ReorganizePlan plan)
+    {
+        var prevs = new Dictionary<string, Entry?>();
+        var moves = new List<Move>();
+        foreach (var (item, tier) in plan.Moves)
+        {
+            prevs.TryAdd(item.Key, Db.Get(item.Key)?.Clone());
+            // Record the tier explicitly: outside the library root the folder alone won't imply it.
+            Db.GetOrCreate(item.Key).Tier = tier.Folder;
+            moves.Add(new Move { Item = item, From = item.FullPath, ToDir = Path.Combine(plan.Main, tier.Folder), Db = Db });
+        }
+        Save();
+
+        int moved = 0, waiting = 0, failed = 0;
+        var emptied = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in moves)
+        {
+            var src = Path.GetDirectoryName(m.From)!;
+            if (m.Item == Playing) { _pending.Add(m); waiting++; }
+            else if (DoMove(m, out _))
+            {
+                moved++;
+                // A tier folder under an old name (e.g. "S" once tiers became "1_S") may now be empty.
+                var name = Path.GetFileName(src);
+                if (Config.StarsOf(name) is { } s && TagDb.AsciiLower(name) != TagDb.AsciiLower(Config.ByStars(s)!.Folder))
+                    emptied[src] = src;
+            }
+            else failed++;
+        }
+        foreach (var dir in emptied.Values)
+            try { Directory.Delete(dir, recursive: false); } catch (Exception) { /* not empty: keep it */ }
+
+        // A main folder outside the library gets its own database so tags follow the files.
+        TagDb? dest = null;
+        var destKeys = new List<string>();
+        if (!IsUnder(plan.Main, Root) && !Same(plan.Main, Root))
+        {
+            dest = TagDb.Load(plan.Main);
+            foreach (var m in moves.Where(m => m.Done))
+            {
+                var k = m.Item.Key;
+                if (Db.Get(k) is { } e) { dest.Files[k] = e.Clone(); destKeys.Add(k); }
+            }
+            dest.Save();
+        }
+
+        PushUndo(new BatchUndo(moves, prevs, dest, destKeys));
+        foreach (var item in Items) Refresh(item);
+        Say($"Moved {moved} items" + (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
+            (failed > 0 ? $", {failed} failed" : "") + ".  u = undo all");
+        Changed?.Invoke();
+    }
+
+    // ---------------- play times ----------------
+
+    public double? CachedSeconds(MediaItem item) => Db.Meta.TryGetValue(item.Key, out var s) ? s : null;
+
+    public void CacheSeconds(MediaItem item, double seconds)
+    {
+        Db.Meta[item.Key] = seconds;
+        _metaDirty = true;
+    }
+
+    public void SaveMetaIfChanged()
+    {
+        if (_metaDirty && Save()) _metaDirty = false;
+    }
+
+    // ---------------- helpers ----------------
+
+    bool Save()
+    {
+        var ok = Db.Save();
+        if (!ok) Say("Failed to save tag DB: " + Db.Path);
+        return ok;
+    }
+
+    void Say(string text) => Message?.Invoke(text);
+}

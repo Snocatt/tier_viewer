@@ -1,0 +1,161 @@
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace TierViewer;
+
+/// <summary>A rating/tag record. Tier is the tier folder name, e.g. "1_S".</summary>
+public sealed class Entry
+{
+    public string? Tier { get; set; }
+    public List<string> Tags { get; set; } = new();
+
+    public bool IsEmpty => Tier == null && Tags.Count == 0;
+    public Entry Clone() => new() { Tier = Tier, Tags = new List<string>(Tags) };
+
+    public int TagIndex(string tag) =>
+        Tags.FindIndex(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag));
+}
+
+/// <summary>
+/// The library database, <c>&lt;root&gt;/.tags.json</c>. Same format as the original tier-tagger script:
+/// keys are "lowercased filename|size" (or "dir:&lt;name&gt;" for comics) so ratings survive moves.
+/// </summary>
+public sealed class TagDb
+{
+    public const string FileName = ".tags.json";
+
+    public string Root { get; }
+    public string Path { get; }
+    public JsonObject Settings { get; private set; } = new();
+    public Dictionary<string, Entry> Files { get; } = new(StringComparer.Ordinal);
+    /// <summary>Item key -> play time in seconds (a cache for the Time column).</summary>
+    public Dictionary<string, double> Meta { get; } = new(StringComparer.Ordinal);
+
+    TagDb(string root)
+    {
+        Root = root;
+        Path = System.IO.Path.Combine(root, FileName);
+    }
+
+    /// <summary>Lowercase ASCII letters only, exactly like Lua's string.lower, so existing keys still match.</summary>
+    public static string AsciiLower(string s)
+    {
+        var chars = s.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (chars[i] is >= 'A' and <= 'Z') chars[i] = (char)(chars[i] + 32);
+        return new string(chars);
+    }
+
+    public static string FileKey(string path) =>
+        AsciiLower(System.IO.Path.GetFileName(path)) + "|" + new FileInfo(path).Length;
+
+    public static string DirKey(string dir) =>
+        "dir:" + AsciiLower(System.IO.Path.GetFileName(dir.TrimEnd('\\', '/')));
+
+    public bool MoveOnRate
+    {
+        get => Settings["move"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        set => Settings["move"] = value;
+    }
+
+    public Entry? Get(string key) => Files.GetValueOrDefault(key);
+
+    public Entry GetOrCreate(string key)
+    {
+        if (!Files.TryGetValue(key, out var e)) Files[key] = e = new Entry();
+        return e;
+    }
+
+    public void Set(string key, Entry? entry)
+    {
+        if (entry == null || entry.IsEmpty) Files.Remove(key);
+        else Files[key] = entry;
+    }
+
+    public IEnumerable<string> KnownTags()
+    {
+        var set = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (_, tag) in Config.TagKeys) set.TryAdd(AsciiLower(tag), tag);
+        foreach (var e in Files.Values)
+            foreach (var t in e.Tags) set.TryAdd(AsciiLower(t), t);
+        return set.Values.OrderBy(t => t, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static TagDb Load(string root)
+    {
+        var db = new TagDb(root);
+        if (!File.Exists(db.Path)) return db;
+        JsonNode? data;
+        try { data = JsonNode.Parse(File.ReadAllText(db.Path, Encoding.UTF8)); }
+        catch (Exception) { return db; }
+        if (data is not JsonObject obj) return db;
+
+        // Lua writes an empty table as [] or {}; only an object carries settings.
+        if (obj["settings"] is JsonObject settings) db.Settings = (JsonObject)settings.DeepClone();
+
+        if (obj["files"] is JsonObject files)
+            foreach (var (key, node) in files)
+            {
+                if (node is not JsonObject e) continue;
+                var entry = new Entry { Tier = e["tier"] is JsonValue tv && tv.TryGetValue<string>(out var tier) ? tier : null };
+                if (e["tags"] is JsonArray tags)
+                    foreach (var t in tags)
+                        if (t is JsonValue v && v.TryGetValue<string>(out var s)) entry.Tags.Add(s);
+                db.Files[key] = entry;
+            }
+
+        if (obj["meta"] is JsonObject meta)
+            foreach (var (key, node) in meta)
+                if (node is JsonValue v && v.TryGetValue<double>(out var secs)) db.Meta[key] = secs;
+        return db;
+    }
+
+    static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // keep non-ASCII names readable
+    };
+
+    /// <summary>Atomic save: write .tmp, keep the previous file as .bak, then rename.</summary>
+    public bool Save()
+    {
+        var files = new JsonObject();
+        foreach (var (key, e) in Files.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            if (e.IsEmpty) continue;
+            var o = new JsonObject();
+            if (e.Tier != null) o["tier"] = e.Tier;
+            if (e.Tags.Count > 0) o["tags"] = new JsonArray(e.Tags.Select(t => (JsonNode?)t).ToArray());
+            files[key] = o;
+        }
+        var root = new JsonObject
+        {
+            ["version"] = 1,
+            ["settings"] = Settings.DeepClone(),
+            ["files"] = files,
+        };
+        if (Meta.Count > 0)
+        {
+            var meta = new JsonObject();
+            foreach (var (key, secs) in Meta.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                meta[key] = Math.Round(secs, 2);
+            root["meta"] = meta;
+        }
+
+        var tmp = Path + ".tmp";
+        var bak = Path + ".bak";
+        try
+        {
+            File.WriteAllText(tmp, root.ToJsonString(WriteOptions), new UTF8Encoding(false));
+            if (File.Exists(Path)) File.Replace(tmp, Path, bak, ignoreMetadataErrors: true);
+            else File.Move(tmp, Path);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+}

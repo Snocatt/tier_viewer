@@ -26,6 +26,8 @@ public sealed class Mpv : IDisposable
         SetOption("input-vo-keyboard", "yes");
         SetOption("osc", "yes");
         SetOption("keep-open", "yes");
+        // TierViewer handles drops itself (folders become a library, not a bare mpv playlist).
+        SetOption("drag-and-drop", "no");
         Check(mpv_initialize(_ctx), "initialize");
     }
 

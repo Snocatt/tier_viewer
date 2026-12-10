@@ -3,7 +3,11 @@ using System.Text;
 
 namespace TierViewer;
 
-/// <summary>Minimal libmpv wrapper: create a player that renders into a native window handle.</summary>
+/// <summary>
+/// Minimal libmpv wrapper: a player that renders into a native window handle.
+/// TierViewer owns the play order, so mpv only ever holds the current file.
+/// Events are raised on a background thread.
+/// </summary>
 public sealed class Mpv : IDisposable
 {
     const string Lib = "libmpv-2.dll";
@@ -14,8 +18,21 @@ public sealed class Mpv : IDisposable
     [DllImport(Lib)] static extern int mpv_set_option_string(IntPtr ctx, byte[] name, byte[] data);
     [DllImport(Lib)] static extern int mpv_command(IntPtr ctx, IntPtr[] args);
     [DllImport(Lib)] static extern IntPtr mpv_error_string(int error);
+    [DllImport(Lib)] static extern IntPtr mpv_wait_event(IntPtr ctx, double timeout);
+    [DllImport(Lib)] static extern void mpv_wakeup(IntPtr ctx);
+
+    // mpv_event_id values used here (client.h).
+    const int EventNone = 0, EventShutdown = 1, EventEndFile = 7, EventClientMessage = 16;
+    const int EndFileReasonEof = 0;
 
     IntPtr _ctx;
+    readonly Thread _eventThread;
+    volatile bool _closing;
+
+    /// <summary>The current file played to its end.</summary>
+    public event Action? FileEnded;
+    /// <summary>A "script-message" was sent, e.g. from a key bound with <see cref="BindKey"/>.</summary>
+    public event Action<string[]>? ScriptMessage;
 
     public Mpv(IntPtr windowHandle)
     {
@@ -25,16 +42,25 @@ public sealed class Mpv : IDisposable
         SetOption("input-default-bindings", "yes");
         SetOption("input-vo-keyboard", "yes");
         SetOption("osc", "yes");
-        SetOption("keep-open", "yes");
+        SetOption("idle", "yes");
+        SetOption("keep-open", "no");
         // TierViewer handles drops itself (folders become a library, not a bare mpv playlist).
         SetOption("drag-and-drop", "no");
         Check(mpv_initialize(_ctx), "initialize");
+
+        _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };
+        _eventThread.Start();
     }
 
     public void SetOption(string name, string value) =>
         Check(mpv_set_option_string(_ctx, Utf8(name), Utf8(value)), $"set option {name}");
 
-    /// <summary>Run an mpv command, e.g. Command("loadfile", path, "append").</summary>
+    /// <summary>Make a key inside the video send <c>script-message &lt;message&gt;</c> to us.</summary>
+    public void BindKey(string key, string message) => Command("keybind", key, "script-message " + message);
+
+    public void Play(string path) => Command("loadfile", path, "replace");
+
+    /// <summary>Run an mpv command, e.g. Command("loadfile", path, "replace").</summary>
     public void Command(params string[] args)
     {
         var ptrs = new IntPtr[args.Length + 1];
@@ -54,6 +80,35 @@ public sealed class Mpv : IDisposable
         }
     }
 
+    void EventLoop()
+    {
+        while (!_closing)
+        {
+            // struct mpv_event { int event_id; int error; uint64 reply_userdata; void* data; }
+            var ev = mpv_wait_event(_ctx, -1);
+            int id = Marshal.ReadInt32(ev);
+            var data = Marshal.ReadIntPtr(ev, 16);
+            switch (id)
+            {
+                case EventNone: break;
+                case EventShutdown: return;
+                case EventEndFile:
+                    // struct mpv_event_end_file { int reason; ... }
+                    if (Marshal.ReadInt32(data) == EndFileReasonEof) FileEnded?.Invoke();
+                    break;
+                case EventClientMessage:
+                    // struct mpv_event_client_message { int num_args; const char** args; }
+                    int n = Marshal.ReadInt32(data);
+                    var argv = Marshal.ReadIntPtr(data, 8);
+                    var args = new string[n];
+                    for (int i = 0; i < n; i++)
+                        args[i] = Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? "";
+                    ScriptMessage?.Invoke(args);
+                    break;
+            }
+        }
+    }
+
     static byte[] Utf8(string s) => Encoding.UTF8.GetBytes(s + "\0");
 
     static void Check(int code, string what)
@@ -64,6 +119,11 @@ public sealed class Mpv : IDisposable
 
     public void Dispose()
     {
-        if (_ctx != IntPtr.Zero) { mpv_terminate_destroy(_ctx); _ctx = IntPtr.Zero; }
+        if (_ctx == IntPtr.Zero) return;
+        _closing = true;
+        mpv_wakeup(_ctx);
+        _eventThread.Join(1000);
+        mpv_terminate_destroy(_ctx);
+        _ctx = IntPtr.Zero;
     }
 }

@@ -1,5 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 using WinForms = System.Windows.Forms;
 
@@ -13,12 +15,19 @@ public partial class MainWindow : Window
     };
 
     Mpv? _mpv;
+    MediaItem? _current;
+    Window? _playlistWindow;
+    GridLength _playlistWidth = new(520);
+    CancellationTokenSource? _durationScan;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Closed += (_, _) => _mpv?.Dispose();
+        Closed += (_, _) => { _durationScan?.Cancel(); _mpv?.Dispose(); };
+
+        Playlist.PlayRequested += Play;
+        Playlist.DetachToggleRequested += ToggleDetached;
 
         // The video area is a native (WinForms) window, so WPF drag events never reach it.
         VideoPanel.DragEnter += (_, e) =>
@@ -35,6 +44,15 @@ public partial class MainWindow : Window
         try
         {
             _mpv = new Mpv(VideoPanel.Handle);
+            _mpv.FileEnded += () => Dispatcher.BeginInvoke(() => Step(+1));
+            _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() => OnScriptMessage(args));
+            // Keys pressed while the video has focus.
+            _mpv.BindKey("n", "tv-next");
+            _mpv.BindKey("p", "tv-prev");
+            _mpv.BindKey(">", "tv-next");
+            _mpv.BindKey("<", "tv-prev");
+            _mpv.BindKey("NEXT", "tv-next");
+            _mpv.BindKey("PREV", "tv-prev");
         }
         catch (Exception ex)
         {
@@ -46,6 +64,17 @@ public partial class MainWindow : Window
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         if (args.Length > 0) OpenPaths(args);
     }
+
+    void OnScriptMessage(string[] args)
+    {
+        switch (args.FirstOrDefault())
+        {
+            case "tv-next": Step(+1); break;
+            case "tv-prev": Step(-1); break;
+        }
+    }
+
+    // ---------- Opening ----------
 
     void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -87,13 +116,122 @@ public partial class MainWindow : Window
             return;
         }
 
-        _mpv.Command("loadfile", files[0], "replace");
-        foreach (var f in files.Skip(1)) _mpv.Command("loadfile", f, "append");
-
-        StatusText.Text = $"{label}  —  {files.Count} videos";
+        var items = files.Select((f, i) => new MediaItem(i + 1, f)).ToList();
+        Playlist.SetItems(items);
+        StatusText.Text = label;
         Title = $"TierViewer — {Path.GetFileName(paths[0].TrimEnd('\\', '/'))}";
         Activate();
+
+        Play(Playlist.OrderedItems()[0]);
+        LoadDurations(items);
+    }
+
+    /// <summary>Fill in play times from Windows in the background.</summary>
+    void LoadDurations(List<MediaItem> items)
+    {
+        _durationScan?.Cancel();
+        var cts = _durationScan = new CancellationTokenSource();
+        Task.Run(() =>
+        {
+            foreach (var item in items)
+            {
+                if (cts.IsCancellationRequested) return;
+                var d = ShellDuration.Get(item.FullPath);
+                if (d != null) Dispatcher.BeginInvoke(() => item.Duration = d);
+            }
+        });
     }
 
     static bool IsVideo(string path) => VideoExtensions.Contains(Path.GetExtension(path));
+
+    // ---------- Playback order ----------
+
+    void Play(MediaItem item)
+    {
+        if (_mpv == null) return;
+        _current = item;
+        _mpv.Play(item.FullPath);
+        Playlist.ShowCurrent(item);
+        Title = $"TierViewer — {item.Name}";
+    }
+
+    /// <summary>Move to the next/previous item in the order the playlist shows.</summary>
+    void Step(int delta)
+    {
+        var order = Playlist.OrderedItems();
+        if (order.Count == 0) return;
+        int index = _current == null ? -1 : order.IndexOf(_current);
+        int next = index + delta;
+        if (next < 0 || next >= order.Count) return; // stop at either end
+        Play(order[next]);
+    }
+
+    void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        // Keys while the playlist (not the video) has focus.
+        if (e.Key == Key.N) { Step(+1); e.Handled = true; }
+        else if (e.Key == Key.P) { Step(-1); e.Handled = true; }
+    }
+
+    // ---------- Playlist placement: attached panel or its own window ----------
+
+    void PlaylistToggle_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = PlaylistToggle.IsChecked == true;
+        if (_playlistWindow != null)
+        {
+            if (show) _playlistWindow.Show(); else _playlistWindow.Hide();
+            return;
+        }
+        SetPanelVisible(show);
+    }
+
+    void SetPanelVisible(bool visible)
+    {
+        if (!visible && PlaylistColumn.Width.Value > 0) _playlistWidth = PlaylistColumn.Width;
+        PlaylistColumn.Width = visible ? _playlistWidth : new GridLength(0);
+        SplitterColumn.Width = new GridLength(visible ? 5 : 0);
+        Splitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void ToggleDetached()
+    {
+        if (_playlistWindow == null) Detach(); else Attach();
+    }
+
+    void Detach()
+    {
+        SetPanelVisible(false);
+        MainGrid.Children.Remove(Playlist);
+        _playlistWindow = new Window
+        {
+            Title = "TierViewer — Playlist",
+            Content = Playlist,
+            Width = Math.Max(_playlistWidth.Value, 400),
+            Height = ActualHeight,
+            Left = Left + ActualWidth,
+            Top = Top,
+            Background = Playlist.Background,
+            Owner = this,
+            ShowInTaskbar = false,
+        };
+        _playlistWindow.KeyDown += Window_KeyDown;
+        _playlistWindow.Closing += (_, _) => { if (_playlistWindow != null) Attach(fromClose: true); };
+        Playlist.IsDetached = true;
+        PlaylistToggle.IsChecked = true;
+        _playlistWindow.Show();
+    }
+
+    void Attach(bool fromClose = false)
+    {
+        var window = _playlistWindow!;
+        _playlistWindow = null;
+        window.Content = null;
+        if (!fromClose) window.Close();
+        Grid.SetColumn(Playlist, 2);
+        MainGrid.Children.Add(Playlist);
+        Playlist.IsDetached = false;
+        PlaylistToggle.IsChecked = true;
+        SetPanelVisible(true);
+    }
 }

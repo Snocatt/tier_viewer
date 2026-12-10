@@ -1,8 +1,11 @@
-﻿using System.IO;
+﻿using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using WinForms = System.Windows.Forms;
 
@@ -14,13 +17,24 @@ public partial class MainWindow : Window
     Library? _library;
     MediaItem? _current;
     Window? _playlistWindow;
-    GridLength _playlistWidth = new(620);
+    GridLength _playlistWidth = new(660);
     CancellationTokenSource? _durationScan;
 
     // Random mode: items already played this round, and the items jumped away from (for p).
     bool _random;
     readonly HashSet<MediaItem> _seen = new();
     readonly List<MediaItem> _history = new();
+
+    // Playback state from mpv. time-pos/duration arrive many times a second on mpv's thread;
+    // a timer copies them to the UI a few times a second.
+    double _timePos, _duration;
+    bool _seeking, _volumeFromMpv, _fullscreen;
+    WindowState _stateBeforeFullscreen;
+    double? _videoW, _videoH, _fps;
+    string? _codec, _channels;
+    readonly DispatcherTimer _uiTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly Dictionary<string, string?> _startupValues = new();
+    readonly List<(System.Windows.Controls.Primitives.ToggleButton Button, string Id, int? Stars)> _segments = new();
 
     public MainWindow()
     {
@@ -32,6 +46,22 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
+
+        _uiTimer.Tick += (_, _) => UpdateTime();
+        // Slider marks clicks handled once it has moved, so listen to handled events too.
+        SeekSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
+        {
+            _seeking = true;
+            Seek(SeekSlider.Value, exact: false);
+        }), handledEventsToo: true);
+        SeekSlider.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) => EndSeek()), handledEventsToo: true);
+        SeekSlider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) => EndSeek()), handledEventsToo: true);
+        SeekSlider.ValueChanged += (_, e) => { if (_seeking) Seek(e.NewValue, exact: false); };
+        VolumeSlider.ValueChanged += (_, e) =>
+        {
+            if (!_volumeFromMpv) TrySet("volume", e.NewValue.ToString("0", CultureInfo.InvariantCulture));
+        };
+        BuildTierSegments();
 
         // The video area is a native (WinForms) window, so WPF drag events never reach it.
         VideoPanel.DragEnter += (_, e) =>
@@ -51,6 +81,8 @@ public partial class MainWindow : Window
     static Dictionary<string, string> BuildKeyCommands()
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        map["f"] = "fullscreen"; // first, so a configured tag key can take it over
+        map["/"] = "search";
         foreach (var t in Config.Tiers) map[t.Stars.ToString()] = $"rate:{t.Stars}";
         map["0"] = map["`"] = "rate:clear";
         foreach (var (key, tag) in Config.TagKeys) map[key] = "tag:" + tag;
@@ -79,6 +111,23 @@ public partial class MainWindow : Window
             foreach (var (key, cmd) in KeyCommands) _mpv.BindKey(key, "tv " + cmd);
             _mpv.BindKey("NEXT", "tv next");
             _mpv.BindKey("PREV", "tv prev");
+            _mpv.BindKey("Ctrl+r", "tv reset");
+            _mpv.BindKey("ESC", "tv exitfs");
+            _mpv.BindKey("MBTN_LEFT_DBL", "tv fullscreen");
+
+            foreach (var prop in ResetProps) _startupValues[prop] = _mpv.GetString(prop);
+            _mpv.PropertyChanged += OnMpvProperty;
+            _mpv.Observe("time-pos", Mpv.Kind.Double);
+            _mpv.Observe("duration", Mpv.Kind.Double);
+            _mpv.Observe("pause", Mpv.Kind.Flag);
+            _mpv.Observe("mute", Mpv.Kind.Flag);
+            _mpv.Observe("volume", Mpv.Kind.Double);
+            _mpv.Observe("width", Mpv.Kind.Double);
+            _mpv.Observe("height", Mpv.Kind.Double);
+            _mpv.Observe("container-fps", Mpv.Kind.Double);
+            _mpv.Observe("video-format", Mpv.Kind.String);
+            _mpv.Observe("audio-params/hr-channels", Mpv.Kind.String);
+            _uiTimer.Start();
         }
         catch (Exception ex)
         {
@@ -108,6 +157,8 @@ public partial class MainWindow : Window
     {
         // Typing into a text box is not a command.
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
+        if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control) { RunCommand("reset"); e.Handled = true; return; }
+        if (e.Key == Key.Escape && _fullscreen) { SetFullscreen(false); e.Handled = true; return; }
         if (e.Key == Key.Space && _mpv != null) { _mpv.Command("cycle", "pause"); e.Handled = true; return; }
         var key = KeyName(e.Key, Keyboard.Modifiers);
         if (key != null && KeyCommands.TryGetValue(key, out var cmd))
@@ -131,6 +182,8 @@ public partial class MainWindow : Window
         return key switch
         {
             Key.Oem3 when !shift => "`",
+            Key.Oem2 when !shift => "/",
+            Key.Divide => "/",
             Key.OemPeriod when shift => ">",
             Key.OemComma when shift => "<",
             _ => null,
@@ -155,6 +208,10 @@ public partial class MainWindow : Window
             case "move": _library?.ToggleMoveOnRate(); return;
             case "import": ImportFolderTags(); return;
             case "reorganize": Reorganize(); return;
+            case "fullscreen": SetFullscreen(!_fullscreen); return;
+            case "exitfs": SetFullscreen(false); return;
+            case "search": Playlist.FocusSearch(); return;
+            case "reset": ResetSettings(); return;
         }
         if (_library == null || item == null) { Osd("Play something first"); return; }
 
@@ -269,6 +326,10 @@ public partial class MainWindow : Window
         if (_mpv == null || _library == null) return;
         _current = item;
         _library.Playing = item;
+        _timePos = 0;
+        _duration = item.Duration?.TotalSeconds ?? 0;
+        _videoW = _videoH = _fps = null;
+        _codec = _channels = null;
         _mpv.Play(item.FullPath);
         Playlist.ShowCurrent(item);
         Title = $"TierViewer — {item.Name}";
@@ -314,6 +375,7 @@ public partial class MainWindow : Window
         _seen.Clear();
         _history.Clear();
         RandomToggle.IsChecked = on;
+        RandomMenu.IsChecked = on;
         UpdateBadges();
         Osd(on ? "Random: on" : "Random: off");
     }
@@ -355,17 +417,226 @@ public partial class MainWindow : Window
     void UpdateInfo()
     {
         var item = _current;
-        RatingText.Text = item == null ? "" : item.Stars != null ? item.RatingText : "unrated";
+        FileNameText.Text = item?.Name ?? "Open a folder to start (File › Open folder, or drop it here)";
+        TierBadge.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
+        if (item != null)
+        {
+            TierBadge.Background = Theme.TierBrush(item.Stars);
+            TierBadge.ToolTip = item.Stars != null ? item.RatingText : "Not rated yet (1–5)";
+            TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
+            TierBadgeText.Foreground = (Brush)FindResource(item.Stars != null ? "BgBrush" : "TextBrush");
+        }
         TagChips.ItemsSource = item?.Tags;
         AddTagButton.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateMediaText();
+    }
+
+    /// <summary>"1920×1080 • 30 fps • H264 • Stereo • 1.2 GB"</summary>
+    void UpdateMediaText()
+    {
+        if (_current == null) { MediaText.Text = ""; return; }
+        var parts = new List<string>();
+        if (_videoW is { } w && _videoH is { } h) parts.Add($"{w:0}×{h:0}");
+        if (_fps is { } fps && fps > 0) parts.Add($"{fps:0.##} fps");
+        if (!string.IsNullOrEmpty(_codec)) parts.Add(_codec.ToUpperInvariant());
+        if (!string.IsNullOrEmpty(_channels)) parts.Add(CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_channels));
+        parts.Add(_current.SizeText);
+        MediaText.Text = string.Join("  •  ", parts);
     }
 
     void UpdateBadges()
     {
-        RandomBadge.Visibility = _random ? Visibility.Visible : Visibility.Collapsed;
         ScopeBadge.Visibility = Playlist.Scope.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ScopeText.Text = "Playing only: " + Playlist.ScopeLabel;
+        ScopeText.Text = "Only: " + Playlist.ScopeLabel;
+        ScopeBadge.ToolTip = "Playing only: " + Playlist.ScopeLabel;
+        foreach (var (button, id, stars) in _segments)
+        {
+            bool on = Playlist.Scope.ContainsKey(id);
+            button.IsChecked = on;
+            button.Foreground = on ? Theme.TierBrush(stars) : (Brush)FindResource("MutedBrush");
+        }
     }
+
+    /// <summary>S A B C D Unrated: the same "play only these groups" as double / Ctrl+clicking a tier header.</summary>
+    void BuildTierSegments()
+    {
+        var style = (Style)FindResource("SegmentButton");
+        foreach (var stars in Config.Tiers.Select(t => (int?)t.Stars).Append(null))
+        {
+            var id = PlaylistView.TierGroupId(stars);
+            var label = PlaylistView.TierGroupLabel(stars);
+            var button = new System.Windows.Controls.Primitives.ToggleButton
+            {
+                Style = style,
+                Content = stars is { } s ? Config.ByStars(s)!.Label : "Unrated",
+            };
+            button.Click += (_, _) =>
+            {
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) Playlist.ToggleScope(id, label);
+                else Playlist.ScopeOnly(id, label);
+                UpdateBadges();
+            };
+            _segments.Add((button, id, stars));
+            TierSegments.Children.Add(button);
+        }
+        UpdateBadges();
+    }
+
+    // ---------------- player state (mpv properties) ----------------
+
+    /// <summary>Runs on mpv's event thread.</summary>
+    void OnMpvProperty(string name, object? value)
+    {
+        switch (name)
+        {
+            case "time-pos": _timePos = value as double? ?? 0; return;
+            case "duration": if (value is double d) _duration = d; return;
+        }
+        Dispatcher.BeginInvoke(() =>
+        {
+            switch (name)
+            {
+                case "pause":
+                    PlayPauseButton.Content = value is true ? "" : "";
+                    return;
+                case "volume" when value is double v:
+                    _volumeFromMpv = true;
+                    VolumeSlider.Value = Math.Min(v, VolumeSlider.Maximum);
+                    _volumeFromMpv = false;
+                    return;
+                case "mute":
+                    VolumeIcon.Text = value is true ? "" : "";
+                    return;
+                case "width": _videoW = value as double?; break;
+                case "height": _videoH = value as double?; break;
+                case "container-fps": _fps = value as double?; break;
+                case "video-format": _codec = value as string; break;
+                case "audio-params/hr-channels": _channels = value as string; break;
+            }
+            UpdateMediaText();
+        });
+    }
+
+    void UpdateTime()
+    {
+        if (_seeking && Mouse.LeftButton == MouseButtonState.Released) EndSeek(); // missed button-up
+        double duration = _duration, pos = _timePos;
+        if (!_seeking)
+        {
+            SeekSlider.Maximum = Math.Max(duration, 0.001);
+            SeekSlider.Value = Math.Clamp(pos, 0, SeekSlider.Maximum);
+        }
+        TimeText.Text = _current == null ? "" :
+            $"{FormatTime(_seeking ? SeekSlider.Value : pos, duration)} / {FormatTime(duration, duration)}";
+    }
+
+    static string FormatTime(double seconds, double total)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return total >= 3600 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+    }
+
+    void EndSeek()
+    {
+        if (!_seeking) return;
+        _seeking = false;
+        Seek(SeekSlider.Value, exact: true);
+    }
+
+    void Seek(double seconds, bool exact)
+    {
+        if (_current == null) return;
+        try { _mpv?.Command("seek", seconds.ToString("0.###", CultureInfo.InvariantCulture), exact ? "absolute+exact" : "absolute"); }
+        catch (InvalidOperationException) { } // nothing loaded yet
+    }
+
+    void TrySet(string property, string value)
+    {
+        try { _mpv?.SetString(property, value); } catch (InvalidOperationException) { }
+    }
+
+    // Ctrl+R: undo stray player hotkeys (zoom, pan, speed, delays, loops, colours...) by putting these
+    // back to their values when mpv started. Volume and fullscreen are left alone.
+    static readonly string[] ResetProps =
+    {
+        "speed", "mute", "video-zoom", "video-pan-x", "video-pan-y", "video-rotate",
+        "video-aspect-override", "video-unscaled", "panscan", "brightness", "contrast", "gamma",
+        "saturation", "hue", "deband", "deinterlace", "sub-visibility", "sub-delay", "sub-scale",
+        "sub-pos", "audio-delay", "loop-file", "loop-playlist", "ab-loop-a", "ab-loop-b", "osd-level",
+    };
+
+    void ResetSettings()
+    {
+        if (_mpv == null) return;
+        var changed = new List<string>();
+        foreach (var (prop, value) in _startupValues)
+        {
+            if (value == null || _mpv.GetString(prop) == value) continue;
+            TrySet(prop, value);
+            changed.Add(prop);
+        }
+        Osd(changed.Count == 0 ? "Settings: nothing to reset" : "Reset: " + string.Join(", ", changed));
+    }
+
+    void SetFullscreen(bool on)
+    {
+        if (on == _fullscreen) return;
+        _fullscreen = on;
+        var shown = on ? Visibility.Collapsed : Visibility.Visible;
+        MenuBarPanel.Visibility = ControlBar.Visibility = InfoPanel.Visibility = shown;
+        if (_playlistWindow == null) SetPanelVisible(!on && PlaylistToggle.IsChecked == true);
+        if (on)
+        {
+            _stateBeforeFullscreen = WindowState;
+            WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Normal; // so Maximized covers the taskbar too
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            WindowState = _stateBeforeFullscreen;
+        }
+    }
+
+    // ---------------- menu and control bar ----------------
+
+    void Exit_Click(object sender, RoutedEventArgs e) => Close();
+    void PlayPause_Click(object sender, RoutedEventArgs e) => TryCycle("pause");
+    void Next_Click(object sender, RoutedEventArgs e) => RunCommand("next");
+    void Prev_Click(object sender, RoutedEventArgs e) => RunCommand("prev");
+    void RandomMenu_Click(object sender, RoutedEventArgs e) => SetRandom(!_random);
+    void Fullscreen_Click(object sender, RoutedEventArgs e) => SetFullscreen(!_fullscreen);
+    void ImportTags_Click(object sender, RoutedEventArgs e) => RunCommand("import");
+    void CycleView_Click(object sender, RoutedEventArgs e) => RunCommand("view");
+    void ResetSettings_Click(object sender, RoutedEventArgs e) => RunCommand("reset");
+    void Search_Click(object sender, RoutedEventArgs e) => RunCommand("search");
+
+    void TryCycle(string property)
+    {
+        try { _mpv?.Command("cycle", property); } catch (InvalidOperationException) { }
+    }
+
+    void Shortcuts_Click(object sender, RoutedEventArgs e)
+    {
+        var tags = string.Join("  ", Config.TagKeys.Select(k => $"{k.Key} {k.Tag}"));
+        MessageBox.Show(this,
+            $"1–5  rate (best = {Config.MaxStars})      0 or `  clear rating\n" +
+            $"Tags:  {tags}\n" +
+            "t  add a tag      u  undo\n" +
+            "n / p  next / previous      Space  play / pause\n" +
+            "r  random      v  switch list view      /  search the list\n" +
+            "R  reorganize into tier folders      M  auto-move after rating\n" +
+            "I  folder names to tags      f  fullscreen      Ctrl+R  reset player settings\n\n" +
+            "List: double-click a group header to play only it, Ctrl+click to add more groups.",
+            "Keyboard shortcuts", MessageBoxButton.OK, MessageBoxImage.None);
+    }
+
+    void About_Click(object sender, RoutedEventArgs e) =>
+        MessageBox.Show(this,
+            "TierViewer\nWatch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.\n\n" +
+            "Playback by mpv (libmpv).\nhttps://github.com/Snocatt/tier_viewer",
+            "About TierViewer", MessageBoxButton.OK, MessageBoxImage.None);
 
     void ClearScope_Click(object sender, RoutedEventArgs e) => Playlist.ClearScope();
 

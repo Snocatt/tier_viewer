@@ -18,8 +18,8 @@ public static class Dialogs
         WindowStartupLocation = WindowStartupLocation.CenterOwner,
         ResizeMode = ResizeMode.NoResize,
         ShowInTaskbar = false,
-        Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x25)),
-        Foreground = Brushes.Gainsboro,
+        Background = (Brush)Application.Current.FindResource("PanelBrush"),
+        Foreground = (Brush)Application.Current.FindResource("TextBrush"),
     };
 
     static StackPanel Buttons(params Button[] buttons)

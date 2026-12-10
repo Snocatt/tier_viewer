@@ -10,7 +10,13 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>..\..\assets\TierViewer.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Exe icon above; the same file as a resource for window title bars. -->
+    <Resource Include="..\..\assets\TierViewer.ico" Link="TierViewer.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- WinForms is only used for the video host panel; keep its names out of global usings. -->

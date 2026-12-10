@@ -3,80 +3,210 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:System.Windows.Forms;assembly=System.Windows.Forms"
         xmlns:local="clr-namespace:TierViewer"
-        Title="TierViewer" Width="1400" Height="760" Background="Black"
+        Title="TierViewer" Width="1400" Height="860" Background="{StaticResource BgBrush}" Icon="TierViewer.ico"
+        Foreground="{StaticResource TextBrush}"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop" KeyDown="Window_KeyDown">
-    <DockPanel>
-        <!-- Toolbar -->
-        <DockPanel DockPanel.Dock="Top" Background="#222">
-            <Button Content="Open folder..." Padding="10,4" Margin="4" Click="OpenFolder_Click" />
-            <ToggleButton x:Name="PlaylistToggle" DockPanel.Dock="Right" Content="Playlist" Padding="10,4" Margin="4"
-                          IsChecked="True" Click="PlaylistToggle_Click" />
-            <Button DockPanel.Dock="Right" Content="Reorganize..." Padding="10,4" Margin="4"
-                    ToolTip="Move rated files into tier folders (R)" Click="Reorganize_Click" />
-            <ToggleButton x:Name="MoveToggle" DockPanel.Dock="Right" Content="Auto-move" Padding="10,4" Margin="4"
-                          ToolTip="Rating moves the file into its tier folder, for this library (M)"
-                          Click="MoveToggle_Click" />
-            <ToggleButton x:Name="RandomToggle" DockPanel.Dock="Right" Content="Random" Padding="10,4" Margin="4"
-                          ToolTip="n and the end of a video jump to a random unplayed item (r)"
-                          Click="RandomToggle_Click" />
-            <TextBlock x:Name="StatusText" Foreground="#ccc" VerticalAlignment="Center" Margin="8,0"
-                       TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+    <Window.Resources>
+        <!-- Segmented tier filter buttons (S A B C D Unrated); Foreground is set from code. -->
+        <Style x:Key="SegmentButton" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2E3A4E" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-        <!-- Info bar: what's playing, its rating and tags -->
-        <DockPanel DockPanel.Dock="Top" Background="#181818" LastChildFill="True">
-            <Border x:Name="ScopeBadge" DockPanel.Dock="Right" Background="#3b3520" CornerRadius="3" Margin="4,3"
-                    Padding="6,1" Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="ScopeText" Foreground="#ffcc44" VerticalAlignment="Center" />
-                    <Button Content="✕" Margin="6,0,0,0" Padding="4,0" Background="Transparent" Foreground="#ffcc44"
-                            BorderThickness="0" ToolTip="Play everything" Click="ClearScope_Click" />
-                </StackPanel>
-            </Border>
-            <Border x:Name="RandomBadge" DockPanel.Dock="Right" Background="#203b2a" CornerRadius="3" Margin="4,3"
-                    Padding="6,1" Visibility="Collapsed">
-                <TextBlock Text="🔀 Random" Foreground="#7ee2a0" VerticalAlignment="Center" />
-            </Border>
-            <StackPanel Orientation="Horizontal" Margin="8,3">
-                <TextBlock x:Name="RatingText" Foreground="#ffcc44" FontSize="14" VerticalAlignment="Center"
-                           Margin="0,0,10,0" />
-                <ItemsControl x:Name="TagChips" VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="#2d3e55" CornerRadius="9" Margin="0,0,4,0" Padding="8,1,2,1">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding StringFormat=#{0}}" Foreground="#cfe0ff" VerticalAlignment="Center" />
-                                    <Button Content="✕" Tag="{Binding}" Margin="4,0,0,0" Padding="3,0" Background="Transparent"
-                                            Foreground="#cfe0ff" BorderThickness="0" ToolTip="Remove this tag"
-                                            Click="RemoveTag_Click" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button x:Name="AddTagButton" Content="+ tag" Padding="6,0" Margin="2,0" Background="Transparent"
-                        Foreground="#888" BorderThickness="0" ToolTip="Add a tag (t)" Click="AddTag_Click"
-                        Visibility="Collapsed" />
-            </StackPanel>
-        </DockPanel>
+        <!-- The big round play / pause button. -->
+        <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Foreground" Value="{StaticResource BgBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{StaticResource TextBrush}" CornerRadius="19">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Menu bar, with the library path / last message on the right. -->
+        <Border x:Name="MenuBarPanel" DockPanel.Dock="Top" Background="{StaticResource BgBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2">
+            <DockPanel>
+                <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
+                           VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
+                <Menu VerticalAlignment="Center" FontSize="14">
+                    <MenuItem Header="_File">
+                        <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
+                        <Separator />
+                        <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />
+                    </MenuItem>
+                    <MenuItem Header="_Playback">
+                        <MenuItem Header="Play / Pause" InputGestureText="Space" Click="PlayPause_Click" />
+                        <MenuItem Header="Next" InputGestureText="n" Click="Next_Click" />
+                        <MenuItem Header="Previous" InputGestureText="p" Click="Prev_Click" />
+                        <Separator />
+                        <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Click="RandomMenu_Click" />
+                        <MenuItem Header="Fullscreen" InputGestureText="f" Click="Fullscreen_Click" />
+                    </MenuItem>
+                    <MenuItem Header="_Tiers">
+                        <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
+                        <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"
+                                  Click="MoveToggle_Click" />
+                        <MenuItem Header="Folder names to tags..." InputGestureText="I" Click="ImportTags_Click" />
+                        <Separator />
+                        <MenuItem Header="Play everything" Click="ClearScope_Click" />
+                        <MenuItem Header="Switch list view" InputGestureText="v" Click="CycleView_Click" />
+                    </MenuItem>
+                    <MenuItem Header="T_ools">
+                        <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Click="ResetSettings_Click" />
+                        <MenuItem Header="Search the list" InputGestureText="/" Click="Search_Click" />
+                    </MenuItem>
+                    <MenuItem Header="_Help">
+                        <MenuItem Header="Keyboard shortcuts" Click="Shortcuts_Click" />
+                        <MenuItem Header="About TierViewer" Click="About_Click" />
+                    </MenuItem>
+                </Menu>
+            </DockPanel>
+        </Border>
 
         <Grid x:Name="MainGrid">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="200" />
                 <ColumnDefinition x:Name="SplitterColumn" Width="5" />
-                <ColumnDefinition x:Name="PlaylistColumn" Width="620" MinWidth="0" />
+                <ColumnDefinition x:Name="PlaylistColumn" Width="660" MinWidth="0" />
             </Grid.ColumnDefinitions>
-            <WindowsFormsHost x:Name="VideoHost" Grid.Column="0">
+
+            <WindowsFormsHost x:Name="VideoHost" Grid.Row="0" Grid.Column="0">
                 <wf:Panel x:Name="VideoPanel" BackColor="Black" AllowDrop="True" />
             </WindowsFormsHost>
-            <GridSplitter x:Name="Splitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
-                          Background="#333" ResizeBehavior="PreviousAndNext" />
-            <local:PlaylistView x:Name="Playlist" Grid.Column="2" />
+
+            <!-- Control bar: seek, transport, volume, random, tier filter, fullscreen, playlist. -->
+            <Border x:Name="ControlBar" Grid.Row="1" Grid.Column="0" Background="{StaticResource PanelBrush}"
+                    Padding="16,8,16,6">
+                <StackPanel>
+                    <Slider x:Name="SeekSlider" Minimum="0" Maximum="1" />
+                    <DockPanel Margin="0,4,0,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Previous (p)" Click="Prev_Click" />
+                            <Button x:Name="PlayPauseButton" Style="{StaticResource PlayButton}" Content="&#xE769;"
+                                    Margin="4,0" ToolTip="Play / pause (Space)" Click="PlayPause_Click" />
+                            <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Next (n)" Click="Next_Click" />
+                            <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="14" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock x:Name="VolumeIcon" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="100" Value="100"
+                                    VerticalAlignment="Center" ToolTip="Volume" />
+                            <ToggleButton x:Name="RandomToggle" Style="{StaticResource IconButton}" Content="&#xE8B1;"
+                                          Margin="10,0,0,0" ToolTip="Random: n and the end of a video jump to a random unplayed item (r)"
+                                          Click="RandomToggle_Click" />
+                            <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
+                            <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="2"
+                                    ToolTip="Click: play only this tier (click again: everything). Ctrl+click: add more tiers.">
+                                <StackPanel x:Name="TierSegments" Orientation="Horizontal" />
+                            </Border>
+                            <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
+                            <Button Style="{StaticResource IconButton}" Content="&#xE740;" ToolTip="Fullscreen (f)"
+                                    Click="Fullscreen_Click" />
+                            <ToggleButton x:Name="PlaylistToggle" Style="{StaticResource IconButton}" Content="&#xE8FD;"
+                                          IsChecked="True" ToolTip="Show / hide the playlist" Click="PlaylistToggle_Click" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- What's playing: name, tier, tags, media details. -->
+            <Border x:Name="InfoPanel" Grid.Row="2" Grid.Column="0" Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10,16,12">
+                <StackPanel>
+                    <DockPanel>
+                        <Border x:Name="TierBadge" DockPanel.Dock="Right" CornerRadius="4" Padding="10,3" VerticalAlignment="Center"
+                                Visibility="Collapsed">
+                            <TextBlock x:Name="TierBadgeText" FontWeight="Bold" FontSize="15" Foreground="{StaticResource BgBrush}" />
+                        </Border>
+                            <Border x:Name="ScopeBadge" Background="#3B3520" CornerRadius="4" DockPanel.Dock="Right" Margin="0,0,10,0" Padding="8,2,2,2"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="ScopeText" Foreground="#FFCC44" VerticalAlignment="Center"
+                                               MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                                    <Button Style="{StaticResource FlatButton}" Content="✕" Foreground="#FFCC44" Margin="4,0,0,0"
+                                            ToolTip="Play everything" Click="ClearScope_Click" />
+                                </StackPanel>
+                            </Border>
+                        <TextBlock x:Name="FileNameText" Text="Open a folder to start (File › Open folder, or drop it here)"
+                                   FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,8,0,0">
+                        <ItemsControl x:Name="TagChips" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1" CornerRadius="4" Margin="0,0,8,4" Padding="10,3,4,3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                            <Button Style="{StaticResource FlatButton}" Content="✕" Tag="{Binding}" Margin="6,0,0,0"
+                                                    ToolTip="Remove this tag" Click="RemoveTag_Click" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button x:Name="AddTagButton" Style="{StaticResource FlatButton}" Padding="0" Margin="0,0,0,4"
+                                ToolTip="Add a tag (t)" Click="AddTag_Click" Visibility="Collapsed">
+                            <Grid>
+                                <Rectangle Stroke="{StaticResource MutedBrush}" StrokeDashArray="3 2" RadiusX="4" RadiusY="4" />
+                                <TextBlock Text="+ Tag" Margin="10,3" />
+                            </Grid>
+                        </Button>
+                    </WrapPanel>
+                    <TextBlock x:Name="MediaText" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Grid.RowSpan="3" Width="5" HorizontalAlignment="Stretch"
+                          Background="{StaticResource BorderBrush}" ResizeBehavior="PreviousAndNext" />
+            <local:PlaylistView x:Name="Playlist" Grid.Column="2" Grid.RowSpan="3" />
         </Grid>
     </DockPanel>
 </Window>

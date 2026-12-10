@@ -15,7 +15,11 @@ public sealed class Row
     public bool Folded { get; init; }
     public bool Scoped { get; init; }
     public bool Dim { get; init; }
-    public string Arrow => Folded ? "▸" : "▾";
+    /// <summary>Tier headers show a colored letter badge; Stars null = unrated.</summary>
+    public bool IsTier { get; init; }
+    public int? Stars { get; init; }
+    public string Badge => Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "?";
+    public string Arrow => Folded ? "\uE76C" : "\uE70D"; // chevron right / down
     public bool IsHeader => GroupId != null && Item == null;
 }
 
@@ -33,12 +37,13 @@ public sealed class RowStyleSelector : StyleSelector
 /// </summary>
 public partial class PlaylistView : UserControl
 {
-    sealed record Group(string Id, string Label, List<MediaItem> Items);
+    sealed record Group(string Id, string Label, List<MediaItem> Items, bool IsTier = false, int? Stars = null);
 
     Library? _library;
     string _view = "tiers";
     string _sortKey = "#";
     bool _sortDescending;
+    string[] _filter = Array.Empty<string>();
     readonly HashSet<string> _folded = new();
 
     /// <summary>Group id -> label of the groups chosen to play. Empty = play everything.</summary>
@@ -59,7 +64,14 @@ public partial class PlaylistView : UserControl
         BuildColumnMenu();
     }
 
-    public bool IsDetached { set => DetachButton.Content = value ? "Attach" : "Detach"; }
+    public bool IsDetached
+    {
+        set
+        {
+            DetachButton.Content = value ? "\uE944" : "\uE8A7"; // dock / open in new window
+            DetachButton.ToolTip = value ? "Attach the playlist to the main window" : "Show the playlist in its own window";
+        }
+    }
 
     public Library? Library
     {
@@ -74,7 +86,20 @@ public partial class PlaylistView : UserControl
         }
     }
 
-    public void CycleView() => ViewBox.SelectedIndex = (ViewBox.SelectedIndex + 1) % ViewBox.Items.Count;
+    public void CycleView()
+    {
+        var tabs = Tabs.Children.OfType<RadioButton>().ToList();
+        int i = tabs.FindIndex(t => t.IsChecked == true);
+        tabs[(i + 1) % tabs.Count].IsChecked = true;
+    }
+
+    /// <summary>/ : jump to the search box.</summary>
+    public void FocusSearch()
+    {
+        Window.GetWindow(this)?.Activate();
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
 
     // ---------------- groups ----------------
 
@@ -133,14 +158,19 @@ public partial class PlaylistView : UserControl
                 {
                     var list = items.Where(i => i.Stars == tier.Stars).ToList();
                     if (list.Count > 0)
-                        groups.Add(new Group($"tier:{tier.Stars}", $"{Config.StarsText(tier.Stars)}   {tier.Label}", list));
+                        groups.Add(new Group(TierGroupId(tier.Stars), TierGroupLabel(tier.Stars), list, true, tier.Stars));
                 }
                 var unrated = items.Where(i => i.Stars == null).ToList();
-                if (unrated.Count > 0) groups.Add(new Group("tier:?", "(unrated)", unrated));
+                if (unrated.Count > 0) groups.Add(new Group(TierGroupId(null), TierGroupLabel(null), unrated, true));
                 break;
         }
         return groups;
     }
+
+    /// <summary>Group id and label of a tier group (null = unrated), e.g. ("tier:5", "S-Tier").</summary>
+    public static string TierGroupId(int? stars) => stars is { } s ? $"tier:{s}" : "tier:?";
+    public static string TierGroupLabel(int? stars) =>
+        stars is { } s ? $"{Config.ByStars(s)?.Label}-Tier" : "Unrated";
 
     static string TagId(string tag) => "tag:" + TagDb.AsciiLower(tag);
     static string FolderId(string rel) => "dir:" + TagDb.AsciiLower(rel);
@@ -165,7 +195,7 @@ public partial class PlaylistView : UserControl
 
     /// <summary>Whether n/p, random and end-of-video may land on this item.</summary>
     public bool InScope(MediaItem item) =>
-        !IsHidden(item) && (Scope.Count == 0 || GroupIdsOf(item).Any(Scope.ContainsKey));
+        Matches(item) && !IsHidden(item) && (Scope.Count == 0 || GroupIdsOf(item).Any(Scope.ContainsKey));
 
     public string ScopeLabel => string.Join(" + ", Scope.Values);
 
@@ -189,11 +219,13 @@ public partial class PlaylistView : UserControl
         foreach (var g in BuildGroups())
         {
             if (Hidden.ContainsKey(g.Id)) continue;
+            var shown = g.Items.Where(Matches).ToList();
+            if (shown.Count == 0) continue; // the search leaves nothing in this group
             bool folded = _folded.Contains(g.Id);
-            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = g.Items.Count.ToString(),
-                               Folded = folded, Scoped = Scope.ContainsKey(g.Id) });
+            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = $"({shown.Count} {(shown.Count == 1 ? "video" : "videos")})",
+                               Folded = folded, Scoped = Scope.ContainsKey(g.Id), IsTier = g.IsTier, Stars = g.Stars });
             if (folded) continue;
-            foreach (var item in g.Items)
+            foreach (var item in shown)
                 rows.Add(new Row { Item = item, GroupId = g.Id, Dim = !InScope(item) });
         }
         List.ItemsSource = rows;
@@ -203,7 +235,8 @@ public partial class PlaylistView : UserControl
         if (again != null) List.SelectedItem = again;
 
         int count = _library?.Items.Count ?? 0;
-        HeaderText.Text = count == 0 ? "Playlist" : $"{count} items";
+        int matching = _filter.Length == 0 ? count : _library!.Items.Count(Matches);
+        HeaderText.Text = count == 0 ? "" : _filter.Length == 0 ? $"{count} items" : $"{matching} of {count}";
         HiddenButton.Content = $"Hidden ({Hidden.Count})";
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -221,17 +254,22 @@ public partial class PlaylistView : UserControl
 
     // ---------------- scope and hidden groups ----------------
 
-    void SetScopeOnly(Row header)
+    void SetScopeOnly(Row header) => ScopeOnly(header.GroupId!, header.Label);
+    void ToggleScope(Row header) => ToggleScope(header.GroupId!, header.Label);
+
+    /// <summary>Play only this group; if it already is the only one, play everything again.</summary>
+    public void ScopeOnly(string id, string label)
     {
-        bool alone = Scope.Count == 1 && Scope.ContainsKey(header.GroupId!);
+        bool alone = Scope.Count == 1 && Scope.ContainsKey(id);
         Scope.Clear();
-        if (!alone) Scope[header.GroupId!] = header.Label;
+        if (!alone) Scope[id] = label;
         ScopeChanged();
     }
 
-    void ToggleScope(Row header)
+    /// <summary>Add the group to the playing groups, or take it out.</summary>
+    public void ToggleScope(string id, string label)
     {
-        if (!Scope.Remove(header.GroupId!)) Scope[header.GroupId!] = header.Label;
+        if (!Scope.Remove(id)) Scope[id] = label;
         ScopeChanged();
     }
 
@@ -301,9 +339,57 @@ public partial class PlaylistView : UserControl
         e.Handled = true;
     }
 
-    void ViewBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // ---------------- search ----------------
+
+    /// <summary>
+    /// Every word must match: a tier ("S", "s-tier"), "?" / "unrated", or part of the name or a tag.
+    /// "-word" excludes names and tags containing it. Items that don't match are left out of the list and of play.
+    /// </summary>
+    bool Matches(MediaItem item)
     {
-        _view = (ViewBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "tiers";
+        foreach (var word in _filter)
+        {
+            if (word.Length > 1 && word[0] == '-')
+            {
+                if (TextHit(item, word[1..])) return false;
+                continue;
+            }
+            if (word is "?" or "unrated") { if (item.Stars != null) return false; continue; }
+            var tier = Config.Tiers.FirstOrDefault(t =>
+                word.Equals(t.Label, StringComparison.OrdinalIgnoreCase) ||
+                word.Equals(t.Label + "-tier", StringComparison.OrdinalIgnoreCase));
+            if (tier != null) { if (item.Stars != tier.Stars) return false; continue; }
+            if (!TextHit(item, word)) return false;
+        }
+        return true;
+    }
+
+    static bool TextHit(MediaItem item, string word) =>
+        item.Name.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+        item.Tags.Any(t => t.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _filter = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Rebuild();
+        SelectionRulesChanged?.Invoke();
+    }
+
+    void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) SearchBox.Clear();
+        if (e.Key is Key.Escape or Key.Enter or Key.Down)
+        {
+            List.Focus();
+            if (List.SelectedItem == null && List.Items.Count > 0) List.SelectedIndex = 0;
+            e.Handled = true;
+        }
+    }
+
+    void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        _view = (sender as RadioButton)?.Tag as string ?? "tiers";
         if (IsLoaded) Rebuild();
     }
 

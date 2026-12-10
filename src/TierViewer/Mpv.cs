@@ -20,9 +20,15 @@ public sealed class Mpv : IDisposable
     [DllImport(Lib)] static extern IntPtr mpv_error_string(int error);
     [DllImport(Lib)] static extern IntPtr mpv_wait_event(IntPtr ctx, double timeout);
     [DllImport(Lib)] static extern void mpv_wakeup(IntPtr ctx);
+    [DllImport(Lib)] static extern int mpv_observe_property(IntPtr ctx, ulong id, byte[] name, int format);
+    [DllImport(Lib)] static extern IntPtr mpv_get_property_string(IntPtr ctx, byte[] name);
+    [DllImport(Lib)] static extern int mpv_set_property_string(IntPtr ctx, byte[] name, byte[] data);
+    [DllImport(Lib)] static extern void mpv_free(IntPtr data);
 
     // mpv_event_id values used here (client.h).
-    const int EventNone = 0, EventShutdown = 1, EventEndFile = 7, EventClientMessage = 16;
+    const int EventNone = 0, EventShutdown = 1, EventEndFile = 7, EventClientMessage = 16, EventPropertyChange = 22;
+    // mpv_format values (client.h).
+    const int FormatString = 1, FormatFlag = 3, FormatDouble = 5;
     const int EndFileReasonEof = 0;
 
     IntPtr _ctx;
@@ -33,6 +39,8 @@ public sealed class Mpv : IDisposable
     public event Action? FileEnded;
     /// <summary>A "script-message" was sent, e.g. from a key bound with <see cref="BindKey"/>.</summary>
     public event Action<string[]>? ScriptMessage;
+    /// <summary>An observed property changed: name and value (string, bool, double, or null when unavailable).</summary>
+    public event Action<string, object?>? PropertyChanged;
 
     public Mpv(IntPtr windowHandle)
     {
@@ -41,7 +49,8 @@ public sealed class Mpv : IDisposable
         SetOption("wid", windowHandle.ToInt64().ToString());
         SetOption("input-default-bindings", "yes");
         SetOption("input-vo-keyboard", "yes");
-        SetOption("osc", "yes");
+        // The window has its own control bar, so mpv's on-screen controller is off (OSD messages still show).
+        SetOption("osc", "no");
         SetOption("idle", "yes");
         SetOption("keep-open", "no");
         // TierViewer handles drops itself (folders become a library, not a bare mpv playlist).
@@ -59,6 +68,23 @@ public sealed class Mpv : IDisposable
     public void BindKey(string key, string message) => Command("keybind", key, "script-message " + message);
 
     public void Play(string path) => Command("loadfile", path, "replace");
+
+    public enum Kind { String = FormatString, Flag = FormatFlag, Double = FormatDouble }
+
+    /// <summary>Report changes of a property through <see cref="PropertyChanged"/> (raised on the event thread).</summary>
+    public void Observe(string name, Kind kind) =>
+        Check(mpv_observe_property(_ctx, 0, Utf8(name), (int)kind), $"observe {name}");
+
+    public string? GetString(string name)
+    {
+        var p = mpv_get_property_string(_ctx, Utf8(name));
+        if (p == IntPtr.Zero) return null;
+        try { return Marshal.PtrToStringUTF8(p); }
+        finally { mpv_free(p); }
+    }
+
+    public void SetString(string name, string value) =>
+        Check(mpv_set_property_string(_ctx, Utf8(name), Utf8(value)), $"set {name}");
 
     /// <summary>Run an mpv command, e.g. Command("loadfile", path, "replace").</summary>
     public void Command(params string[] args)
@@ -104,6 +130,20 @@ public sealed class Mpv : IDisposable
                     for (int i = 0; i < n; i++)
                         args[i] = Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? "";
                     ScriptMessage?.Invoke(args);
+                    break;
+                case EventPropertyChange:
+                    // struct mpv_event_property { const char* name; mpv_format format; void* data; }
+                    var name = Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(data)) ?? "";
+                    int format = Marshal.ReadInt32(data, 8);
+                    var value = Marshal.ReadIntPtr(data, 16);
+                    object? v = value == IntPtr.Zero ? null : format switch
+                    {
+                        FormatString => Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(value)),
+                        FormatFlag => Marshal.ReadInt32(value) != 0,
+                        FormatDouble => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(value)),
+                        _ => null, // MPV_FORMAT_NONE: property unavailable
+                    };
+                    PropertyChanged?.Invoke(name, v);
                     break;
             }
         }

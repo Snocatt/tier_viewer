@@ -82,6 +82,11 @@ public partial class MainWindow : Window
         {
             if (e.Data?.GetData(WinForms.DataFormats.FileDrop) is string[] paths) OpenPaths(paths);
         };
+        // mpv's embedded window doesn't receive mouse input, so the host panel gets the clicks.
+        VideoPanel.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button == WinForms.MouseButtons.Left) RunCommand("fullscreen");
+        };
     }
 
     // ---------------- keys ----------------

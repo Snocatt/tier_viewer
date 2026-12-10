@@ -264,6 +264,7 @@ public partial class PlaylistView : UserControl
         Scope.Clear();
         if (!alone) Scope[id] = label;
         ScopeChanged();
+        PlayIntoScope();
     }
 
     /// <summary>Add the group to the playing groups, or take it out.</summary>
@@ -271,6 +272,16 @@ public partial class PlaylistView : UserControl
     {
         if (!Scope.Remove(id)) Scope[id] = label;
         ScopeChanged();
+        PlayIntoScope();
+    }
+
+    /// <summary>If what's playing is outside the chosen groups, start their first item.</summary>
+    void PlayIntoScope()
+    {
+        if (Scope.Count == 0 || _library == null) return;
+        var playing = _library.Items.FirstOrDefault(i => i.IsPlaying);
+        if (playing != null && InScope(playing)) return;
+        if (PlayOrder().FirstOrDefault(InScope) is { } first) PlayRequested?.Invoke(first);
     }
 
     public void ClearScope()
@@ -306,9 +317,9 @@ public partial class PlaylistView : UserControl
 
     void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is not FrameworkElement fe || fe.DataContext is not Row { IsHeader: true } header) return;
+        if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
-        if (fe is TextBlock { Tag: "fold" })
+        if (e.OriginalSource is TextBlock { Tag: "fold" })
         {
             if (!_folded.Remove(header.GroupId!)) _folded.Add(header.GroupId!);
             Rebuild();
@@ -328,7 +339,20 @@ public partial class PlaylistView : UserControl
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is Row { Item: { } item }) PlayRequested?.Invoke(item);
+        if (RowAt(e.OriginalSource) is { Item: { } item }) PlayRequested?.Invoke(item);
+    }
+
+    /// <summary>
+    /// The row under a mouse event's source. The source can be a text Run inside a header
+    /// (not a FrameworkElement, so it has no DataContext); walk up to the list item instead.
+    /// </summary>
+    Row? RowAt(object? source)
+    {
+        for (var d = source as DependencyObject; d != null && d != List;
+             d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is ListViewItem { Content: Row row }) return row;
+        return null;
     }
 
     void List_KeyDown(object sender, KeyEventArgs e)
@@ -410,7 +434,7 @@ public partial class PlaylistView : UserControl
     {
         var menu = List.ContextMenu!;
         menu.Items.Clear();
-        var row = (e.OriginalSource as FrameworkElement)?.DataContext as Row;
+        var row = RowAt(e.OriginalSource);
         if (row == null || _library == null) { e.Handled = true; return; }
         List.SelectedItem = row;
 

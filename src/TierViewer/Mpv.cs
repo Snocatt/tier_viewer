@@ -57,6 +57,12 @@ public sealed class Mpv : IDisposable
         SetOption("drag-and-drop", "no");
         // Embedded: a click must not start dragging the window, or double-clicks never arrive.
         SetOption("window-dragging", "no");
+        // Debugging aid: TIERVIEWER_MPV_LOG=<file> writes mpv's log there.
+        if (Environment.GetEnvironmentVariable("TIERVIEWER_MPV_LOG") is { Length: > 0 } log)
+        {
+            SetOption("log-file", log);
+            SetOption("msg-level", "all=v,input=debug");
+        }
         Check(mpv_initialize(_ctx), "initialize");
 
         _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };

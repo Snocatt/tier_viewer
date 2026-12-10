@@ -139,6 +139,7 @@ public partial class MainWindow : Window
             _mpv.Observe("video-format", Mpv.Kind.String);
             _mpv.Observe("audio-params/hr-channels", Mpv.Kind.String);
             _uiTimer.Start();
+            SetRepeat(_repeat, announce: false);
             TrySet("cursor-autohide", ((int)OverlayIdle.TotalMilliseconds).ToString()); // hide with the controls
         }
         catch (Exception ex)
@@ -193,6 +194,7 @@ public partial class MainWindow : Window
             case "next": Step(+1); return;
             case "prev": Step(-1); return;
             case "random": SetRandom(!_random); return;
+            case "repeat": CycleRepeat(); return;
             case "view": Playlist.CycleView(); return;
             case "undo":
                 if (_library?.Undo() is { } undone) Playlist.ShowCurrent(_current ?? undone);
@@ -350,28 +352,35 @@ public partial class MainWindow : Window
         if (NextInOrder(delta) is { } next) Play(next);
     }
 
+    /// <summary>Items n/p, random and end-of-file may land on: the selection, and in group repeat only the current group.</summary>
+    Func<MediaItem, bool> Playable()
+    {
+        if (_repeat == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } group)
+            return i => group.Items.Contains(i) && Playlist.InScope(i);
+        return Playlist.InScope;
+    }
+
     MediaItem? NextInOrder(int delta)
     {
         var order = Playlist.PlayOrder();
         if (order.Count == 0) return null;
-        int i = _current == null ? (delta > 0 ? -1 : order.Count) : order.IndexOf(_current);
-        for (i += delta; i >= 0 && i < order.Count; i += delta)
-            if (Playlist.InScope(order[i])) return order[i];
+        var ok = Playable();
+        bool wrap = _repeat is RepeatMode.All or RepeatMode.Group;
+        int start = _current == null ? (delta > 0 ? -1 : order.Count) : order.IndexOf(_current);
+        for (int step = 1; step <= order.Count; step++)
+        {
+            int i = start + step * delta;
+            if (wrap) i = ((i % order.Count) + order.Count) % order.Count;
+            else if (i < 0 || i >= order.Count) return null;
+            if (ok(order[i])) return order[i];
+        }
         return null;
     }
 
     /// <summary>The current file ended.</summary>
     void Advance()
     {
-        switch (Settings.Current.EndAction)
-        {
-            case EndAction.Repeat when _current != null: Play(_current); return;
-            case EndAction.Stop:
-                _mpv?.Command("stop");
-                if (_library != null) { _library.Playing = null; _library.ProcessPending(); }
-                Osd("Stopped (Preferences › Playback › When a file ends)");
-                return;
-        }
+        if (_repeat == RepeatMode.One && _current != null) { Play(_current); return; }
         if (_random) { RandomJump(); return; }
         if (NextInOrder(+1) is { } next) { Play(next); return; }
         _mpv?.Command("stop");
@@ -392,10 +401,41 @@ public partial class MainWindow : Window
 
     void RandomToggle_Click(object sender, RoutedEventArgs e) => SetRandom(RandomToggle.IsChecked == true);
 
+    RepeatMode _repeat = Settings.Current.Repeat;
+
+    static readonly (string Icon, string Text)[] RepeatLooks =
+    {
+        ("", "Repeat: off"),
+        ("", "Repeat: the whole list"),
+        ("", "Repeat: this group"),
+        ("", "Repeat: this file"),
+    };
+
+    void SetRepeat(RepeatMode mode, bool announce = true)
+    {
+        _repeat = mode;
+        var (icon, text) = RepeatLooks[(int)mode];
+        RepeatIcon.Text = icon;
+        RepeatBadge.Text = mode == RepeatMode.Group ? "G" : "";
+        RepeatToggle.IsChecked = mode != RepeatMode.Off;
+        RepeatToggle.ToolTip = text + "  (click or l: off → list → group → file)";
+        RepeatMenu.Header = text;
+        if (!announce) return;
+        if (mode == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } g) text += $" ({g.Label})";
+        Osd(text);
+        Settings.Current.Repeat = mode;
+        Settings.Current.Save();
+    }
+
+    void CycleRepeat() => SetRepeat((RepeatMode)(((int)_repeat + 1) % 4));
+
+    void Repeat_Click(object sender, RoutedEventArgs e) => CycleRepeat();
+
     /// <summary>Jump to an item not played yet this round, never the current one.</summary>
     void RandomJump()
     {
-        var candidates = Playlist.PlayOrder().Where(i => i != _current && Playlist.InScope(i)).ToList();
+        var ok = Playable();
+        var candidates = Playlist.PlayOrder().Where(i => i != _current && ok(i)).ToList();
         var pool = candidates.Where(i => !_seen.Contains(i)).ToList();
         if (pool.Count == 0)
         {

@@ -199,6 +199,10 @@ public partial class PlaylistView : UserControl
 
     public string ScopeLabel => string.Join(" + ", Scope.Values);
 
+    /// <summary>The group the item sits in, in the current view (tier, folder or tag).</summary>
+    public (string Label, HashSet<MediaItem> Items)? GroupOf(MediaItem item) =>
+        BuildGroups().FirstOrDefault(g => g.Items.Contains(item)) is { } g ? (g.Label, g.Items.ToHashSet()) : null;
+
     /// <summary>All items in the order shown (folded and hidden groups included), each once.</summary>
     public List<MediaItem> PlayOrder()
     {

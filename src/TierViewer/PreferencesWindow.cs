@@ -15,7 +15,6 @@ public sealed class PreferencesWindow : Window
     readonly Library? _library;
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong);
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
-    readonly ComboBox _end = new() { Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
     readonly Dictionary<int, TextBox> _tierNames = new();
     readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
     readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
@@ -24,13 +23,6 @@ public sealed class PreferencesWindow : Window
     readonly TextBlock _conflicts = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
     StackPanel _shortcutRows = new();
-
-    static readonly (EndAction Value, string Text)[] EndChoices =
-    {
-        (EndAction.Next, "Play the next item"),
-        (EndAction.Stop, "Stop"),
-        (EndAction.Repeat, "Repeat the same item"),
-    };
 
     public PreferencesWindow(Library? library)
     {
@@ -42,9 +34,6 @@ public sealed class PreferencesWindow : Window
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
-
-        foreach (var (_, text) in EndChoices) _end.Items.Add(text);
-        _end.SelectedIndex = Array.FindIndex(EndChoices, c => c.Value == Settings.Current.EndAction);
 
         _move.IsChecked = library?.Db.MoveOnRate == true;
         _move.IsEnabled = library != null;
@@ -58,7 +47,6 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Row("Arrow keys ← →", _seek, "seconds"));
         body.Children.Add(Row("Shift + arrow keys", _seekLong, "seconds"));
         body.Children.Add(Spaced(_resume));
-        body.Children.Add(Row("When a file ends", _end, null));
 
         body.Children.Add(Heading("Tiers and tags"));
         body.Children.Add(Note("Tier names are what the list shows. Folder names on disk (1_S, 2_A, …) stay the same."));
@@ -193,7 +181,6 @@ public sealed class PreferencesWindow : Window
         s.SeekStepLong = seekLong;
         s.Resume = _resume.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
-        s.EndAction = EndChoices[Math.Max(0, _end.SelectedIndex)].Value;
 
         s.TierNames.Clear();
         foreach (var (stars, box) in _tierNames)

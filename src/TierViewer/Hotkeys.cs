@@ -21,6 +21,7 @@ public static class Hotkeys
         new("next", "Next item", new[] { "n", ">" }),
         new("prev", "Previous item", new[] { "p", "<" }),
         new("random", "Random mode on / off", new[] { "r" }),
+        new("repeat", "Repeat: off / all / group / one file", new[] { "l" }),
         new("fullscreen", "Fullscreen on / off", new[] { "f" }),
         new("exitfs", "Leave fullscreen", new[] { "ESC" }),
         new("rate:clear", "Clear rating", new[] { "0", "`" }),

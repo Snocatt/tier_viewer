@@ -5,8 +5,8 @@ using System.Text.Json.Serialization;
 
 namespace TierViewer;
 
-/// <summary>What happens when a file finishes playing.</summary>
-public enum EndAction { Next, Stop, Repeat }
+/// <summary>Repeat: off, the whole list, the playing item's group, or one file.</summary>
+public enum RepeatMode { Off, All, Group, One }
 
 /// <summary>
 /// App-wide preferences, saved in %APPDATA%\TierViewer\settings.json.
@@ -19,7 +19,7 @@ public sealed class Settings
     /// <summary>Continue a file where it was left. Off by default.</summary>
     public bool Resume { get; set; }
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public EndAction EndAction { get; set; } = EndAction.Next;
+    public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>
     public Dictionary<int, string> TierNames { get; set; } = new();
     public string TagKeys { get; set; } = Config.TagSpec;

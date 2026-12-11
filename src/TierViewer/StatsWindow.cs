@@ -65,13 +65,26 @@ public sealed class StatsWindow : Window
                  .OrderByDescending(i => usage[i]!.Wins).ThenBy(i => usage[i]!.Losses).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, usage[i]!.Wins.ToString(), usage[i]!.Losses.ToString() }).ToList()));
 
-        body.Children.Add(Heading("Tags by time watched"));
+        body.Children.Add(Heading("Tags"));
         var tagRows = items.SelectMany(i => i.Tags.Select(t => (Tag: TagDb.AsciiLower(t), Item: i)))
             .GroupBy(x => x.Tag)
-            .Select(g => (g.Key, Files: g.Count(), Plays: g.Sum(x => Plays(x.Item)), Secs: g.Sum(x => Watched(x.Item))))
-            .OrderByDescending(x => x.Secs).ThenByDescending(x => x.Plays).Take(10)
-            .Select(x => new[] { "#" + x.Key, x.Files.ToString(), x.Plays.ToString(), Time(x.Secs) }).ToList();
-        body.Children.Add(Table(new[] { "Tag", "Files", "Plays", "Watched" }, tagRows));
+            .Select(g =>
+            {
+                var files = g.Select(x => x.Item).Distinct().ToList();
+                var rated = files.Where(i => i.Stars != null).ToList();
+                int w = files.Sum(i => usage[i]?.Wins ?? 0), l = files.Sum(i => usage[i]?.Losses ?? 0);
+                return (g.Key, Files: files.Count, Secs: files.Sum(Watched), Marks: files.Sum(i => central.MomentsOf(i).Count),
+                        AvgTier: rated.Count > 0 ? rated.Average(i => i.Stars!.Value) : (double?)null,
+                        Win: w + l > 0 ? 100.0 * w / (w + l) : (double?)null);
+            })
+            .OrderByDescending(x => x.Secs).ThenByDescending(x => x.Files).Take(15)
+            .Select(x => new[]
+            {
+                "#" + x.Key, x.Files.ToString(), x.AvgTier is { } a ? AvgTierText(a) : "–", Time(x.Secs), x.Marks.ToString(),
+                x.Win is { } r ? $"{r:0}%" : "–",
+            }).ToList();
+        body.Children.Add(Table(new[] { "Tag", "Files", "Avg tier", "Watched", "Marks", "Win %" }, tagRows));
+        body.Children.Add(Note("Avg tier: the average rating of the tag's rated files, shown as the nearest tier (S+ / A- … for in-between)."));
 
         body.Children.Add(Heading("Rated but never played here"));
         var never = items.Where(i => i.Stars != null && Plays(i) == 0).Take(10).Select(i => new[] { i.Name, i.TierLabel }).ToList();
@@ -136,5 +149,14 @@ public sealed class StatsWindow : Window
         if (header) AddRow(columns, true);
         foreach (var row in rows) AddRow(row, false);
         return grid;
+    }
+
+    /// <summary>An average star count as a tier label: "A" when close, "A+" / "A-" in between.</summary>
+    static string AvgTierText(double stars)
+    {
+        int near = (int)Math.Round(stars);
+        var label = Config.ByStars(Math.Clamp(near, 1, 5))?.Label ?? near.ToString();
+        double diff = stars - near;
+        return label + (diff > 0.2 ? "+" : diff < -0.2 ? "-" : "") + $"  ({stars:0.0}★)";
     }
 }

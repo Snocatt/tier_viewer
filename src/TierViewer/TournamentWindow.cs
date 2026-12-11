@@ -8,7 +8,7 @@ using System.Windows.Threading;
 
 namespace TierViewer;
 
-public enum TournamentMode { Random, Promotion, Relegation }
+public enum TournamentMode { Random, Promotion, Relegation, Tags }
 
 /// <summary>Two files side by side; pick the better one with ← / →. Shows wins and losses; tiers only change when you change them.</summary>
 public sealed class TournamentWindow : Window
@@ -25,6 +25,9 @@ public sealed class TournamentWindow : Window
     readonly Border _body = new() { Margin = new Thickness(16, 0, 16, 0) };
     int _audible;
     readonly Stack<double> _points = new();
+    readonly Dictionary<MediaItem, string>? _labels;
+    /// <summary>Tag vs tag shows "#tag · file"; other kinds just the file name.</summary>
+    string Display(MediaItem item) => _labels?.GetValueOrDefault(item) is { } tag ? $"{tag}   ·   {item.Name}" : item.Name;
     readonly int _matchesTotal;
     int _played;
 
@@ -40,8 +43,9 @@ public sealed class TournamentWindow : Window
         public MediaItem? Item;
     }
 
-    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title)
+    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null)
     {
+        _labels = labels;
         _library = library;
         _mode = mode;
         _t = new Tournament(entries);
@@ -180,7 +184,7 @@ public sealed class TournamentWindow : Window
         UpdateInfo(side, item);
         if (side.Item == item) return;
         side.Item = item;
-        side.Name.Text = item.Name;
+        side.Name.Text = Display(item);
         try
         {
             // Start a little in, past intros and black frames.
@@ -256,7 +260,7 @@ public sealed class TournamentWindow : Window
         var list = new StackPanel();
         list.Children.Add(new TextBlock
         {
-            Text = $"Winner: {_t.Champion!.Name}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
+            Text = $"Winner: {Display(_t.Champion!)}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
         });
         list.Children.Add(new TextBlock
         {
@@ -264,6 +268,7 @@ public sealed class TournamentWindow : Window
             {
                 TournamentMode.Promotion => "Promotion match: the winner (and the finalist) may deserve a higher tier.",
                 TournamentMode.Relegation => "Relegation match: files that lost their first match may deserve a lower tier.",
+                TournamentMode.Tags => "Tag vs tag: which tags you like most, by their best file. Per-tag numbers are in Statistics.",
                 _ => "Re-evaluation: does the order match your tiers?",
             } + " Tiers change only when you click a tier button.",
             Opacity = 0.7, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap,
@@ -286,7 +291,7 @@ public sealed class TournamentWindow : Window
             var tiers = new StackPanel { Orientation = Orientation.Horizontal };
             void Refill() => FillTierButtons(tiers, item, Refill);
             Refill();
-            var row = Row(item.Name + (candidate ? (_mode == TournamentMode.Promotion ? "   ↑ candidate" : "   ↓ candidate") : ""),
+            var row = Row(Display(item) + (candidate ? (_mode == TournamentMode.Promotion ? "   ↑ candidate" : "   ↓ candidate") : ""),
                           reached, $"{w}W {l}L", $"{all?.Wins ?? 0}W {all?.Losses ?? 0}L", tiers);
             list.Children.Add(row);
         }
@@ -321,7 +326,11 @@ public sealed class TournamentWindow : Window
 /// <summary>Before a tournament: kind, folder, tier and bracket size (up to a round of 128).</summary>
 public static class TournamentSetup
 {
-    public sealed record Choice(List<MediaItem> Entries, TournamentMode Mode, string Title);
+    public sealed record Choice(List<MediaItem> Entries, TournamentMode Mode, string Title)
+    {
+        /// <summary>Tag vs tag: the tag each file stands for.</summary>
+        public Dictionary<MediaItem, string>? Labels { get; init; }
+    }
 
     public static Choice? Ask(Window owner, Library library)
     {
@@ -336,6 +345,7 @@ public static class TournamentSetup
         var random = Mode("Random: any tier, to re-evaluate", true);
         var promo = Mode("Promotion: inside one tier, who should move up", false);
         var releg = Mode("Relegation: inside one tier, who should move down", false);
+        var tagsMode = Mode("Tag vs tag: the best file of each tag stands for it", false);
         var tier = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 4, 0, 0) };
         foreach (var t in Config.Tiers) tier.Items.Add(t.Label);
         tier.SelectedIndex = 0;
@@ -350,35 +360,64 @@ public static class TournamentSetup
         foreach (var f in folders) folder.Items.Add(f.Label);
         folder.SelectedIndex = 0;
 
+        // Only files with this tag (any tag for "tag vs tag" picks the tags to enter instead).
+        var tagCounts = library.TagCounts().Where(c => c.Count > 0).ToList();
+        var tagFilter = new ComboBox { Width = 380, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        tagFilter.Items.Add("Any tag (or none)");
+        foreach (var c in tagCounts) tagFilter.Items.Add($"#{c.Tag}  ({c.Count})");
+        tagFilter.SelectedIndex = 0;
+        string? TagChoice() => tagFilter.SelectedIndex > 0 ? tagCounts[tagFilter.SelectedIndex - 1].Tag : null;
+
         var size = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
         var info = new TextBlock { Opacity = 0.7, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
         var ok = new Button { Content = "Start", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
 
-        TournamentMode CurrentMode() => promo.IsChecked == true ? TournamentMode.Promotion : releg.IsChecked == true ? TournamentMode.Relegation : TournamentMode.Random;
+        TournamentMode CurrentMode() => promo.IsChecked == true ? TournamentMode.Promotion : releg.IsChecked == true ? TournamentMode.Relegation
+            : tagsMode.IsChecked == true ? TournamentMode.Tags : TournamentMode.Random;
+        // Tag vs tag: one file per tag (best tier, then best Elo, then random), each file used once.
+        List<MediaItem> TagEntries(List<MediaItem> pool, out Dictionary<MediaItem, string> labels)
+        {
+            labels = new();
+            var used = new HashSet<MediaItem>();
+            foreach (var (tag, _) in tagCounts.OrderBy(_ => Random.Shared.Next()))
+            {
+                var best = pool.Where(i => !used.Contains(i) && i.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    .OrderByDescending(i => i.Stars ?? 0).ThenByDescending(i => CentralDb.Current.UsageOf(i)?.Rating ?? 1500)
+                    .ThenBy(_ => Random.Shared.Next()).FirstOrDefault();
+                if (best == null) continue;
+                used.Add(best);
+                labels[best] = "#" + tag;
+            }
+            return labels.Keys.ToList();
+        }
         List<MediaItem> Pool()
         {
             var dir = folders[Math.Max(0, folder.SelectedIndex)].Path.TrimEnd('\\') + "\\";
-            int? stars = CurrentMode() == TournamentMode.Random ? null : Config.Tiers[Math.Max(0, tier.SelectedIndex)].Stars;
+            int? stars = CurrentMode() is TournamentMode.Random or TournamentMode.Tags ? null : Config.Tiers[Math.Max(0, tier.SelectedIndex)].Stars;
             return library.Items.Where(i => i.FullPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase) && File.Exists(i.FullPath)
-                                         && (stars == null || i.Stars == stars)).ToList();
+                                         && (stars == null || i.Stars == stars)
+                                         && (TagChoice() is not { } t || i.Tags.Contains(t, StringComparer.OrdinalIgnoreCase))).ToList();
         }
         bool updating = false;
         void Update()
         {
             if (updating) return;
             updating = true;
-            tier.IsEnabled = CurrentMode() != TournamentMode.Random;
-            int n = Pool().Count;
+            tier.IsEnabled = CurrentMode() is TournamentMode.Promotion or TournamentMode.Relegation;
+            tagFilter.IsEnabled = CurrentMode() != TournamentMode.Tags;
+            int n = CurrentMode() == TournamentMode.Tags ? TagEntries(Pool(), out _).Count : Pool().Count;
             var keep = size.SelectedItem as string;
             size.Items.Clear();
             for (int k = 128; k >= 2; k /= 2) if (k <= n) size.Items.Add($"Round of {k}");
             if (keep != null && size.Items.Contains(keep)) size.SelectedItem = keep;
             else if (size.Items.Count > 0) size.SelectedIndex = 0;
-            info.Text = n < 2 ? "At least 2 files are needed here." : $"{n} files to draw from at random.";
+            info.Text = n < 2 ? (CurrentMode() == TournamentMode.Tags ? "At least 2 tags with files are needed here." : "At least 2 files are needed here.")
+                : CurrentMode() == TournamentMode.Tags ? $"{n} tags to draw from at random." : $"{n} files to draw from at random.";
             ok.IsEnabled = n >= 2;
             updating = false;
         }
-        foreach (var r in new[] { random, promo, releg }) r.Checked += (_, _) => Update();
+        foreach (var r in new[] { random, promo, releg, tagsMode }) r.Checked += (_, _) => Update();
+        tagFilter.SelectionChanged += (_, _) => Update();
         tier.SelectionChanged += (_, _) => Update();
         folder.SelectionChanged += (_, _) => Update();
 
@@ -390,9 +429,20 @@ public static class TournamentSetup
             if (pool.Count < 2 || size.SelectedItem is not string s) return;
             int count = int.Parse(s.Replace("Round of ", ""));
             var mode = CurrentMode();
-            var title = mode == TournamentMode.Random ? "random" : $"{(mode == TournamentMode.Promotion ? "promotion" : "relegation")} in {Config.Tiers[tier.SelectedIndex].Label}";
+            var title = mode switch
+            {
+                TournamentMode.Random => "random",
+                TournamentMode.Tags => "tag vs tag",
+                _ => $"{(mode == TournamentMode.Promotion ? "promotion" : "relegation")} in {Config.Tiers[tier.SelectedIndex].Label}",
+            };
+            if (mode != TournamentMode.Tags && TagChoice() is { } tg) title += $" · #{tg}";
             title += $" · {folders[folder.SelectedIndex].Label} · round of {count}";
-            result = new Choice(pool.OrderBy(_ => Random.Shared.Next()).Take(count).ToList(), mode, title);
+            if (mode == TournamentMode.Tags)
+            {
+                var entries = TagEntries(pool, out var labels).Take(count).ToList();
+                result = new Choice(entries, mode, title) { Labels = labels };
+            }
+            else result = new Choice(pool.OrderBy(_ => Random.Shared.Next()).Take(count).ToList(), mode, title);
             w.DialogResult = true;
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
@@ -405,9 +455,12 @@ public static class TournamentSetup
         body.Children.Add(random);
         body.Children.Add(promo);
         body.Children.Add(releg);
+        body.Children.Add(tagsMode);
         body.Children.Add(tier);
         body.Children.Add(Label("Files from (subfolders included)"));
         body.Children.Add(folder);
+        body.Children.Add(Label("Only files with the tag"));
+        body.Children.Add(tagFilter);
         body.Children.Add(Label("Size"));
         body.Children.Add(size);
         body.Children.Add(info);

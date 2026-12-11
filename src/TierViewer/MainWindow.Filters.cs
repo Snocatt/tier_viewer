@@ -120,4 +120,16 @@ public partial class MainWindow
             "Filter words")));
         menu.IsOpen = true;
     }
+
+    void Dashboard_Click(object sender, RoutedEventArgs e) => ShowDashboard();
+
+    void ShowDashboard()
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new DashboardWindow(_library, FilterPresets, query =>
+        {
+            Playlist.FilterText = query;
+            Osd($"Filter: {query}  ({Playlist.MatchingItems().Count} files)");
+        }) { Owner = this }.ShowDialog();
+    }
 }

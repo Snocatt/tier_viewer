@@ -110,6 +110,7 @@
                         <MenuItem Header="Switch list view" InputGestureText="v" Click="CycleView_Click" />
                     </MenuItem>
                     <MenuItem Header="T_ools">
+                        <MenuItem Header="Dashboard…" InputGestureText="D" Click="Dashboard_Click" />
                         <MenuItem Header="Statistics…" Click="Stats_Click" />
                         <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
                         <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Click="Preferences_Click" />

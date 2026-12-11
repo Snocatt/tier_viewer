@@ -59,6 +59,12 @@ public sealed class StatsWindow : Window
             items.Where(i => Moments(i) > 0).OrderByDescending(Moments).ThenByDescending(Plays).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, Moments(i).ToString(), Plays(i).ToString() }).ToList()));
 
+        body.Children.Add(Heading("Tournament record"));
+        body.Children.Add(Table(new[] { "Name", "Tier", "Wins", "Losses" },
+            items.Where(i => (usage[i]?.Wins ?? 0) + (usage[i]?.Losses ?? 0) > 0)
+                 .OrderByDescending(i => usage[i]!.Wins).ThenBy(i => usage[i]!.Losses).Take(10)
+                 .Select(i => new[] { i.Name, i.TierLabel, usage[i]!.Wins.ToString(), usage[i]!.Losses.ToString() }).ToList()));
+
         body.Children.Add(Heading("Tags by time watched"));
         var tagRows = items.SelectMany(i => i.Tags.Select(t => (Tag: TagDb.AsciiLower(t), Item: i)))
             .GroupBy(x => x.Tag)

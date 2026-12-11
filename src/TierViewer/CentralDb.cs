@@ -33,6 +33,9 @@ public sealed class CentralDb
         public int Plays { get; set; }
         public double Seconds { get; set; }
         public DateTime? LastPlayed { get; set; }
+        /// <summary>Tournament matches won and lost.</summary>
+        public int Wins { get; set; }
+        public int Losses { get; set; }
     }
 
     public Dictionary<string, Usage> Stats { get; set; } = new(StringComparer.Ordinal);
@@ -55,6 +58,20 @@ public sealed class CentralDb
 
     public Usage? UsageOf(MediaItem item) =>
         Stats.GetValueOrDefault(StatsId(item)) ?? (item.Fingerprint != null ? Stats.GetValueOrDefault("key:" + item.Key) : null);
+
+    /// <summary>Count a tournament match (delta -1 takes it back).</summary>
+    public void AddMatch(MediaItem winner, MediaItem loser, int delta)
+    {
+        Usage Get(MediaItem i)
+        {
+            var id = StatsId(i);
+            if (!Stats.TryGetValue(id, out var u)) Stats[id] = u = new Usage();
+            return u;
+        }
+        Get(winner).Wins = Math.Max(0, Get(winner).Wins + delta);
+        Get(loser).Losses = Math.Max(0, Get(loser).Losses + delta);
+        _dirty = true;
+    }
 
     public void AddWatch(MediaItem item, double seconds, bool countsAsPlay)
     {

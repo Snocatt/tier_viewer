@@ -64,6 +64,21 @@ public partial class MainWindow
     void Redo_Click(object sender, RoutedEventArgs e) => RunCommand("redo");
     void History_Click(object sender, RoutedEventArgs e) => RunCommand("history");
 
+    // ---------------- tournament ----------------
+
+    void StartTournament()
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        var choice = TournamentSetup.Ask(this, _library);
+        if (choice == null) return;
+        bool wasPlaying = _mpv != null && !_paused && _current != null;
+        if (wasPlaying) try { _mpv!.SetString("pause", "yes"); } catch { }
+        new TournamentWindow(_library, choice.Entries, choice.Mode, choice.Title) { Owner = this }.ShowDialog();
+        Playlist.Rebuild();
+    }
+
+    void Tournament_Click(object sender, RoutedEventArgs e) => RunCommand("tournament");
+
     // ---------------- quick skim ----------------
 
     static readonly double[] SkimPoints = { 0.1, 0.3, 0.5, 0.7, 0.9 };

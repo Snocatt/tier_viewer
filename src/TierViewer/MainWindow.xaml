@@ -108,6 +108,7 @@
                     </MenuItem>
                     <MenuItem Header="T_ools">
                         <MenuItem Header="Statistics…" Click="Stats_Click" />
+                        <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
                         <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Click="Preferences_Click" />
                         <Separator />
                         <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Click="ResetSettings_Click" />

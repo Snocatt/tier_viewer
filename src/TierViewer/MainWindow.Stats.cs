@@ -60,6 +60,12 @@ public partial class MainWindow
         finally { Mouse.OverrideCursor = null; }
     }
 
+    void Duplicates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new DuplicatesWindow(_library, item => RemoveItem(item, trash: true)) { Owner = this }.ShowDialog();
+    }
+
     void Stats_Click(object sender, RoutedEventArgs e)
     {
         if (_library == null) { Osd("Open a folder first"); return; }

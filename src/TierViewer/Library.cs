@@ -241,6 +241,8 @@ public sealed class Library
         Db.Set(item.Key, entry);
         var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : "Rating cleared";
 
+        // A newer rating replaces a move still waiting for the file to stop playing.
+        if (Db.MoveOnRate) _pending.RemoveAll(m => m.Item == item && m.NewName == null);
         if (Db.MoveOnRate && !_pending.Any(m => m.Item == item))
         {
             var target = tier != null ? Path.Combine(Root, tier.Folder) : Root;

@@ -680,6 +680,7 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(_channels)) parts.Add(CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_channels));
         parts.Add(_current.SizeText);
         MediaText.Text = string.Join("  •  ", parts);
+        UpdateFileStats();
     }
 
     void UpdateBadges()

@@ -25,6 +25,8 @@ public sealed class MediaItem : INotifyPropertyChanged
     public string Name { get; private set; } = "";
     /// <summary>Database key: "lowercased filename|size".</summary>
     public string Key { get; private set; } = "";
+    /// <summary>Content fingerprint (see <see cref="TierViewer.Fingerprint"/>), once computed.</summary>
+    public string? Fingerprint { get; set; }
     public string NameSortKey { get; private set; } = "";
 
     /// <summary>After the file is moved on disk.</summary>

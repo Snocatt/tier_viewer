@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     Window? _playlistWindow;
     GridLength _playlistWidth = new(660);
     CancellationTokenSource? _durationScan;
+    CancellationTokenSource? _fingerprintScan;
 
     // Random mode: items already played this round, and the items jumped away from (for p).
     bool _random;
@@ -178,6 +179,7 @@ public partial class MainWindow : Window
     void OnClosed(object? sender, EventArgs e)
     {
         _durationScan?.Cancel();
+        _fingerprintScan?.Cancel();
         RememberPosition();
         _mpv?.Dispose();
         if (_library != null)
@@ -369,6 +371,7 @@ public partial class MainWindow : Window
         var first = order.FirstOrDefault(Playlist.InScope) ?? order[0];
         Play(first);
         LoadDurations(_library);
+        LoadFingerprints(_library);
     }
 
     void OnLibraryChanged()
@@ -377,6 +380,42 @@ public partial class MainWindow : Window
         if (_current != null) Playlist.ShowCurrent(_current);
         MoveToggle.IsChecked = _library?.Db.MoveOnRate == true;
         UpdateInfo();
+    }
+
+    /// <summary>Content fingerprints: cached by path, size and time, else read in the background.</summary>
+    void LoadFingerprints(Library library)
+    {
+        _fingerprintScan?.Cancel();
+        var cts = _fingerprintScan = new CancellationTokenSource();
+        var central = CentralDb.Current;
+        var known = new List<(MediaItem Item, string Fp)>();
+        var missing = new List<(MediaItem Item, string Path, long Size, DateTime Modified)>();
+        foreach (var item in library.Items)
+        {
+            if (item.Fingerprint != null) continue;
+            var info = new FileInfo(item.FullPath);
+            if (!info.Exists) continue;
+            if (central.CachedFingerprint(item.FullPath, info.Length, info.LastWriteTimeUtc) is { } fp) known.Add((item, fp));
+            else missing.Add((item, item.FullPath, info.Length, info.LastWriteTimeUtc));
+        }
+        if (missing.Count == 0) { library.ApplyFingerprints(known); return; }
+
+        // Applied all together at the end, so identical copies are compared with each other.
+        Task.Run(() =>
+        {
+            var computed = new List<(MediaItem Item, string Path, long Size, DateTime Modified, string Fp)>();
+            foreach (var (item, path, size, modified) in missing)
+            {
+                if (cts.IsCancellationRequested) return;
+                if (Fingerprint.Compute(path) is { } fp) computed.Add((item, path, size, modified, fp));
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (cts.IsCancellationRequested) return;
+                foreach (var c in computed) central.RememberFingerprint(c.Path, c.Size, c.Modified, c.Fp);
+                library.ApplyFingerprints(known.Concat(computed.Select(c => (c.Item, c.Fp))));
+            });
+        });
     }
 
     /// <summary>Play times: cached in the database, else read from Windows in the background.</summary>
@@ -419,7 +458,7 @@ public partial class MainWindow : Window
     {
         if (_mpv == null || _library == null) return;
         RememberPosition();
-        double? start = Settings.Current.Resume ? Settings.Current.GetPosition(item.Key) : null;
+        double? start = Settings.Current.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
         _timePos = 0;
@@ -845,7 +884,7 @@ public partial class MainWindow : Window
     {
         if (!Settings.Current.Resume || _current == null) return;
         bool middle = _timePos > 10 && (_duration <= 0 || _duration - _timePos > 10);
-        Settings.Current.SetPosition(_current.Key, middle ? _timePos : null);
+        Settings.Current.SetPosition(_current.Fingerprint ?? _current.Key, middle ? _timePos : null);
         Settings.Current.Save();
     }
 

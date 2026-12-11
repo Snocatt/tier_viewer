@@ -356,7 +356,7 @@ public sealed class Library
             else { _pending.Remove(m); Say($"Move failed: {m.Item.Name}\n{error}"); }
         }
         if (retry) _retry.Start();
-        if (changed) { foreach (var i in Items) Refresh(i); Changed?.Invoke(); }
+        if (changed) { foreach (var i in Items) Refresh(i); MirrorToCentral(); Changed?.Invoke(); }
     }
 
     bool DoMove(Move m, out string? error)
@@ -494,7 +494,69 @@ public sealed class Library
     {
         var ok = Db.Save();
         if (!ok) Say("Failed to save tag DB: " + Db.Path);
+        MirrorToCentral();
         return ok;
+    }
+
+    // ---------------- central database (fingerprints) ----------------
+
+    /// <summary>Copy every fingerprinted item's entry into the central database.</summary>
+    void MirrorToCentral()
+    {
+        var central = CentralDb.Current;
+        // Identical copies share a fingerprint: keep the one that has a rating or tags.
+        foreach (var group in Items.Where(i => i.Fingerprint != null).GroupBy(i => i.Fingerprint!))
+        {
+            var rated = group.FirstOrDefault(i => Db.Get(i.Key) is { IsEmpty: false });
+            if (rated != null) central.Put(group.Key, Db.Get(rated.Key), rated.Key, rated.FullPath);
+            else if (central.Get(group.Key) is { } rec && rec.Path != null && group.Any(i => Same(i.FullPath, rec.Path)))
+                central.Put(group.Key, null, "", ""); // cleared on the file it belonged to
+        }
+        central.SaveIfChanged();
+    }
+
+    /// <summary>
+    /// Fingerprints arrived for these items. An item with an entry here is copied into the central
+    /// database; an item without one gets its rating back from there (it was renamed or moved).
+    /// </summary>
+    public void ApplyFingerprints(IEnumerable<(MediaItem Item, string Fp)> found)
+    {
+        var central = CentralDb.Current;
+        int restored = 0;
+        var list = found.Where(f => Items.Contains(f.Item)).ToList();
+        foreach (var (item, fp) in list) item.Fingerprint = fp;
+        foreach (var (item, fp) in list)
+        {
+            if (Db.Get(item.Key) is { IsEmpty: false } entry)
+            {
+                central.Put(fp, entry, item.Key, item.FullPath);
+                continue;
+            }
+            if (central.Get(fp) is not { } rec || (rec.Tier == null && rec.Tags.Count == 0)) continue;
+            // The rated file still exists where it was: this is an identical copy, not the same file.
+            if (rec.Path != null && !Same(rec.Path, item.FullPath) && File.Exists(rec.Path)) continue;
+            // Several unrated identical copies here: no way to tell which one was renamed, so don't guess.
+            if (Items.Count(i => i.Fingerprint == fp && Db.Get(i.Key) is not { IsEmpty: false }) > 1) continue;
+
+            Db.Set(item.Key, CentralDb.ToEntry(rec));
+            // Renamed inside this library: drop the entry left under the old name.
+            if (rec.Key is { } oldKey && oldKey != item.Key && !Items.Any(i => i.Key == oldKey))
+            {
+                Db.Files.Remove(oldKey);
+                if (Db.Meta.Remove(oldKey, out var secs)) Db.Meta.TryAdd(item.Key, secs);
+            }
+            central.Put(fp, Db.Get(item.Key), item.Key, item.FullPath);
+            Refresh(item);
+            restored++;
+        }
+        if (restored > 0)
+        {
+            if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
+            Say(restored == 1 ? "Found 1 rating for a renamed or moved file"
+                              : $"Found {restored} ratings for renamed or moved files");
+            Changed?.Invoke();
+        }
+        central.SaveIfChanged();
     }
 
     void Say(string text) => Message?.Invoke(text);

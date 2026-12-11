@@ -1178,11 +1178,7 @@ public partial class MainWindow : Window
         new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }) { Owner = this }.ShowDialog();
     }
 
-    void About_Click(object sender, RoutedEventArgs e) =>
-        MessageBox.Show(this,
-            AppInfo.Name + "\nWatch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.\n\n" +
-            "Playback by mpv (libmpv).\nhttps://github.com/Snocatt/tier_viewer",
-            "About " + AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.None);
+    void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     void ClearScope_Click(object sender, RoutedEventArgs e) => Playlist.ClearScope();
 

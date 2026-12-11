@@ -18,6 +18,9 @@ original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, l
   threads only work that is already decided.
 
 ## Build and install
+- Brand assets: `assets/brand` (tierp.ico, icon PNGs, wordmark, logo_wide), built from `assets/design2.0` by
+  `tools/make-brand.ps1` (icon redrawn as vectors; 16-32 px are a simplified pixel-snapped variant). The exe,
+  window and default-app registration all use `tierp.ico`; Help → About (`AboutWindow`) shows `logo_wide.png`.
 - Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net8.0-windows\tierp.exe`.
 - libmpv: `lib/libmpv-2.dll` (shinchiro x64 build, gitignored). `tools/get-libmpv.ps1` fetches it again.
 - Install: `tools/install.ps1` publishes Release to `%LOCALAPPDATA%\Programs\TierPlayer` (tierp.exe), adds Win+R `tierp` (App Paths) and a

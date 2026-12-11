@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wf="clr-namespace:System.Windows.Forms;assembly=System.Windows.Forms"
         xmlns:local="clr-namespace:TierViewer"
-        Title="Tier Player" Width="1400" Height="860" Background="{StaticResource BgBrush}" Icon="TierViewer.ico"
+        Title="Tier Player" Width="1400" Height="860" Background="{StaticResource BgBrush}" Icon="tierp.ico"
         Foreground="{StaticResource TextBrush}"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop" KeyDown="Window_KeyDown" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>

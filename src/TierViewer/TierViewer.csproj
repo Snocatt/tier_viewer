@@ -12,12 +12,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>tierp</AssemblyName>
     <Product>Tier Player</Product>
-    <ApplicationIcon>..\..\assets\TierViewer.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\assets\brand\tierp.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Exe icon above; the same file as a resource for window title bars. -->
-    <Resource Include="..\..\assets\TierViewer.ico" Link="TierViewer.ico" />
+    <Resource Include="..\..\assets\brand\tierp.ico" Link="tierp.ico" />
+    <Resource Include="..\..\assets\brand\logo_wide.png" Link="logo_wide.png" />
   </ItemGroup>
 
   <ItemGroup>

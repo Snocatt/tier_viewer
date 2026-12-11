@@ -78,6 +78,8 @@ Done and verified in the app unless marked otherwise:
   ←/→ with several rows selected fold/unfold their groups (Ctrl+A, ← folds all).
 - **Views**: tiers / folders / tags (v). Columns are selectable and sortable: Plays, Watched, Marks,
   W, L, Win %, Elo, Skips, Finish %, and more. Double-click a group header to play only that group.
+- **Control bar**: S..Unrated segments light the playing video's tier and rate it on click; small key hints under
+  prev/play/next and the segments follow the current shortcuts. Tier chips above the list pick tiers to play.
 - **Playback**: random (r), repeat modes (l), unrated-only (U), quick skim (k), speed and frame steps,
   audio/video/subtitle menus, fullscreen with an overlay controller.
 - **Tags**: dropdown with counts, chips fold after 3 lines into "+N", colours and categories,

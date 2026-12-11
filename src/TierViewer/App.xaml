@@ -27,10 +27,10 @@
         <SolidColorBrush x:Key="SelectedRowBrush" Color="#243042" />
 
         <!-- Tier colors, looked up by tier label ("Tier" + label). -->
-        <SolidColorBrush x:Key="TierS" Color="#FFB800" />
-        <SolidColorBrush x:Key="TierA" Color="#FF5E3A" />
-        <SolidColorBrush x:Key="TierB" Color="#8E44AD" />
-        <SolidColorBrush x:Key="TierC" Color="#2ECC71" />
+        <SolidColorBrush x:Key="TierS" Color="#E3A82A" />
+        <SolidColorBrush x:Key="TierA" Color="#E0643F" />
+        <SolidColorBrush x:Key="TierB" Color="#8C52AA" />
+        <SolidColorBrush x:Key="TierC" Color="#3AAE6A" />
         <SolidColorBrush x:Key="TierD" Color="#7A8394" />
         <SolidColorBrush x:Key="TierUnrated" Color="#4A5262" />
 

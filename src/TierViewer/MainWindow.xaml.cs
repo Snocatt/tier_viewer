@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     string? _codec, _channels;
     readonly DispatcherTimer _uiTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly Dictionary<string, string?> _startupValues = new();
-    readonly List<(System.Windows.Controls.Primitives.ToggleButton Button, string Id, int? Stars)> _segments = new();
+    readonly List<(System.Windows.Controls.Primitives.ToggleButton Button, TextBlock Hint, int? Stars)> _segments = new();
 
     // Fullscreen controller: shown on mouse move or a key, hidden after a short idle time.
     static readonly TimeSpan OverlayIdle = TimeSpan.FromSeconds(2);
@@ -840,6 +840,7 @@ public partial class MainWindow : Window
             TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
             TierBadgeText.Foreground = item.Stars != null ? tierColor : (Brush)FindResource("TextBrush");
         }
+        UpdateTierSegments();
         UpdateTagChips();
         UpdateFileStats();
         AddTagButton.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
@@ -865,34 +866,46 @@ public partial class MainWindow : Window
         ScopeBadge.Visibility = Playlist.Scope.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ScopeText.Text = "Only: " + Playlist.ScopeLabel;
         ScopeBadge.ToolTip = "Playing only: " + Playlist.ScopeLabel;
-        foreach (var (button, id, stars) in _segments)
+        // Key hints follow the user's current shortcuts.
+        HintPrev.Text = Hotkeys.FirstKey("prev");
+        HintPlay.Text = Hotkeys.FirstKey("pause");
+        HintNext.Text = Hotkeys.FirstKey("next");
+        foreach (var (_, hint, stars) in _segments)
+            hint.Text = Hotkeys.FirstKey(stars is { } s ? $"rate:{s}" : "rate:clear");
+        UpdateTierSegments();
+    }
+
+    /// <summary>Lights the segment of the playing video's tier (Unrated when it has none).</summary>
+    void UpdateTierSegments()
+    {
+        foreach (var (button, _, stars) in _segments)
         {
-            bool on = Playlist.Scope.ContainsKey(id);
+            bool on = _current != null && _current.Stars == stars;
             button.IsChecked = on;
             button.Foreground = on ? Theme.TierBrush(stars) : (Brush)FindResource("MutedBrush");
         }
     }
 
-    /// <summary>S A B C D Unrated: the same "play only these groups" as double / Ctrl+clicking a tier header.</summary>
+    /// <summary>S A B C D Unrated under the video: the playing video's tier is lit; a click rates it.
+    /// Playing only some tiers is done with the tier chips above the list.</summary>
     void BuildTierSegments()
     {
         var style = (Style)FindResource("SegmentButton");
         foreach (var stars in Config.Tiers.Select(t => (int?)t.Stars).Append(null))
         {
-            var id = PlaylistView.TierGroupId(stars);
-            var label = PlaylistView.TierGroupLabel(stars);
+            var hint = new TextBlock { Style = (Style)FindResource("KeyHint") };
             var button = new System.Windows.Controls.Primitives.ToggleButton
             {
                 Style = style,
-                Content = stars is { } s ? Config.ByStars(s)!.Label : "Unrated",
+                Content = new StackPanel { Children = { new TextBlock { Text = stars is { } s ? Config.ByStars(s)!.Label : "Unrated", HorizontalAlignment = HorizontalAlignment.Center }, hint } },
+                ToolTip = stars is { } t ? $"Rate the playing video {Config.ByStars(t)!.Label}" : "Clear the playing video's rating",
             };
             button.Click += (_, _) =>
             {
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) Playlist.ToggleScope(id, label);
-                else Playlist.ScopeOnly(id, label);
-                UpdateBadges();
+                if (_current != null) RunCommand(stars is { } r ? $"rate:{r}" : "rate:clear");
+                UpdateTierSegments(); // a click must not leave the toggle flipped on its own
             };
-            _segments.Add((button, id, stars));
+            _segments.Add((button, hint, stars));
             TierSegments.Children.Add(button);
         }
         UpdateBadges();

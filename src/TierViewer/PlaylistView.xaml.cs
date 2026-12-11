@@ -7,8 +7,12 @@ using System.Windows.Media;
 namespace TierViewer;
 
 /// <summary>One line of the list: a group header or an item.</summary>
-public sealed class Row
+public sealed class Row : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    /// <summary>Re-read every bound value (ratings, tags, play counts) without rebuilding the list.</summary>
+    public void Refresh() => PropertyChanged?.Invoke(this, new(string.Empty));
+
     public MediaItem? Item { get; init; }
     public string? GroupId { get; init; }
     public string Label { get; init; } = "";
@@ -156,7 +160,19 @@ public partial class PlaylistView : UserControl
     IOrderedEnumerable<MediaItem> Order<T>(IEnumerable<MediaItem> items, Func<MediaItem, T> key) =>
         _sortDescending ? items.OrderByDescending(key) : items.OrderBy(key);
 
+    // Groups are kept until the current burst of work ends (or the next Rebuild), so n/p, group jumps and
+    // the rebuild that follows a rating sort the library once instead of several times.
+    List<Group>? _groupCache;
+
     List<Group> BuildGroups()
+    {
+        if (_groupCache != null) return _groupCache;
+        _groupCache = MakeGroups();
+        Dispatcher.BeginInvoke(() => _groupCache = null, System.Windows.Threading.DispatcherPriority.Background);
+        return _groupCache;
+    }
+
+    List<Group> MakeGroups()
     {
         var items = SortedItems().ToList();
         var groups = new List<Group>();
@@ -255,6 +271,7 @@ public partial class PlaylistView : UserControl
         var selected = List.SelectedItem as Row;
         var picked = List.SelectedItems.Cast<Row>().ToList();
         bool allPicked = picked.Count > 1 && picked.Count == List.Items.Count;
+        _groupCache = null;
         var rows = new List<Row>();
         foreach (var g in BuildGroups())
         {
@@ -268,11 +285,18 @@ public partial class PlaylistView : UserControl
             foreach (var item in shown)
                 rows.Add(new Row { Item = item, GroupId = g.Id, Dim = !InScope(item) });
         }
-        List.ItemsSource = rows;
-
-        if (allPicked) List.SelectAll();
-        else if (picked.Count > 1) Reselect(rows, picked);
-        else if (selected != null && rows.FirstOrDefault(r => Same(r, selected)) is { } again) List.SelectedItem = again;
+        if (List.ItemsSource is List<Row> old && SameLayout(old, rows))
+        {
+            // Nothing moved: refresh the rows in place, which keeps selection, scroll and row containers.
+            foreach (var r in old) r.Refresh();
+        }
+        else
+        {
+            List.ItemsSource = rows;
+            if (allPicked) List.SelectAll();
+            else if (picked.Count > 1) Reselect(rows, picked);
+            else if (selected != null && rows.FirstOrDefault(r => Same(r, selected)) is { } again) List.SelectedItem = again;
+        }
 
         int count = _library?.Items.Count ?? 0;
         int matching = _filter.Length == 0 ? count : _library!.Items.Count(Matches);
@@ -348,6 +372,18 @@ public partial class PlaylistView : UserControl
         List.IsKeyboardFocusWithin && SelectedFiles() is { Count: > 1 } files ? files : new();
 
     static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId;
+
+    static bool SameLayout(List<Row> a, List<Row> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            Row x = a[i], y = b[i];
+            if (x.Item != y.Item || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Folded != y.Folded
+                || x.Scoped != y.Scoped || x.Dim != y.Dim || x.IsTier != y.IsTier || x.Stars != y.Stars) return false;
+        }
+        return true;
+    }
 
     /// <summary>Select the new rows that match the rows selected before a rebuild.</summary>
     void Reselect(List<Row> rows, List<Row> picked)
@@ -438,12 +474,19 @@ public partial class PlaylistView : UserControl
 
     Row? _dragAnchor;
     bool _dragging;
+    Point _pressAt;        // where the press began, in list coordinates
+    double _pressInRow;    // how far down the anchor row the press was, so the box follows it when the list scrolls
+    Marquee? _marquee;
 
     void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         // A plain press may start a drag selection.
+        EndMarquee();
         _dragAnchor = Keyboard.Modifiers == ModifierKeys.None && e.ClickCount == 1 ? RowAt(e.OriginalSource) : null;
         _dragging = false;
+        _pressAt = e.GetPosition(List);
+        _pressInRow = _dragAnchor != null && List.ItemContainerGenerator.ContainerFromItem(_dragAnchor) is FrameworkElement c
+            ? e.GetPosition(c).Y : 0;
         if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
         if (e.OriginalSource is TextBlock { Tag: "fold" })
@@ -468,8 +511,9 @@ public partial class PlaylistView : UserControl
     void List_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (_dragAnchor == null) return;
-        if (e.LeftButton != MouseButtonState.Pressed) { _dragAnchor = null; return; }
+        if (e.LeftButton != MouseButtonState.Pressed) { _dragAnchor = null; EndMarquee(); return; }
         var pos = e.GetPosition(List);
+        ShowMarquee(pos);
         // Near the top or bottom edge: scroll so the drag can go on past what's visible.
         if (FindScroller(List) is { } sv)
         {
@@ -487,7 +531,34 @@ public partial class PlaylistView : UserControl
         foreach (var r in want) if (!List.SelectedItems.Contains(r)) List.SelectedItems.Add(r);
     }
 
-    void List_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _dragAnchor = null;
+    void List_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragAnchor = null;
+        EndMarquee();
+    }
+
+    /// <summary>Draw the selection box from the press point (it scrolls with its row) to the pointer.</summary>
+    void ShowMarquee(Point pos)
+    {
+        if (_marquee == null && Math.Abs(pos.X - _pressAt.X) < SystemParameters.MinimumHorizontalDragDistance
+                             && Math.Abs(pos.Y - _pressAt.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        double startY;
+        if (List.ItemContainerGenerator.ContainerFromItem(_dragAnchor!) is FrameworkElement c && c.IsVisible)
+            startY = c.TranslatePoint(new Point(0, _pressInRow), List).Y;
+        else // the anchor row scrolled out of view: the box runs to the edge it went past
+            startY = List.ItemsSource is List<Row> rows && RowAt(List.InputHitTest(pos)) is { } over
+                     && rows.IndexOf(_dragAnchor!) > rows.IndexOf(over) ? List.ActualHeight : 0;
+        double h = List.ActualHeight, w = List.ActualWidth;
+        var a = new Point(Math.Clamp(_pressAt.X, 0, w), Math.Clamp(startY, 0, h));
+        var b = new Point(Math.Clamp(pos.X, 0, w), Math.Clamp(pos.Y, 0, h));
+        _marquee = Marquee.Show(List, _marquee, new Rect(a, b));
+    }
+
+    void EndMarquee()
+    {
+        _marquee?.Remove();
+        _marquee = null;
+    }
 
     static ScrollViewer? FindScroller(DependencyObject d)
     {

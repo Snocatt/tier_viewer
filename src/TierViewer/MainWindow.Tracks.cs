@@ -30,9 +30,10 @@ public partial class MainWindow
         return list;
     }
 
-    static MenuItem Item(string header, Action click, bool isChecked = false, bool enabled = true)
+    static MenuItem Item(string header, Action click, bool isChecked = false, bool enabled = true, string? key = null)
     {
-        var mi = new MenuItem { Header = header.Replace("_", "__"), IsChecked = isChecked, IsEnabled = enabled };
+        var mi = new MenuItem { Header = header.Replace("_", "__"), IsChecked = isChecked, IsEnabled = enabled,
+                                InputGestureText = key != null ? Hotkeys.FirstKey(key) : "" };
         mi.Click += (_, _) => click();
         return mi;
     }
@@ -43,9 +44,87 @@ public partial class MainWindow
         var menu = (MenuItem)sender;
         menu.Items.Clear();
         var audio = Tracks().Where(t => t.Type == "audio").ToList();
-        if (audio.Count == 0) { menu.Items.Add(Item("(no audio tracks)", () => { }, enabled: false)); return; }
-        foreach (var t in audio) menu.Items.Add(Item(t.Label, () => TrySet("aid", t.Id), t.Selected));
-        menu.Items.Add(Item("No audio", () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
+        if (audio.Count == 0) menu.Items.Add(Item("(no audio tracks)", () => { }, enabled: false));
+        else
+        {
+            foreach (var t in audio) menu.Items.Add(Item(t.Label, () => TrySet("aid", t.Id), t.Selected));
+            menu.Items.Add(Item("No audio", () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
+            menu.Items.Add(Item("Next audio track", () => RunCommand("audio:next"), key: "audio:next"));
+        }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Even out loudness", ToggleLoudnorm, LoudnormOn, key: "loudnorm"));
+    }
+
+    const string LoudnormFilter = "@tvnorm:lavfi=[dynaudnorm=f=250:g=15]";
+    bool LoudnormOn => (_mpv?.GetString("af") ?? "").Contains("tvnorm");
+
+    /// <summary>Quiet and loud videos come out at a similar level (ffmpeg's dynaudnorm, which works while playing).</summary>
+    void ToggleLoudnorm()
+    {
+        try { _mpv?.Command("af", "toggle", LoudnormFilter); } catch { }
+        Osd(LoudnormOn ? "Even out loudness: on" : "Even out loudness: off");
+    }
+
+    void StepChapter(int dir)
+    {
+        int count = int.TryParse(_mpv?.GetString("chapters"), out var c) ? c : 0;
+        if (count == 0) { Osd("No chapters"); return; }
+        try { _mpv?.Command("add", "chapter", dir.ToString()); } catch { }
+        int now = int.TryParse(_mpv?.GetString("chapter"), out var n) ? n : 0;
+        var title = _mpv?.GetString("chapter-metadata/title");
+        Osd($"Chapter {Math.Clamp(now + 1, 1, count)} of {count}" + (string.IsNullOrEmpty(title) ? "" : "  ·  " + title));
+    }
+
+    /// <summary>Cycle audio ("aid") or subtitle ("sid") tracks and say which one is on.</summary>
+    void NextTrack(string prop, string what)
+    {
+        var type = prop == "aid" ? "audio" : "sub";
+        var list = Tracks().Where(t => t.Type == type).ToList();
+        if (list.Count == 0) { Osd($"{what}: none in this file"); return; }
+        try { _mpv?.Command("cycle", prop); } catch { }
+        var on = Tracks().FirstOrDefault(t => t.Type == type && t.Selected);
+        Osd($"{what}: " + (on?.Label ?? "off"));
+    }
+
+    void ToggleSubtitles()
+    {
+        try { _mpv?.Command("cycle", "sub-visibility"); } catch { }
+        Osd(_mpv?.GetString("sub-visibility") == "no" ? "Subtitles: hidden" : "Subtitles: shown");
+    }
+
+    static readonly (string Label, string Value)[] Aspects =
+        { ("Default", "-1"), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "2.33"), ("1:1", "1:1"), ("9:16", "9:16"), ("2.35:1", "2.35") };
+
+    void NextAspect()
+    {
+        var now = _mpv?.GetString("video-aspect-override") ?? "-1";
+        int i = Array.FindIndex(Aspects, a => SameAspect(now, a.Value));
+        var next = Aspects[(i + 1) % Aspects.Length];
+        TrySet("video-aspect-override", next.Value);
+        Osd("Aspect ratio: " + next.Label);
+    }
+
+    void ResetZoom()
+    {
+        TrySet("video-zoom", "0"); TrySet("panscan", "0"); TrySet("video-pan-x", "0"); TrySet("video-pan-y", "0");
+        Osd("Zoom: reset");
+    }
+
+    void RotateBy(int deg)
+    {
+        int now = int.TryParse(_mpv?.GetString("video-rotate"), out var r) ? r : 0;
+        var next = (now + deg) % 360;
+        TrySet("video-rotate", next.ToString());
+        Osd($"Rotate: {next}°");
+    }
+
+    /// <summary>Brightness and contrast run from -100 to 100; 0 is the video as it is.</summary>
+    void StepPicture(string prop, int step)
+    {
+        int now = int.TryParse(_mpv?.GetString(prop), out var v) ? v : 0;
+        var next = Math.Clamp(now + step, -100, 100);
+        TrySet(prop, next.ToString());
+        Osd($"{(prop == "brightness" ? "Brightness" : "Contrast")}: {(next > 0 ? "+" : "")}{next}");
     }
 
     void VideoMenu_Opened(object sender, RoutedEventArgs e)
@@ -60,6 +139,8 @@ public partial class MainWindow
         foreach (var t in subTracks) subs.Items.Add(Item(t.Label, () => TrySet("sid", t.Id), t.Selected));
         subs.Items.Add(Item("Off", () => TrySet("sid", "no"), !subTracks.Any(t => t.Selected)));
         subs.Items.Add(new Separator());
+        subs.Items.Add(Item("Next subtitle track", () => RunCommand("sub:next"), key: "sub:next"));
+        subs.Items.Add(Item("Show subtitles", () => RunCommand("sub:toggle"), _mpv?.GetString("sub-visibility") != "no", key: "sub:toggle"));
         subs.Items.Add(Item("Load a subtitle file…", LoadSubtitle, enabled: _current != null));
         menu.Items.Add(subs);
         menu.Items.Add(new Separator());
@@ -67,10 +148,11 @@ public partial class MainWindow
         // Aspect ratio
         var aspectNow = _mpv?.GetString("video-aspect-override") ?? "-1";
         var aspect = new MenuItem { Header = "Aspect ratio" };
-        foreach (var (label, value) in new[] { ("Default", "-1"), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "2.33"),
-                                               ("1:1", "1:1"), ("9:16", "9:16"), ("2.35:1", "2.35") })
+        foreach (var (label, value) in Aspects)
             aspect.Items.Add(Item(label, () => { TrySet("video-aspect-override", value); Osd("Aspect ratio: " + label); },
                                   SameAspect(aspectNow, value)));
+        aspect.Items.Add(new Separator());
+        aspect.Items.Add(Item("Next aspect ratio", NextAspect, key: "aspect"));
         menu.Items.Add(aspect);
 
         // Crop to a ratio, centred
@@ -83,14 +165,10 @@ public partial class MainWindow
 
         // Zoom
         var zoom = new MenuItem { Header = "Zoom" };
-        zoom.Items.Add(Item("Zoom in", () => ZoomBy(+0.1)));
-        zoom.Items.Add(Item("Zoom out", () => ZoomBy(-0.1)));
+        zoom.Items.Add(Item("Zoom in", () => ZoomBy(+0.1), key: "zoom:in"));
+        zoom.Items.Add(Item("Zoom out", () => ZoomBy(-0.1), key: "zoom:out"));
         zoom.Items.Add(Item("Fill the window (crop edges)", () => { TrySet("panscan", "1"); Osd("Fill the window"); }));
-        zoom.Items.Add(Item("Reset", () =>
-        {
-            TrySet("video-zoom", "0"); TrySet("panscan", "0"); TrySet("video-pan-x", "0"); TrySet("video-pan-y", "0");
-            Osd("Zoom: reset");
-        }));
+        zoom.Items.Add(Item("Reset", ResetZoom, key: "zoom:reset"));
         menu.Items.Add(zoom);
 
         // Rotate
@@ -99,7 +177,18 @@ public partial class MainWindow
         foreach (var deg in new[] { 0, 90, 180, 270 })
             rotate.Items.Add(Item(deg == 0 ? "None" : $"{deg}°", () => { TrySet("video-rotate", deg.ToString()); Osd($"Rotate: {deg}°"); },
                                   rotNow == deg));
+        rotate.Items.Add(new Separator());
+        rotate.Items.Add(Item("Rotate 90°", () => RunCommand("rotate"), key: "rotate"));
         menu.Items.Add(rotate);
+
+        // Picture: brightness and contrast (YUV video; mpv skips RGB sources)
+        var picture = new MenuItem { Header = "Brightness and contrast" };
+        picture.Items.Add(Item("Brighter", () => RunCommand("brightness:up"), key: "brightness:up"));
+        picture.Items.Add(Item("Darker", () => RunCommand("brightness:down"), key: "brightness:down"));
+        picture.Items.Add(Item("More contrast", () => RunCommand("contrast:up"), key: "contrast:up"));
+        picture.Items.Add(Item("Less contrast", () => RunCommand("contrast:down"), key: "contrast:down"));
+        picture.Items.Add(Item("Reset", () => RunCommand("picture:reset"), key: "picture:reset"));
+        menu.Items.Add(picture);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Reset video settings (Ctrl+R)", () => RunCommand("reset")));
     }

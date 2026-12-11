@@ -96,6 +96,8 @@
                         <MenuItem Header="Normal speed" InputGestureText="Backspace" Tag="key:speed:reset" Click="SpeedButton_Click" />
                         <MenuItem Header="Previous frame" InputGestureText="," Tag="key:frame:prev" Click="FramePrev_Click" />
                         <MenuItem Header="Next frame" InputGestureText="." Tag="key:frame:next" Click="FrameNext_Click" />
+                        <MenuItem Header="Previous chapter" Tag="key:chapter:prev" Click="Command_Click" />
+                        <MenuItem Header="Next chapter" Tag="key:chapter:next" Click="Command_Click" />
                         <Separator />
                         <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Tag="key:random" Click="RandomMenu_Click" />
                         <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Tag="key:repeat" Click="Repeat_Click" />

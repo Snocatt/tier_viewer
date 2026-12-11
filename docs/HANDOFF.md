@@ -113,7 +113,9 @@ Done and verified in the app unless marked otherwise:
 
 ## Hotkeys (defaults, rebindable in Preferences)
 - **Playback**: Space/Num0 play-pause · ←/→, Shift+←/→, RightCtrl+←/→ three seek steps ·
-  ↑/↓, Num+/Num- volume · [ ] Backspace speed · , . frame step · f fullscreen.
+  ↑/↓, Num+/Num- volume · [ ] Backspace speed · , . frame step · f fullscreen · Shift+PgUp/PgDn chapter ·
+  y audio track · N even out loudness (dynaudnorm) · x subtitle track · X subtitles on/off · A aspect ratio ·
+  Ctrl+= / Ctrl+- / Ctrl+0 zoom · Ctrl+t rotate · Ctrl+1/2 contrast · Ctrl+3/4 brightness · Ctrl+5 picture reset.
 - **Moving around**: n/PgDn/NumEnter next · p/PgUp/NumDel previous · Home/End first/last of the group.
 - **Rating**: 1–5 and Num1–5 rate · 0 or ` clears · Shift+↑/↓ one tier up/down.
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.

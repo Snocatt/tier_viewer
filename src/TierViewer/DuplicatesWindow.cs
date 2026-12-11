@@ -51,8 +51,6 @@ public sealed class DuplicatesWindow : Window
 
     List<List<MediaItem>> FindGroups()
     {
-        foreach (var item in _library.Items.Where(i => i.Fingerprint == null && File.Exists(i.FullPath)))
-            item.Fingerprint = Fingerprint.Compute(item.FullPath);
         return _library.Items.Where(i => i.Fingerprint != null)
             .GroupBy(i => i.Fingerprint!)
             .Where(g => g.Count() > 1)
@@ -61,12 +59,20 @@ public sealed class DuplicatesWindow : Window
             .ToList();
     }
 
-    void Fill()
+    async void Fill()
     {
-        Mouse.OverrideCursor = Cursors.Wait;
-        List<List<MediaItem>> groups;
-        try { groups = FindGroups(); }
-        finally { Mouse.OverrideCursor = null; }
+        // Files the background scan has not reached yet are hashed here, off the UI thread.
+        var missing = _library.Items.Where(i => i.Fingerprint == null).ToList();
+        if (missing.Count > 0)
+        {
+            _summary.Text = $"Reading {missing.Count} files...";
+            Cursor = Cursors.AppStarting;
+            var found = await Task.Run(() => missing
+                .Select(i => (Item: i, Fp: File.Exists(i.FullPath) ? Fingerprint.Compute(i.FullPath) : null)).ToList());
+            foreach (var (item, fp) in found) item.Fingerprint ??= fp;
+            Cursor = null;
+        }
+        var groups = FindGroups();
 
         _groups.Children.Clear();
         _checks.Clear();

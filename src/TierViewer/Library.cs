@@ -25,6 +25,9 @@ public sealed class Library
     readonly List<object> _undo = new();
     readonly DispatcherTimer _retry = new() { Interval = TimeSpan.FromMilliseconds(500) };
     bool _metaDirty;
+    // Saves are gathered: a burst of ratings writes .tags.json and library.json once.
+    readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    bool _saveDirty;
 
     Library(string root, List<MediaItem> items)
     {
@@ -33,6 +36,7 @@ public sealed class Library
         Items = items;
         SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
+        _saveTimer.Tick += (_, _) => Flush();
         foreach (var item in Items) Refresh(item);
     }
 
@@ -826,18 +830,29 @@ public sealed class Library
 
     public void SaveMetaIfChanged()
     {
-        if (_metaDirty && Save()) _metaDirty = false;
+        if (_metaDirty) { _metaDirty = false; _saveDirty = true; }
+        Flush();
     }
 
     // ---------------- helpers ----------------
 
-    bool Save()
+    /// <summary>Mark the database changed; it is written a moment later (see <see cref="Flush"/>).</summary>
+    void Save()
     {
-        if (_batch > 0) { _batchSave = true; return true; }
-        var ok = Db.Save();
-        if (!ok) Say("Failed to save tag DB: " + Db.Path);
+        if (_batch > 0) { _batchSave = true; return; }
+        _saveDirty = true;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    /// <summary>Write any waiting change now. Called by the timer, on close and when another library opens.</summary>
+    public void Flush()
+    {
+        _saveTimer.Stop();
+        if (!_saveDirty) return;
+        _saveDirty = false;
+        if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
         MirrorToCentral();
-        return ok;
     }
 
     // ---------------- central database (fingerprints) ----------------

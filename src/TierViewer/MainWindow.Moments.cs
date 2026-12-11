@@ -107,6 +107,7 @@ public partial class MainWindow
     void DrawMoments()
     {
         MomentLayer.Children.Clear();
+        UpdateFileStats();
         if (_current is not { } item || _duration <= 0) return;
         double width = SeekSlider.ActualWidth - 2 * ThumbInset;
         double mid = SeekSlider.ActualHeight / 2;

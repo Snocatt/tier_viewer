@@ -144,7 +144,7 @@ public sealed class Library
     public List<Change> History() => _undo.AsEnumerable().Reverse().Select(r => r switch
     {
         EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
-        BatchUndo b => new Change(b.When, $"{b.What}: {b.Moves.Count} files"),
+        BatchUndo b => new Change(b.When, $"{b.What}: {Math.Max(b.Moves.Count, b.Prevs.Count)} files"),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
 
@@ -350,6 +350,56 @@ public sealed class Library
 
     // ---------------- undo ----------------
 
+    // ---------------- tags across the library ----------------
+
+    /// <summary>Every tag with the number of files in this library that carry it, most used first.</summary>
+    public List<(string Tag, int Count)> TagCounts()
+    {
+        var counts = new Dictionary<string, (string Tag, int Count)>(StringComparer.Ordinal);
+        foreach (var (_, tag) in Config.TagKeys) counts.TryAdd(TagDb.AsciiLower(tag), (tag, 0));
+        foreach (var item in Items)
+            foreach (var t in item.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var k = TagDb.AsciiLower(t);
+                counts[k] = counts.TryGetValue(k, out var c) ? (c.Tag, c.Count + 1) : (t, 1);
+            }
+        return counts.Values.OrderByDescending(c => c.Count).ThenBy(c => c.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public int TagCount(string tag)
+    {
+        var k = TagDb.AsciiLower(tag);
+        return Items.Count(i => i.Tags.Any(t => TagDb.AsciiLower(t) == k));
+    }
+
+    /// <summary>Rename a tag on every file (to an existing tag: merge them). Null removes it. One undo step.</summary>
+    public int ReplaceTag(string tag, string? newTag)
+    {
+        var k = TagDb.AsciiLower(tag);
+        if (newTag != null) { newTag = CleanTag(newTag); if (newTag == "") return 0; }
+        var prevs = new Dictionary<string, Entry?>();
+        foreach (var (key, entry) in Db.Files.ToList())
+        {
+            int i = entry.Tags.FindIndex(t => TagDb.AsciiLower(t) == k);
+            if (i < 0) continue;
+            prevs[key] = entry.Clone();
+            entry.Tags.RemoveAt(i);
+            if (newTag != null && entry.TagIndex(newTag) < 0) entry.Tags.Add(newTag);
+            entry.Tags.Sort(StringComparer.Ordinal);
+            Db.Set(key, entry);
+        }
+        if (prevs.Count == 0) return 0;
+        PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>())
+        {
+            What = newTag == null ? $"Tag #{tag} deleted" : $"Tag #{tag} renamed to #{newTag}",
+        });
+        Save();
+        foreach (var item in Items) Refresh(item);
+        Say((newTag == null ? $"Tag #{tag} removed from " : $"#{tag} → #{newTag} on ") + $"{prevs.Count} files");
+        Changed?.Invoke();
+        return prevs.Count;
+    }
+
     /// <summary>Undo the last change. Returns the item it touched (to show it), if any.</summary>
     public MediaItem? Undo()
     {
@@ -448,7 +498,7 @@ public sealed class Library
             rec.DestDb.Save();
         }
         foreach (var item in Items) Refresh(item);
-        Say($"{rec.What} undone: {restored} files restored" +
+        Say(rec.Moves.Count == 0 ? $"{rec.What}: undone" : $"{rec.What} undone: {restored} files restored" +
             (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} could not be moved (locked)" : ""));
         Changed?.Invoke();

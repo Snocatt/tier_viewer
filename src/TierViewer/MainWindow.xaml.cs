@@ -644,7 +644,8 @@ public partial class MainWindow : Window
             TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
             TierBadgeText.Foreground = (Brush)FindResource(item.Stars != null ? "BgBrush" : "TextBrush");
         }
-        TagChips.ItemsSource = item?.Tags;
+        UpdateTagChips();
+        UpdateFileStats();
         AddTagButton.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         UpdateMediaText();
     }
@@ -1004,12 +1005,6 @@ public partial class MainWindow : Window
 
     void AddTag_Click(object sender, RoutedEventArgs e) => RunCommand("addtag");
 
-    void PromptTag(MediaItem item)
-    {
-        if (_library == null) return;
-        var text = Dialogs.AskTag(this, item.Name, _library.Db.KnownTags());
-        if (!string.IsNullOrWhiteSpace(text)) _library.AddTags(item, text);
-    }
 
     // ---------------- library actions ----------------
 

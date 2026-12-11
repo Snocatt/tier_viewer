@@ -75,6 +75,7 @@ public partial class MainWindow
         if (wasPlaying) try { _mpv!.SetString("pause", "yes"); } catch { }
         new TournamentWindow(_library, choice.Entries, choice.Mode, choice.Title) { Owner = this }.ShowDialog();
         Playlist.Rebuild();
+        UpdateInfo();
     }
 
     void Tournament_Click(object sender, RoutedEventArgs e) => RunCommand("tournament");

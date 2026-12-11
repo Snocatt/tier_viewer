@@ -30,13 +30,16 @@ public static class Dialogs
     }
 
     /// <summary>Ask for one or more tags (comma separated). Returns null when cancelled.</summary>
-    public static string? AskTag(Window owner, string itemName, IEnumerable<string> knownTags)
+    public static string? AskTag(Window owner, string itemName, List<(string Tag, int Count)> known, IEnumerable<string> existing)
     {
         var dialog = NewDialog(owner, "Add tag", 420);
-        var box = new ComboBox { IsEditable = true, ItemsSource = knownTags.ToList(), Margin = new Thickness(0, 6, 0, 0) };
-        var ok = new Button { Content = "Add", IsDefault = true };
+        var box = new TagBox(() => known, () => existing) { Margin = new Thickness(0, 6, 0, 0) };
+        var ok = new Button { Content = "Add", IsDefault = false };
         var cancel = new Button { Content = "Cancel", IsCancel = true };
-        ok.Click += (_, _) => dialog.DialogResult = true;
+        string? result = null;
+        ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
+        box.Committed += text => { result = text; dialog.DialogResult = true; };
+        box.Cancelled += () => dialog.DialogResult = false;
 
         dialog.Content = new StackPanel
         {
@@ -49,8 +52,8 @@ public static class Dialogs
                 Buttons(ok, cancel),
             },
         };
-        dialog.Loaded += (_, _) => { box.Focus(); Keyboard.Focus(box); };
-        return dialog.ShowDialog() == true ? box.Text : null;
+        dialog.Loaded += (_, _) => box.FocusInput();
+        return dialog.ShowDialog() == true ? result : null;
     }
 
     /// <summary>Choose where tier folders go and confirm. Returns the plan to run, or null.</summary>

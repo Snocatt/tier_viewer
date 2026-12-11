@@ -85,13 +85,17 @@ public sealed class Library
 
     // ---------------- tiers ----------------
 
-    /// <summary>Tier implied by a &lt;root&gt;/&lt;tier folder&gt;/file layout.</summary>
+    /// <summary>Tier implied by the folder a file sits in: &lt;root&gt;/[topic folders/]&lt;tier folder&gt;/file.</summary>
     public int? FolderStars(MediaItem item)
     {
         var dir = Path.GetDirectoryName(item.FullPath);
-        var parent = dir == null ? null : Path.GetDirectoryName(dir);
-        return parent != null && Same(parent, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
+        return dir != null && IsUnder(item.FullPath, Root) && !Same(dir, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
     }
+
+    /// <summary>Where tier folders go for this file: next to its current tier folder (Travel\Italy\2_A → Travel\Italy),
+    /// otherwise the library folder.</summary>
+    string TierBase(MediaItem item) =>
+        FolderStars(item) != null ? Path.GetDirectoryName(Path.GetDirectoryName(item.FullPath)!)! : Root;
 
     int? EffectiveStars(MediaItem item)
     {
@@ -271,7 +275,8 @@ public sealed class Library
         if (Db.MoveOnRate) _pending.RemoveAll(m => m.Item == item && m.NewName == null);
         if (Db.MoveOnRate && !_pending.Any(m => m.Item == item))
         {
-            var target = tier != null ? Path.Combine(Root, tier.Folder) : Root;
+            var home = TierBase(item);
+            var target = tier != null ? Path.Combine(home, tier.Folder) : home;
             // Clearing a rating only moves an item out of a tier folder, never out of a topic folder.
             if (!Same(Path.GetDirectoryName(item.FullPath)!, target) && (tier != null || FolderStars(item) != null))
             {

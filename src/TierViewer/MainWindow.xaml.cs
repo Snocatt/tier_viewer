@@ -58,7 +58,7 @@ public partial class MainWindow : Window
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
 
-        _uiTimer.Tick += (_, _) => UpdateTime();
+        _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); };
         _overlayTimer.Tick += (_, _) => OverlayTick();
         SizeChanged += (_, _) => { if (_fullscreen) Dispatcher.BeginInvoke(PlaceOverlay, DispatcherPriority.Loaded); };
         // Slider marks clicks handled once it has moved, so listen to handled events too.
@@ -182,6 +182,7 @@ public partial class MainWindow : Window
         _durationScan?.Cancel();
         _fingerprintScan?.Cancel();
         RememberPosition();
+        FlushWatch();
         _mpv?.Dispose();
         if (_library != null)
         {

@@ -26,6 +26,35 @@ public sealed class CentralDb
     public sealed record Hash(long Size, long Modified, string Fp);
 
     public Dictionary<string, Record> Items { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>How much a file has been watched: plays and seconds, by fingerprint (or "key:name|size").</summary>
+    public sealed class Usage
+    {
+        public int Plays { get; set; }
+        public double Seconds { get; set; }
+        public DateTime? LastPlayed { get; set; }
+    }
+
+    public Dictionary<string, Usage> Stats { get; set; } = new(StringComparer.Ordinal);
+
+    public static string StatsId(MediaItem item) => item.Fingerprint ?? "key:" + item.Key;
+
+    public Usage? UsageOf(MediaItem item) =>
+        Stats.GetValueOrDefault(StatsId(item)) ?? (item.Fingerprint != null ? Stats.GetValueOrDefault("key:" + item.Key) : null);
+
+    public void AddWatch(MediaItem item, double seconds, bool countsAsPlay)
+    {
+        var id = StatsId(item);
+        if (!Stats.TryGetValue(id, out var u))
+        {
+            // Watched before its fingerprint was known: carry that over.
+            if (item.Fingerprint != null && Stats.Remove("key:" + item.Key, out var early)) u = early;
+            Stats[id] = u ??= new Usage();
+        }
+        u.Seconds = Math.Round(u.Seconds + seconds, 1);
+        if (countsAsPlay) { u.Plays++; u.LastPlayed = DateTime.Now; }
+        _dirty = true;
+    }
     public Dictionary<string, Hash> Hashes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     bool _dirty;
@@ -48,6 +77,7 @@ public sealed class CentralDb
                 {
                     db.Items = new(db.Items, StringComparer.Ordinal);
                     db.Hashes = new(db.Hashes, StringComparer.OrdinalIgnoreCase);
+                    db.Stats = new(db.Stats ?? new(), StringComparer.Ordinal);
                     return db;
                 }
             }

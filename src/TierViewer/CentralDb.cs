@@ -159,6 +159,9 @@ public sealed class CentralDb
 
     public IEnumerable<string> RegisteredTags => Registry.Values;
 
+    /// <summary>A pending rename to another tag or a delete (not just a change of case).</summary>
+    static bool IsMove(string key, string to) => to == "" || TagDb.AsciiLower(to) != key;
+
     /// <summary>Remember these tags (a tag in use again cancels a pending delete or rename of it).</summary>
     public void RegisterTags(IEnumerable<string> tags)
     {
@@ -166,7 +169,8 @@ public sealed class CentralDb
         {
             var k = TagDb.AsciiLower(t);
             if (Registry.TryAdd(k, t)) _dirty = true;
-            if (TagRenames.Remove(k)) _dirty = true;
+            // A case-only rename (spelling to use everywhere) stays.
+            if (TagRenames.TryGetValue(k, out var to) && IsMove(k, to)) { TagRenames.Remove(k); _dirty = true; }
         }
     }
 
@@ -181,9 +185,9 @@ public sealed class CentralDb
         if (newTag != null)
         {
             var nk = TagDb.AsciiLower(newTag);
-            if (nk == k) { Registry[k] = newTag; _dirty = true; return; } // case change only
-            Registry.TryAdd(nk, newTag);
-            TagRenames.Remove(nk);
+            if (nk == k) Registry[k] = newTag; // case change only: the new spelling everywhere
+            else { Registry.TryAdd(nk, newTag); newTag = Registry[nk]; } // merging: keep the existing spelling
+            if (nk != k && TagRenames.TryGetValue(nk, out var pending) && IsMove(nk, pending)) TagRenames.Remove(nk);
         }
         // Earlier renames into this tag now lead to its new name.
         foreach (var (old, to) in TagRenames.ToList())
@@ -206,7 +210,7 @@ public sealed class CentralDb
         foreach (var t in tags)
         {
             var to = TagRenames.TryGetValue(TagDb.AsciiLower(t), out var n) ? n : t;
-            if (!ReferenceEquals(to, t)) changed = true;
+            if (!string.Equals(to, t, StringComparison.Ordinal)) changed = true;
             if (to != "" && !result.Any(x => TagDb.AsciiLower(x) == TagDb.AsciiLower(to))) result.Add(to);
             else if (to != "") changed = true;
         }

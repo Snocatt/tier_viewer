@@ -31,6 +31,9 @@ public sealed class Row
     public string WinsText => Item != null && HasMatches ? Usage!.Wins.ToString() : "";
     public string LossesText => Item != null && HasMatches ? Usage!.Losses.ToString() : "";
     public string WinRateText => Item != null && PlaylistView.WinRate(Item) is { } r ? $"{r:0}%" : "";
+    public string SkipsText => Item != null && Usage is { Skips: > 0 } u ? u.Skips.ToString() : "";
+    public string FinishText => Item != null && Usage?.FinishRate is { } f ? $"{f:0}%" : "";
+    public string EloText => Item != null && Usage?.Elo is { } e ? e.ToString("0") : "";
 }
 
 public sealed class RowStyleSelector : StyleSelector
@@ -131,6 +134,9 @@ public partial class PlaylistView : UserControl
             "L" => Order(items, i => CentralDb.Current.UsageOf(i)?.Losses ?? 0),
             // Files without matches go last either way.
             "Win %" => _sortDescending ? items.OrderByDescending(i => WinRate(i) ?? -1) : items.OrderBy(i => WinRate(i) ?? 101),
+            "Skips" => Order(items, i => CentralDb.Current.UsageOf(i)?.Skips ?? 0),
+            "Finish %" => _sortDescending ? items.OrderByDescending(i => CentralDb.Current.UsageOf(i)?.FinishRate ?? -1) : items.OrderBy(i => CentralDb.Current.UsageOf(i)?.FinishRate ?? 101),
+            "Elo" => _sortDescending ? items.OrderByDescending(i => CentralDb.Current.UsageOf(i)?.Elo ?? -1) : items.OrderBy(i => CentralDb.Current.UsageOf(i)?.Elo ?? 99999),
             _ => Order(items, i => i.Number),
         };
         return sorted.ThenBy(i => i.Number);
@@ -432,26 +438,83 @@ public partial class PlaylistView : UserControl
     // ---------------- search ----------------
 
     /// <summary>
-    /// Every word must match: a tier ("S", "s-tier"), "?" / "unrated", or part of the name or a tag.
-    /// "-word" excludes names and tags containing it. Items that don't match are left out of the list and of play.
+    /// Every word must match (AND). Words:
+    ///   name or tag text, a tier ("S", "s-tier"), "?" / "unrated", "untagged",
+    ///   "#tag" (exact tag), "a|b" (either), "-word" (not),
+    ///   numbers: plays, watched (minutes), marks, w, l, win (%), elo, skips, finish (%), days (since last played),
+    ///   len (minutes), size (MB) with &lt; &gt; = &lt;= &gt;=, e.g. "win&lt;40 plays&gt;2".
+    /// Items that don't match are left out of the list and of play.
     /// </summary>
     bool Matches(MediaItem item)
     {
         foreach (var word in _filter)
-        {
-            if (word.Length > 1 && word[0] == '-')
-            {
-                if (TextHit(item, word[1..])) return false;
-                continue;
-            }
-            if (word is "?" or "unrated") { if (item.Stars != null) return false; continue; }
-            var tier = Config.Tiers.FirstOrDefault(t =>
-                word.Equals(t.Label, StringComparison.OrdinalIgnoreCase) ||
-                word.Equals(t.Label + "-tier", StringComparison.OrdinalIgnoreCase));
-            if (tier != null) { if (item.Stars != tier.Stars) return false; continue; }
-            if (!TextHit(item, word)) return false;
-        }
+            if (!WordMatches(item, word)) return false;
         return true;
+    }
+
+    /// <summary>The library's hold folder (files set aside before deleting), for the word "held".</summary>
+    public static string? HoldDir;
+
+    /// <summary>The search / filter text.</summary>
+    public string FilterText { get => SearchBox.Text; set { SearchBox.Text = value; SearchBox.CaretIndex = value.Length; } }
+
+    /// <summary>Files that match the filter (shown or folded; hidden groups left out).</summary>
+    public List<MediaItem> MatchingItems() => PlayOrder().Where(i => Matches(i) && !IsHidden(i)).ToList();
+
+    public event Action<FrameworkElement>? FilterMenuRequested;
+    void FilterButton_Click(object sender, RoutedEventArgs e) => FilterMenuRequested?.Invoke((FrameworkElement)sender);
+    public void OpenFilterMenu() => FilterMenuRequested?.Invoke(FilterButton);
+
+    static readonly System.Text.RegularExpressions.Regex RuleRx =
+        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    public static bool WordMatches(MediaItem item, string word)
+    {
+        if (word.Contains('|') && word.Length > 1)
+            return word.Split('|', StringSplitOptions.RemoveEmptyEntries).Any(w => WordMatches(item, w));
+        if (word.Length > 1 && word[0] == '-') return !WordMatches(item, word[1..]);
+        if (word is "?" or "unrated") return item.Stars == null;
+        if (word.Equals("untagged", StringComparison.OrdinalIgnoreCase)) return item.Tags.Count == 0;
+        if (word.Equals("held", StringComparison.OrdinalIgnoreCase))
+            return HoldDir != null && item.FullPath.StartsWith(HoldDir + "\\", StringComparison.OrdinalIgnoreCase);
+        if (word.Length > 1 && word[0] == '#') return item.Tags.Any(t => t.Equals(word[1..], StringComparison.OrdinalIgnoreCase));
+        if (RuleRx.Match(word) is { Success: true } m)
+        {
+            double value = double.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture);
+            if (RuleValue(item, m.Groups[1].Value.ToLowerInvariant()) is not { } v) return false;
+            return m.Groups[2].Value switch
+            {
+                "<" => v < value, ">" => v > value, "<=" => v <= value, ">=" => v >= value, _ => Math.Abs(v - value) < 0.5,
+            };
+        }
+        var tier = Config.Tiers.FirstOrDefault(t =>
+            word.Equals(t.Label, StringComparison.OrdinalIgnoreCase) ||
+            word.Equals(t.Label + "-tier", StringComparison.OrdinalIgnoreCase));
+        if (tier != null) return item.Stars == tier.Stars;
+        return TextHit(item, word);
+    }
+
+    /// <summary>A number for a rule word; null when it doesn't apply (win rate without matches, finish without opens).</summary>
+    static double? RuleValue(MediaItem item, string what)
+    {
+        var u = CentralDb.Current.UsageOf(item);
+        return what switch
+        {
+            "plays" => u?.Plays ?? 0,
+            "watched" => (u?.Seconds ?? 0) / 60,
+            "marks" => CentralDb.Current.MomentsOf(item).Count,
+            "w" => u?.Wins ?? 0,
+            "l" => u?.Losses ?? 0,
+            "win" => WinRate(item),
+            "elo" => u?.Rating ?? 1500,
+            "skips" => u?.Skips ?? 0,
+            "finish" => u?.FinishRate,
+            "days" => u?.LastPlayed is { } last ? (DateTime.Now - last).TotalDays : 100000,
+            "len" => item.Duration?.TotalMinutes,
+            "size" => item.Size / 1048576.0,
+            _ => null,
+        };
     }
 
     static bool TextHit(MediaItem item, string word) =>
@@ -568,7 +631,7 @@ public partial class PlaylistView : UserControl
 
     void BuildColumnMenu()
     {
-        var all = new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate };
+        var all = new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
         foreach (var col in all)
         {
             if (col == ColName) continue; // always shown

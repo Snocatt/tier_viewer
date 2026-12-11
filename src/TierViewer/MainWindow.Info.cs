@@ -45,7 +45,8 @@ public partial class MainWindow
         {
             $"Played {plays} times" + (u?.Seconds is > 0 and var s ? $", {WatchedText(s)} watched" : ""),
             $"Favourite moments: {moments}",
-            w + l > 0 ? $"Tournaments: {w} wins, {l} losses ({100.0 * w / (w + l):0}%)" : "Tournaments: none yet",
+            w + l > 0 ? $"Tournaments: {w} wins, {l} losses ({100.0 * w / (w + l):0}%), Elo {u!.Rating:0}" : "Tournaments: none yet",
+            u is { Opens: > 0 } o ? $"Opened {o.Opens} times: skipped {o.Skips}, watched to the end {o.FinishRate:0}%" : "Not opened yet",
             u?.LastPlayed is { } last ? $"Last played {Ago(last)} ({last:g})" : "Never played before",
         };
         if (MediaText.Text != "") lines.Add(MediaText.Text);

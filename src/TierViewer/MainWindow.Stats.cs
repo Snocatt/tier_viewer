@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     readonly Stopwatch _watchClock = new();
     MediaItem? _watchItem;
-    double _watchSeconds, _lastTickPos = -1;
+    double _watchSeconds, _lastTickPos = -1, _watchFurthest;
 
     /// <summary>Called from the UI timer: count real time while the position moves.</summary>
     void TrackWatching()
@@ -20,19 +20,28 @@ public partial class MainWindow
         if (_watchItem != _current) { FlushWatch(); _watchItem = _current; }
         bool moving = Math.Abs(_timePos - _lastTickPos) > 0.001;
         _lastTickPos = _timePos;
+        if (_watchItem == _current) _watchFurthest = Math.Max(_watchFurthest, _timePos);
         if (moving && elapsed < 2) _watchSeconds += elapsed; // ignore gaps (sleep, dragged window)
     }
 
     /// <summary>Store what was watched of the previous item. A play counts after 30 s or a third of it.</summary>
     void FlushWatch()
     {
-        if (_watchItem != null && _watchSeconds >= 1)
+        if (_watchItem != null)
         {
             var length = _watchItem.Duration?.TotalSeconds ?? 0;
-            bool play = _watchSeconds >= 30 || (length > 0 && _watchSeconds >= length / 3);
-            CentralDb.Current.AddWatch(_watchItem, _watchSeconds, play);
+            if (_watchSeconds >= 1)
+            {
+                bool play = _watchSeconds >= 30 || (length > 0 && _watchSeconds >= length / 3);
+                CentralDb.Current.AddWatch(_watchItem, _watchSeconds, play);
+            }
+            // Skip: left within 10 s (files long enough to judge). Finished: reached 90 %.
+            bool finished = length > 0 && _watchFurthest >= length * 0.9;
+            bool skipped = !finished && length > 20 && _watchSeconds < 10;
+            if (!_skim) CentralDb.Current.AddSession(_watchItem, skipped, finished);
             CentralDb.Current.SaveIfChanged();
         }
+        _watchFurthest = 0;
         _watchItem = null;
         _watchSeconds = 0;
         _lastTickPos = -1;

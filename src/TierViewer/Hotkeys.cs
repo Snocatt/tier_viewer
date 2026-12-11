@@ -51,6 +51,7 @@ public static class Hotkeys
         new("trash", "Move the file to the Recycle Bin", new[] { "Shift+DEL" }),
         new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),
         new("search", "Search the list", new[] { "/" }),
+        new("filters", "Filters and clean-up menu", new[] { "F" }),
         new("reorganize", "Reorganize into tier folders…", new[] { "R" }),
         new("move", "Auto-move after rating on / off", new[] { "M" }),
         new("import", "Folder names to tags", new[] { "I" }),

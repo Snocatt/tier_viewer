@@ -221,6 +221,32 @@ public sealed class Library
         Changed?.Invoke();
     }
 
+    /// <summary>Move files into another folder (e.g. the hold folder) as one undo step. Playing files move once you leave them.</summary>
+    public void MoveToFolder(List<MediaItem> items, string dir, string what)
+    {
+        Directory.CreateDirectory(dir);
+        var moves = items.Where(i => !Same(Path.GetDirectoryName(i.FullPath)!, dir))
+            .Select(i => new Move { Item = i, From = i.FullPath, ToDir = dir, Db = Db }).ToList();
+        int waiting = 0, failed = 0;
+        foreach (var m in moves)
+        {
+            if (m.Item == Playing) { _pending.Add(m); waiting++; continue; }
+            if (!DoMove(m, out _)) failed++;
+        }
+        if (moves.Count > 0) PushUndo(new BatchUndo(moves, new Dictionary<string, Entry?>(), null, new List<string>()) { What = what });
+        foreach (var i in Items) Refresh(i);
+        MirrorToCentral();
+        Save();
+        Say($"{what}: {moves.Count - waiting - failed} files" +
+            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
+            (failed > 0 ? $", {failed} failed (locked)" : ""));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Where a file belongs by its rating: its tier folder, or the library folder when unrated.</summary>
+    public string HomeFolder(MediaItem item) =>
+        item.Stars is { } s && Config.ByStars(s) is { } t ? Path.Combine(Root, t.Folder) : Root;
+
     void PushUndo(object rec)
     {
         if (rec is EntryUndo e) e.After = Db.Get(e.Key)?.Clone();

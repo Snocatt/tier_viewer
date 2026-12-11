@@ -29,6 +29,19 @@ public static class Dialogs
         return panel;
     }
 
+    /// <summary>Ask for a line of text. Returns null when cancelled.</summary>
+    public static string? AskText(Window owner, string title, string prompt, string initial = "")
+    {
+        var dialog = NewDialog(owner, title, 420);
+        var box = new TextBox { Text = initial, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(4, 2, 4, 2) };
+        var ok = new Button { Content = "OK", IsDefault = true };
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        dialog.Content = new StackPanel { Margin = new Thickness(14), Children = { new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap }, box, Buttons(ok, cancel) } };
+        dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return dialog.ShowDialog() == true ? box.Text.Trim() : null;
+    }
+
     /// <summary>Ask for one or more tags (comma separated). Returns null when cancelled.</summary>
     public static string? AskTag(Window owner, string itemName, List<(string Tag, int Count)> known, IEnumerable<string> existing)
     {

@@ -1,0 +1,123 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace TierViewer;
+
+/// <summary>The Filters menu: clean-up presets, saved filters, and actions on every file the filter matches.</summary>
+public partial class MainWindow
+{
+    /// <summary>Built-in presets: a name and the search words they type.</summary>
+    static readonly (string Name, string Query)[] FilterPresets =
+    {
+        ("Low win rate (under 40 %)", "win<40"),
+        ("Low Elo (under 1450)", "elo<1450"),
+        ("Often skipped (2+ times)", "skips>=2"),
+        ("Rarely finished (under 30 %)", "finish<30"),
+        ("Played 3+ times, no favourite moments", "plays>=3 marks=0"),
+        ("Not watched for a month", "days>30"),
+        ("Never played", "plays=0"),
+        ("Untagged", "untagged"),
+        ("Unrated", "?"),
+        ("In the hold folder", "held"),
+    };
+
+    string? HoldDir => _library == null ? null : Path.Combine(_library.Root, Settings.Current.HoldFolder);
+
+    void ShowFilterMenu(FrameworkElement anchor)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        var current = Playlist.FilterText.Trim();
+
+        MenuItem Item(string header, Action action, bool on = false, string? tip = null)
+        {
+            var mi = new MenuItem { Header = header, IsCheckable = on, IsChecked = on, ToolTip = tip };
+            mi.Click += (_, _) => action();
+            return mi;
+        }
+        void Apply(string query) { Playlist.FilterText = query; Osd($"Filter: {query}  ({Playlist.MatchingItems().Count} files)"); }
+
+        // Presets, numbered for the keyboard (_1 … _9, _0).
+        int n = 0;
+        foreach (var (name, query) in FilterPresets)
+        {
+            string key = ++n <= 9 ? $"_{n} " : n == 10 ? "_0 " : "";
+            menu.Items.Add(Item($"{key}{name}", () => Apply(query), on: current == query, tip: query));
+        }
+
+        if (Settings.Current.Filters.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            foreach (var f in Settings.Current.Filters)
+                menu.Items.Add(Item(f.Name, () => Apply(f.Query), on: current == f.Query, tip: f.Query));
+        }
+
+        menu.Items.Add(new Separator());
+        var save = Item("_Save this filter…", () =>
+        {
+            var name = Dialogs.AskText(this, "Save filter", $"Name for the filter \"{current}\":", current);
+            if (string.IsNullOrWhiteSpace(name)) return;
+            Settings.Current.Filters.RemoveAll(f => f.Name == name);
+            Settings.Current.Filters.Add(new Settings.SavedFilter(name, current));
+            Settings.Current.Save();
+            Osd($"Saved filter: {name}");
+        });
+        save.IsEnabled = current != "";
+        menu.Items.Add(save);
+        if (Settings.Current.Filters.Count > 0)
+        {
+            var del = new MenuItem { Header = "_Delete a saved filter" };
+            foreach (var f in Settings.Current.Filters.ToList())
+                del.Items.Add(Item(f.Name, () => { Settings.Current.Filters.Remove(f); Settings.Current.Save(); }));
+            menu.Items.Add(del);
+        }
+        var clear = Item("_Clear filter", () => Playlist.FilterText = "");
+        clear.IsEnabled = current != "";
+        menu.Items.Add(clear);
+
+        // Actions on everything the filter matches.
+        var matching = current == "" ? new List<MediaItem>() : Playlist.MatchingItems();
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem
+        {
+            Header = current == "" ? "Actions: set a filter first" : $"With the {matching.Count} matching files:", IsEnabled = false,
+        });
+        void AddAct(MenuItem mi) { mi.IsEnabled = matching.Count > 0; menu.Items.Add(mi); }
+        AddAct(Item($"Move to the _hold folder ({Settings.Current.HoldFolder})", () =>
+            _library.MoveToFolder(matching, HoldDir!, "Moved to hold folder"),
+            tip: "Set them aside instead of deleting. They stay in the list; the \"held\" filter shows them. u undoes."));
+        AddAct(Item("_Return from the hold folder", () =>
+        {
+            var held = matching.Where(i => PlaylistView.WordMatches(i, "held")).ToList();
+            foreach (var g in held.GroupBy(_library.HomeFolder)) _library.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
+        }, tip: "Back to their tier folder (unrated: the library folder)"));
+        AddAct(Item("One tier lo_wer", () => { foreach (var i in matching) StepTier(i, -1); }));
+        AddAct(Item("Add a _tag…", () =>
+        {
+            var text = Dialogs.AskTag(this, $"{matching.Count} files", _library.TagCounts(), Array.Empty<string>());
+            if (!string.IsNullOrWhiteSpace(text)) foreach (var i in matching) _library.AddTags(i, text);
+        }));
+        AddAct(Item("Move to the Recycle _Bin…", () =>
+        {
+            if (MessageBox.Show(this, $"Move {matching.Count} files to the Recycle Bin?\nYou can restore them from the Recycle Bin.", "Recycle",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            foreach (var i in matching) RemoveItem(i, trash: true);
+        }));
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Filter words…", () => MessageBox.Show(this,
+            "Type these in the search box (all words must match):\n\n" +
+            "  S, A … / ?          a tier / unrated\n" +
+            "  #action             has the tag\n" +
+            "  untagged, held      no tags / in the hold folder\n" +
+            "  a|b                 either one\n" +
+            "  -word               not\n\n" +
+            "  plays  watched (min)  marks  w  l  win (%)  elo\n" +
+            "  skips  finish (%)  days (since played)  len (min)  size (MB)\n" +
+            "  with < > = <= >=,  e.g.  win<40 plays>2 -#rewatch",
+            "Filter words")));
+        menu.IsOpen = true;
+    }
+}

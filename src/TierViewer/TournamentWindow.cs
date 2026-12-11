@@ -24,6 +24,7 @@ public sealed class TournamentWindow : Window
     readonly Grid _matchView = new();
     readonly Border _body = new() { Margin = new Thickness(16, 0, 16, 0) };
     int _audible;
+    readonly Stack<double> _points = new();
     readonly int _matchesTotal;
     int _played;
 
@@ -146,7 +147,7 @@ public sealed class TournamentWindow : Window
     {
         if (_t.Finished || _sides[index].Item is not { } winner || _sides[1 - index].Item is not { } loser) return;
         _t.Pick(winner);
-        CentralDb.Current.AddMatch(winner, loser, +1);
+        _points.Push(CentralDb.Current.AddMatch(winner, loser));
         CentralDb.Current.SaveIfChanged();
         _played++;
         if (_t.Finished) ShowResult(); else ShowMatch();
@@ -156,7 +157,7 @@ public sealed class TournamentWindow : Window
     {
         if (!_t.CanUndo) return;
         _t.Undo();
-        if (_t.LastUndone is { } m) CentralDb.Current.AddMatch(m.Winner, m.Loser, -1);
+        if (_t.LastUndone is { } m && _points.Count > 0) CentralDb.Current.UndoMatch(m.Winner, m.Loser, _points.Pop());
         CentralDb.Current.SaveIfChanged();
         _played = Math.Max(0, _played - 1);
         _body.Child = _matchView;

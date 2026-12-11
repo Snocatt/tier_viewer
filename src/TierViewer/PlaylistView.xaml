@@ -145,15 +145,19 @@
             </DockPanel>
             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,-1,6,0" />
 
-            <Grid Margin="0,12,6,4">
+            <DockPanel Margin="0,12,6,4">
+                <Button x:Name="FilterButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="6,0,0,0" Padding="10,4"
+                        Content="Filters ▾" Click="FilterButton_Click" ToolTip="Clean-up presets, saved filters and actions on the matching files (F)" />
+            <Grid>
                 <TextBox x:Name="SearchBox" Padding="32,7,8,7" FontSize="14" TextChanged="SearchBox_TextChanged"
                          PreviewKeyDown="SearchBox_PreviewKeyDown"
-                         ToolTip="Words must all match a name, tag or tier (S, A-Tier). ? = unrated, -word = exclude. Esc clears." />
+                         ToolTip="Words must all match: name, tag, tier (S), ? = unrated, #tag, untagged, held, a|b = either, -word = not,&#x0a;numbers: plays, watched (min), marks, w, l, win (%), elo, skips, finish (%), days, len (min), size (MB), e.g. win&lt;40 plays&gt;2. Esc clears." />
                 <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource MutedBrush}"
                            Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                 <TextBlock x:Name="SearchHint" Text="Search files or tiers..." Foreground="{StaticResource MutedBrush}"
                            FontSize="14" Margin="35,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Grid>
+            </DockPanel>
         </StackPanel>
 
         <ListView x:Name="List" Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}"
@@ -217,6 +221,9 @@
                     <GridViewColumn x:Name="ColWins" Header="W" Width="34" DisplayMemberBinding="{Binding WinsText}" />
                     <GridViewColumn x:Name="ColLosses" Header="L" Width="34" DisplayMemberBinding="{Binding LossesText}" />
                     <GridViewColumn x:Name="ColWinRate" Header="Win %" Width="52" DisplayMemberBinding="{Binding WinRateText}" />
+                    <GridViewColumn x:Name="ColElo" Header="Elo" Width="46" DisplayMemberBinding="{Binding EloText}" />
+                    <GridViewColumn x:Name="ColSkips" Header="Skips" Width="44" DisplayMemberBinding="{Binding SkipsText}" />
+                    <GridViewColumn x:Name="ColFinish" Header="Finish %" Width="60" DisplayMemberBinding="{Binding FinishText}" />
                 </GridView>
             </ListView.View>
         </ListView>

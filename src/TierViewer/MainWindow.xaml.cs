@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         Playlist.PlayRequested += Play;
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
+        Playlist.FilterMenuRequested += ShowFilterMenu;
         Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
 
         _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); SkimTick(); };
@@ -277,6 +278,7 @@ public partial class MainWindow : Window
             case "seek:fwd-huge": SeekBy(Settings.Current.SeekStepHuge); return;
             case "volume:up": VolumeSlider.Value = Math.Min(VolumeSlider.Maximum, VolumeSlider.Value + 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
+            case "filters": Playlist.OpenFilterMenu(); return;
             case "group:first": JumpInGroup(first: true); return;
             case "group:last": JumpInGroup(first: false); return;
             case "rate:up": StepTier(item, +1); return;
@@ -403,6 +405,7 @@ public partial class MainWindow : Window
         _library = library;
         _library.Message += Osd;
         _library.Changed += OnLibraryChanged;
+        PlaylistView.HoldDir = HoldDir;
         _current = null;
         _seen.Clear();
         _history.Clear();

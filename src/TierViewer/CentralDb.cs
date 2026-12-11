@@ -36,6 +36,15 @@ public sealed class CentralDb
         /// <summary>Tournament matches won and lost.</summary>
         public int Wins { get; set; }
         public int Losses { get; set; }
+        /// <summary>Times opened, left within 10 s (skipped), and watched to 90 % or more.</summary>
+        public int Opens { get; set; }
+        public int Skips { get; set; }
+        public int Finished { get; set; }
+        /// <summary>Tournament strength (Elo); null = never in a match (counts as 1500).</summary>
+        public double? Elo { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public double Rating => Elo ?? 1500;
+        /// <summary>Share of opens watched to the end (90 %), or null before the first open.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public double? FinishRate => Opens > 0 ? 100.0 * Finished / Opens : null;
     }
 
     public Dictionary<string, Usage> Stats { get; set; } = new(StringComparer.Ordinal);
@@ -60,16 +69,47 @@ public sealed class CentralDb
         Stats.GetValueOrDefault(StatsId(item)) ?? (item.Fingerprint != null ? Stats.GetValueOrDefault("key:" + item.Key) : null);
 
     /// <summary>Count a tournament match (delta -1 takes it back).</summary>
-    public void AddMatch(MediaItem winner, MediaItem loser, int delta)
+    Usage GetOrAdd(MediaItem i)
     {
-        Usage Get(MediaItem i)
-        {
-            var id = StatsId(i);
-            if (!Stats.TryGetValue(id, out var u)) Stats[id] = u = new Usage();
-            return u;
-        }
-        Get(winner).Wins = Math.Max(0, Get(winner).Wins + delta);
-        Get(loser).Losses = Math.Max(0, Get(loser).Losses + delta);
+        var id = StatsId(i);
+        if (!Stats.TryGetValue(id, out var u)) Stats[id] = u = new Usage();
+        return u;
+    }
+
+    /// <summary>Count a tournament match and move both Elo ratings. Returns the points that changed hands.</summary>
+    public double AddMatch(MediaItem winner, MediaItem loser)
+    {
+        var w = GetOrAdd(winner);
+        var l = GetOrAdd(loser);
+        w.Wins++;
+        l.Losses++;
+        double expected = 1 / (1 + Math.Pow(10, (l.Rating - w.Rating) / 400));
+        double points = Math.Round(32 * (1 - expected), 1);
+        w.Elo = w.Rating + points;
+        l.Elo = l.Rating - points;
+        _dirty = true;
+        return points;
+    }
+
+    /// <summary>Take a match back (the points <see cref="AddMatch"/> returned).</summary>
+    public void UndoMatch(MediaItem winner, MediaItem loser, double points)
+    {
+        var w = GetOrAdd(winner);
+        var l = GetOrAdd(loser);
+        w.Wins = Math.Max(0, w.Wins - 1);
+        l.Losses = Math.Max(0, l.Losses - 1);
+        w.Elo = w.Wins + w.Losses == 0 ? null : w.Rating - points;
+        l.Elo = l.Wins + l.Losses == 0 ? null : l.Rating + points;
+        _dirty = true;
+    }
+
+    /// <summary>One viewing session ended: was it a skip (left within 10 s) or watched to the end?</summary>
+    public void AddSession(MediaItem item, bool skipped, bool finished)
+    {
+        var u = GetOrAdd(item);
+        u.Opens++;
+        if (skipped) u.Skips++;
+        if (finished) u.Finished++;
         _dirty = true;
     }
 

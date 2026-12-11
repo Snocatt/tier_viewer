@@ -17,6 +17,10 @@ public sealed class Settings
     public double SeekStep { get; set; } = 5;
     public double SeekStepLong { get; set; } = 60;
     public double SeekStepHuge { get; set; } = 300;
+    /// <summary>Filters saved from the Filters menu: name and search text.</summary>
+    public List<SavedFilter> Filters { get; set; } = new();
+    /// <summary>Folder (inside the library) where clean-up candidates are set aside.</summary>
+    public string HoldFolder { get; set; } = "_Hold";
 
     /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
     public double SkimSeconds { get; set; } = 4;
@@ -47,6 +51,7 @@ public sealed class Settings
     public List<Position> Positions { get; set; } = new();
 
     public sealed record Position(string Key, double Seconds);
+    public sealed record SavedFilter(string Name, string Query);
 
     const int MaxPositions = 500;
 

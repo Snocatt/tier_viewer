@@ -98,6 +98,7 @@
                         <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Click="History_Click" />
                         <Separator />
                         <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
+                        <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
                         <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"
                                   Click="MoveToggle_Click" />
                         <MenuItem Header="Folder names to tags..." InputGestureText="I" Click="ImportTags_Click" />

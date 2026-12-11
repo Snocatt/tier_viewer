@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 
 namespace TierViewer;
 
@@ -35,6 +36,28 @@ public partial class MainWindow
         _watchItem = null;
         _watchSeconds = 0;
         _lastTickPos = -1;
+    }
+
+    void ExportImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export tier list image",
+            FileName = System.IO.Path.GetFileName(_library.Root.TrimEnd('\\')) + " tier list.png",
+            Filter = "PNG image|*.png",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+        try
+        {
+            TierListImage.Save(_library, dialog.FileName, includeUnrated: false);
+            Osd("Saved: " + System.IO.Path.GetFileName(dialog.FileName));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+        }
+        catch (Exception ex) { Osd("Could not save the image: " + ex.Message); }
+        finally { Mouse.OverrideCursor = null; }
     }
 
     void Stats_Click(object sender, RoutedEventArgs e)

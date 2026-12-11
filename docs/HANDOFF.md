@@ -1,0 +1,100 @@
+# TierViewer handoff
+
+Read this before starting a new thread. It saves re-reading the code. CLAUDE.md still holds the
+original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, last commit 3be0b33.
+
+## Working with Sean
+- Reply in **Korean**: short and plain. Code, comments, commits and docs are in English.
+- **One-hand keyboard control** is the design goal. No mouse one-hand mode. Keep the info area minimal.
+- When a fix works and needs no decision from Sean, **commit and reinstall without asking**.
+- **Fix small bugs as soon as you spot them.**
+- Never push or open a PR unless Sean asks. Ask before installing new tools.
+- Tournaments never change tiers by themselves. They only record wins and losses.
+- Be token-lean: grep, then read only ranges. Keep idea discussion in the project chat, and give
+  threads only work that is already decided.
+
+## Build and install
+- Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net8.0-windows`.
+- libmpv: `lib/libmpv-2.dll` (shinchiro x64 build, gitignored). `tools/get-libmpv.ps1` fetches it again.
+- Install: `tools/install.ps1` publishes Release to `%LOCALAPPDATA%\Programs\TierViewer` and adds a
+  Start menu shortcut. Run it in Sean's real terminal (Terminal panel, `run_in_terminal`). The app's
+  own shell redirects %APPDATA%/%LOCALAPPDATA%. For the same reason you can't read Sean's real
+  `%APPDATA%\TierViewer\*` from your own shell.
+- Before installing, stop the installed copy only:
+  `Get-Process TierViewer | ? Path -like '*Programs\TierViewer*' | Stop-Process`.
+- Test library (scratchpad, may be gone): `...\Temp\claude\s\294714368084\scratchpad\lib`.
+- Computer-use can't send right Ctrl, number pad keys, or injected key events.
+
+## Data
+- `<library root>/.tags.json` is the primary DB. Keys are `lowercased name|size`. Writes are atomic
+  (.tmp, then .bak, then rename). Never write tags into the media files.
+- `%APPDATA%\TierViewer\library.json` (CentralDb) is keyed by content fingerprint (partial hash), so
+  ratings survive renames and moves. `Usage` per file: Plays, Seconds, LastPlayed, Wins, Losses,
+  Opens, Skips, Finished, Elo (K=32, starts at 1500). Moments are stored here too.
+- `%APPDATA%\TierViewer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
+  quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
+  and recent files.
+- `%APPDATA%\TierViewer\moments\` holds the hover pictures for favourite moments.
+
+## Key files (src/TierViewer)
+- `MainWindow.xaml(.cs)`: window, menus and `RunCommand` (command → action). Key handling:
+  `Lookup(e)` / `Hotkeys.Names`. mpv keys reach the app through `_mpv.BindKey(key, "tv cmd")`.
+- `MainWindow.*.cs` partials:
+  - `Filters`: F menu, presets, dashboard launch.
+  - `Info`: info area, tag chips (fold at 3 lines).
+  - `Modes`: random, repeat, group jumps, tier steps, right Ctrl bridge, quick tag pick.
+  - `Moments`, `Stats` (watch time, skip/finish), `Tracks`.
+- `Library.cs`: items, rating, moves (pending while a file plays), undo/redo (`EntryUndo`,
+  `BatchUndo`), reorganize, tag ops, folder→tag candidates, tier from folder (`FolderStars`;
+  nested tier folders count).
+- `TagDb.cs`: .tags.json. `CentralDb.cs`: library.json. `Fingerprint.cs`. `Settings.cs`. `Config.cs` (tiers).
+- `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language
+  (`WordMatches`: `a|b`, `-x`, `?`, `untagged`, `held`, `#tag`, rules such as
+  `plays>=3 win<40 elo<1450 skips>=2 finish<30 days>30 len/size/marks/w/l`).
+- Windows:
+  - Tournaments and stats: `TournamentWindow` / `Tournament` (setup + bracket), `StatsWindow`, `DashboardWindow`.
+  - Tags: `TagManagerWindow`, `TagBox` (autocomplete + `TagStyle`), `FolderTagsWindow`.
+  - Other: `PreferencesWindow`, `HistoryWindow`, `DuplicatesWindow`, `RenameWindow`,
+    `TierListImage`, `FullscreenOverlay`.
+
+## Features
+Done and verified in the app unless marked otherwise:
+- **Library**: open folders or files, play, tiers S–D with rating keys 1–5. Auto-move into tier
+  folders (M). Reorganize (R). Folder names → tags (I) with a preview and a level choice; new names are offered once when a
+  library opens, and declined names are remembered.
+- **Views**: tiers / folders / tags (v). Columns are selectable and sortable: Plays, Watched, Marks,
+  W, L, Win %, Elo, Skips, Finish %, and more. Double-click a group header to play only that group.
+- **Playback**: random (r), repeat modes (l), unrated-only (U), quick skim (k), speed and frame steps,
+  audio/video/subtitle menus, fullscreen with an overlay controller.
+- **Tags**: dropdown with counts, chips fold after 3 lines into "+N", colours and categories,
+  look-alike merge, rename/merge/delete, quick tag Num / then 1–9.
+- **Clean-up** (F): 10 presets and saved filters. Actions: move to the hold folder and back, one tier
+  lower, add a tag, send to the Recycle Bin.
+- **Tournaments** (T): random / promotion / relegation / tag vs tag, an optional tag filter, round of
+  up to 128, Elo.
+- **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
+  (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
+
+## Hotkeys (defaults, rebindable in Preferences)
+- **Playback**: Space/Num0 play-pause · ←/→, Shift+←/→, RightCtrl+←/→ three seek steps ·
+  ↑/↓, Num+/Num- volume · [ ] Backspace speed · , . frame step · f fullscreen.
+- **Moving around**: n/PgDn/NumEnter next · p/PgUp/NumDel previous · Home/End first/last of the group.
+- **Rating**: 1–5 and Num1–5 rate · 0 or ` clears · Shift+↑/↓ one tier up/down.
+- **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
+- **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
+- **Tools**: T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
+  / search · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
+
+## Untested / known gaps
+- Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
+  and Num / quick tag. Sean should try them.
+- Skip/finish recording and Elo values have not been watched end to end.
+- Files with W/L records from before Elo existed show no Elo until their next match.
+- The tag ComboBox in some dialogs is still light-themed. Comics (image folders) are not started;
+  the plan is a separate thread.
+
+## Backlog / ideas
+- Comic reader (image folder = one item, read page by page).
+- Per-group column headers under each tier card (from the mockup).
+- Info text size setting.
+- The "[S] name" prefix stays manual. Sean never answered whether it should follow tier changes.

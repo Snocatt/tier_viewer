@@ -1,5 +1,7 @@
 # TierViewer — project instructions
 
+**Start here:** `docs/HANDOFF.md` has the current state, features, hotkeys, key files and Sean's standing rules.
+
 ## What this is
 TierViewer is a standalone Windows video/comic player for **watching and rating at the same time**:
 rate each item into a tier (S/A/B/C/D), tag it, play only chosen tiers or tags, and sort files on

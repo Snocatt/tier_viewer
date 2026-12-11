@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace TierViewer;
 
@@ -278,6 +279,46 @@ public partial class PlaylistView : UserControl
         HeaderText.Text = count == 0 ? "" : _filter.Length == 0 ? $"{count} items" : $"{matching} of {count}";
         HiddenButton.Content = $"Hidden ({Hidden.Count})";
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BuildTierChips();
+    }
+
+    /// <summary>One chip per tier (S first): dot, label and count; lit while that tier is in the playing scope.</summary>
+    void BuildTierChips()
+    {
+        TierChips.Children.Clear();
+        if (_library == null || _library.Items.Count == 0) { TierChips.Visibility = Visibility.Collapsed; return; }
+        TierChips.Visibility = Visibility.Visible;
+        var muted = (Brush)FindResource("MutedBrush");
+        foreach (var tier in Config.Tiers.OrderByDescending(t => t.Stars))
+        {
+            int stars = tier.Stars;
+            string id = TierGroupId(stars), label = TierGroupLabel(stars);
+            var color = Theme.TierBrush(stars);
+            bool on = Scope.ContainsKey(id);
+            int n = _library.Items.Count(i => i.Stars == stars);
+            var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+            text.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = color, FontSize = 10 });
+            text.Inlines.Add(new System.Windows.Documents.Run(tier.Label) { Foreground = color, FontWeight = FontWeights.SemiBold });
+            text.Inlines.Add(new System.Windows.Documents.Run(" " + n) { Foreground = muted, FontSize = 12 });
+            var tint = new Border { CornerRadius = new CornerRadius(5), Background = color, Opacity = on ? 0.22 : 0 };
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0),
+                BorderBrush = on ? color : (Brush)FindResource("BorderBrush"), Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                ToolTip = on ? $"Playing {label}. Click: play everything. Ctrl+click: remove it."
+                             : $"Click: play only {label}. Ctrl+click: add it to the playing groups.",
+                Child = new Grid { Children = { tint, new Border { Padding = new Thickness(9, 3, 10, 4), Child = text } } },
+            };
+            chip.MouseEnter += (_, _) => { if (!on) tint.Opacity = 0.1; };
+            chip.MouseLeave += (_, _) => { if (!on) tint.Opacity = 0; };
+            chip.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) ToggleScope(id, label);
+                else ScopeOnly(id, label);
+            };
+            TierChips.Children.Add(chip);
+        }
     }
 
     public void ShowCurrent(MediaItem item)

@@ -4,7 +4,7 @@
              xmlns:local="clr-namespace:TierViewer"
              Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}">
     <UserControl.Resources>
-        <!-- View tabs: Tiers / Folders / Tags, cyan underline on the active one. -->
+        <!-- View tabs: Tiers / Folders / Tags, gold underline on the active one. -->
         <Style x:Key="TabButton" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
             <Setter Property="FontSize" Value="15" />
@@ -145,6 +145,9 @@
             </DockPanel>
             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,-1,6,0" />
 
+            <!-- Tier chips: click plays only that tier, Ctrl+click adds it (same as the tier headers). Built in Rebuild. -->
+            <WrapPanel x:Name="TierChips" Margin="0,12,6,0" />
+
             <DockPanel Margin="0,12,6,4">
                 <Button x:Name="FilterButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="6,0,0,0" Padding="10,4"
                         Content="Filters ▾" Click="FilterButton_Click" ToolTip="Clean-up presets, saved filters and actions on the matching files (F)" />
@@ -195,12 +198,15 @@
                     <GridViewColumn x:Name="ColRating" Header="Rating" Width="64">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
-                                <Border x:Name="Badge" Width="22" Height="22" CornerRadius="4" HorizontalAlignment="Left"
-                                        Background="{Binding Item.Stars, Converter={StaticResource TierBrush}}"
-                                        ToolTip="{Binding Item.RatingText}">
+                                <!-- Outlined tier letter: tier-coloured border and letter on a faint tint. -->
+                                <Grid x:Name="Badge" Width="22" Height="22" HorizontalAlignment="Left" ToolTip="{Binding Item.RatingText}">
+                                    <Border CornerRadius="4" Opacity="0.16"
+                                            Background="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
+                                    <Border CornerRadius="4" BorderThickness="1"
+                                            BorderBrush="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
                                     <TextBlock Text="{Binding Item.TierLabel}" FontWeight="Bold" HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" Foreground="{StaticResource BgBrush}" />
-                                </Border>
+                                               VerticalAlignment="Center" Foreground="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
+                                </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Item.Stars}" Value="{x:Null}">
                                         <Setter TargetName="Badge" Property="Visibility" Value="Hidden" />

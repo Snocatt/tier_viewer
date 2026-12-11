@@ -1,0 +1,170 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using WinForms = System.Windows.Forms;
+
+namespace TierViewer;
+
+/// <summary>Opening a library, and the background fingerprint and play-time scans.</summary>
+public partial class MainWindow
+{
+    // ---------------- opening ----------------
+
+    void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose a video folder" };
+        if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
+    }
+
+    void FileMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender) return; // ignore the recent submenu opening
+        RecentMenu.Items.Clear();
+        foreach (var path in Settings.Current.Recent)
+        {
+            var exists = Directory.Exists(path) || File.Exists(path);
+            var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : "Not found" };
+            mi.Click += (_, _) => OpenPaths([path]);
+            RecentMenu.Items.Add(mi);
+        }
+        if (RecentMenu.Items.Count > 0)
+        {
+            RecentMenu.Items.Add(new Separator());
+            var clear = new MenuItem { Header = "Clear the list" };
+            clear.Click += (_, _) => { Settings.Current.Recent.Clear(); Settings.Current.Save(); };
+            RecentMenu.Items.Add(clear);
+        }
+        RecentMenu.IsEnabled = RecentMenu.Items.Count > 0;
+    }
+
+    void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) OpenPaths(paths);
+    }
+
+    /// <summary>Open any mix of folders (scanned recursively) and media files, and start playing.</summary>
+    void OpenPaths(IReadOnlyList<string> paths)
+    {
+        if (_mpv == null) return;
+        var library = Library.Open(paths);
+        if (library == null)
+        {
+            StatusText.Text = $"No videos found in {(paths.Count == 1 ? paths[0] : $"{paths.Count} items")}";
+            return;
+        }
+
+        Settings.Current.AddRecent(paths);
+        if (_library != null) { _library.Playing = null; _library.ProcessPending(); _library.SaveMetaIfChanged(); }
+        _library = library;
+        _library.Message += Osd;
+        _library.Changed += OnLibraryChanged;
+        PlaylistView.HoldDir = HoldDir;
+        _current = null;
+        _seen.Clear();
+        _history.Clear();
+
+        Playlist.Library = _library;
+        MoveToggle.IsChecked = _library.Db.MoveOnRate;
+        StatusText.Text = _library.Root;
+        UpdateBadges();
+        Activate();
+
+        var order = Playlist.PlayOrder();
+        var first = order.FirstOrDefault(Playlist.InScope) ?? order[0];
+        Play(first);
+        LoadDurations(_library);
+        LoadFingerprints(_library);
+        OfferFolderTags(_library);
+    }
+
+    void OnLibraryChanged()
+    {
+        Playlist.Rebuild();
+        if (_current != null) Playlist.ShowCurrent(_current);
+        MoveToggle.IsChecked = _library?.Db.MoveOnRate == true;
+        UpdateInfo();
+    }
+
+    /// <summary>Content fingerprints: cached by path, size and time, else read in the background.</summary>
+    void LoadFingerprints(Library library)
+    {
+        _fingerprintScan?.Cancel();
+        var cts = _fingerprintScan = new CancellationTokenSource();
+        var central = CentralDb.Current;
+        var known = new List<(MediaItem Item, string Fp)>();
+        var missing = new List<(MediaItem Item, string Path, long Size, DateTime Modified)>();
+        foreach (var item in library.Items)
+        {
+            if (item.Fingerprint != null) continue;
+            var info = new FileInfo(item.FullPath);
+            if (!info.Exists) continue;
+            if (central.CachedFingerprint(item.FullPath, info.Length, info.LastWriteTimeUtc) is { } fp) known.Add((item, fp));
+            else missing.Add((item, item.FullPath, info.Length, info.LastWriteTimeUtc));
+        }
+        if (missing.Count == 0) { library.ApplyFingerprints(known); return; }
+
+        // Applied all together at the end, so identical copies are compared with each other.
+        Task.Run(() =>
+        {
+            var computed = new List<(MediaItem Item, string Path, long Size, DateTime Modified, string Fp)>();
+            foreach (var (item, path, size, modified) in missing)
+            {
+                if (cts.IsCancellationRequested) return;
+                if (Fingerprint.Compute(path) is { } fp) computed.Add((item, path, size, modified, fp));
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (cts.IsCancellationRequested) return;
+                foreach (var c in computed) central.RememberFingerprint(c.Path, c.Size, c.Modified, c.Fp);
+                library.ApplyFingerprints(known.Concat(computed.Select(c => (c.Item, c.Fp))));
+            });
+        });
+    }
+
+    /// <summary>Play times: cached in the database, else read from Windows in the background.</summary>
+    void LoadDurations(Library library)
+    {
+        _durationScan?.Cancel();
+        var cts = _durationScan = new CancellationTokenSource();
+        var missing = new List<MediaItem>();
+        foreach (var item in library.Items)
+        {
+            if (library.CachedSeconds(item) is { } secs) item.Duration = TimeSpan.FromSeconds(secs);
+            else missing.Add(item);
+        }
+        if (missing.Count == 0) return;
+
+        Task.Run(() =>
+        {
+            var found = new List<(MediaItem, TimeSpan)>();
+            foreach (var item in missing)
+            {
+                if (cts.IsCancellationRequested) return;
+                if (ShellDuration.Get(item.FullPath) is { } d) found.Add((item, d));
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (cts.IsCancellationRequested) return;
+                foreach (var (item, d) in found)
+                {
+                    item.Duration = d;
+                    library.CacheSeconds(item, d.TotalSeconds);
+                }
+                library.SaveMetaIfChanged();
+            });
+        });
+    }
+
+}

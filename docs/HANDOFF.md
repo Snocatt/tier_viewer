@@ -48,9 +48,12 @@ original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, l
 - The first run after the rename copies `%APPDATA%\TierViewer` to `%APPDATA%\TierPlayer` (`AppInfo.MigrateData`); the old folder stays as a fallback.
 
 ## Key files (src/TierViewer)
-- `MainWindow.xaml(.cs)`: window, menus and `RunCommand` (command → action). Key handling:
+- `MainWindow.xaml(.cs)`: window setup and info bar; the rest lives in partials below. Key handling:
   `Lookup(e)` / `Hotkeys.Names`. mpv keys reach the app through `_mpv.BindKey(key, "tv cmd")`.
 - `MainWindow.*.cs` partials:
+  - `Keys` (shell hand-off, close, key lookup), `Commands` (RunCommand), `Opening` (open library, fingerprint and
+    play-time scans), `Playback` (order, scope, history), `Player` (mpv properties), `Fullscreen`, `Menu`
+    (menu, control bar, library actions), `Panel` (attached or separate playlist window).
   - `Filters`: F menu, presets, dashboard launch.
   - `Info`: info area, tag chips (fold at 3 lines).
   - `Modes`: random, repeat, group jumps, tier steps, right Ctrl bridge, quick tag pick.

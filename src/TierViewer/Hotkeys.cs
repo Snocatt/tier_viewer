@@ -34,6 +34,8 @@ public static class Hotkeys
         new("rate:clear", "Clear rating", new[] { "0", "`" }),
         new("addtag", "Add a tag…", new[] { "t" }),
         new("undo", "Undo", new[] { "u" }),
+        new("redo", "Redo", new[] { "Ctrl+y" }),
+        new("history", "Recent changes…", new[] { "Ctrl+h" }),
         new("remove", "Remove from the list (file stays)", new[] { "DEL" }),
         new("trash", "Move the file to the Recycle Bin", new[] { "Shift+DEL" }),
         new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),

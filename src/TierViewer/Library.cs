@@ -96,6 +96,8 @@ public sealed class Library
     int? EffectiveStars(MediaItem item)
     {
         var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
+        // Waiting to be moved (it is playing): show the new rating, not the folder it still sits in.
+        if (_pending.Any(m => m.Item == item)) return saved;
         // With auto-move on, the folder a file sits in is the truth; otherwise the saved rating wins.
         return Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
     }
@@ -120,9 +122,43 @@ public sealed class Library
     sealed record EntryUndo(MediaItem Item, string Key, Entry? Prev)
     {
         public Move? Move { get; set; }
+        public Entry? After { get; set; }
+        public DateTime When { get; } = DateTime.Now;
     }
 
-    sealed record BatchUndo(List<Move> Moves, Dictionary<string, Entry?> Prevs, TagDb? DestDb, List<string> DestKeys);
+    sealed record BatchUndo(List<Move> Moves, Dictionary<string, Entry?> Prevs, TagDb? DestDb, List<string> DestKeys)
+    {
+        public DateTime When { get; } = DateTime.Now;
+    }
+
+    /// <summary>One line of the change history.</summary>
+    public sealed record Change(DateTime When, string Text);
+
+    public bool CanRedo => _redo.Count > 0;
+
+    readonly List<EntryUndo> _redo = new();
+    bool _redoing;
+
+    /// <summary>The undo stack, newest first.</summary>
+    public List<Change> History() => _undo.AsEnumerable().Reverse().Select(r => r switch
+    {
+        EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
+        BatchUndo b => new Change(b.When, $"Reorganize: {b.Moves.Count} files moved"),
+        _ => new Change(DateTime.MinValue, "?"),
+    }).ToList();
+
+    static string Describe(Entry? before, Entry? after)
+    {
+        static string Tier(Entry? e) =>
+            e?.Tier is { } t ? Config.Tiers.FirstOrDefault(x => x.Folder == t)?.Label ?? t : "unrated";
+        var parts = new List<string>();
+        if (Tier(before) != Tier(after)) parts.Add($"{Tier(before)} → {Tier(after)}");
+        var b = before?.Tags ?? new List<string>();
+        var a = after?.Tags ?? new List<string>();
+        foreach (var t in a.Except(b, StringComparer.OrdinalIgnoreCase)) parts.Add("+#" + t);
+        foreach (var t in b.Except(a, StringComparer.OrdinalIgnoreCase)) parts.Add("−#" + t);
+        return parts.Count > 0 ? string.Join("  ", parts) : "no change";
+    }
 
     sealed class Move
     {
@@ -138,6 +174,8 @@ public sealed class Library
 
     void PushUndo(object rec)
     {
+        if (rec is EntryUndo e) e.After = Db.Get(e.Key)?.Clone();
+        if (!_redoing) _redo.Clear();
         _undo.Add(rec);
         if (_undo.Count > 200) _undo.RemoveAt(0);
     }
@@ -178,12 +216,13 @@ public sealed class Library
     {
         tag = CleanTag(tag);
         if (tag == "") return;
-        PushUndo(new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone()));
+        var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var e = Db.GetOrCreate(item.Key);
         int i = e.TagIndex(tag);
         if (i >= 0) e.Tags.RemoveAt(i);
         else { e.Tags.Add(tag); e.Tags.Sort(StringComparer.Ordinal); }
         Db.Set(item.Key, e);
+        PushUndo(rec);
         Save();
         Refresh(item);
         Say((i >= 0 ? "Tag removed: " : "Tag added: ") + tag);
@@ -195,12 +234,13 @@ public sealed class Library
     {
         var tags = text.Split(',').Select(CleanTag).Where(t => t != "").ToList();
         if (tags.Count == 0) return;
-        PushUndo(new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone()));
+        var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var e = Db.GetOrCreate(item.Key);
         var added = tags.Where(t => e.TagIndex(t) < 0).Distinct().ToList();
         e.Tags.AddRange(added);
         e.Tags.Sort(StringComparer.Ordinal);
         Db.Set(item.Key, e);
+        PushUndo(rec);
         Save();
         Refresh(item);
         Say(added.Count > 0 ? "Tag added: " + string.Join(", ", added) : "Already tagged");
@@ -267,7 +307,7 @@ public sealed class Library
         if (_undo.Count == 0) { Say("Nothing to undo"); return null; }
         var rec = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
-        if (rec is BatchUndo batch) { UndoBatch(batch); return null; }
+        if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
 
         var r = (EntryUndo)rec;
         if (r.Move is { Done: true } m)
@@ -288,9 +328,46 @@ public sealed class Library
         else if (r.Move != null) _pending.Remove(r.Move);
 
         Db.Set(r.Key, r.Prev?.Clone());
+        _redo.Add(r);
         Save();
         Refresh(r.Item);
-        Say("Undone: " + r.Item.Name);
+        Say($"Undone: {r.Item.Name}  ({Describe(r.Prev, r.After)})");
+        Changed?.Invoke();
+        return r.Item;
+    }
+
+    /// <summary>Undo every change down to and including the n-th newest (0 = the last one).</summary>
+    public void UndoTo(int index)
+    {
+        for (int i = 0; i <= index && _undo.Count > 0; i++)
+        {
+            int before = _undo.Count;
+            Undo();
+            if (_undo.Count >= before) break; // could not undo (e.g. a move of what's playing)
+        }
+    }
+
+    /// <summary>Redo the last undone rating or tag change. Files are not moved again.</summary>
+    public MediaItem? Redo()
+    {
+        if (_redo.Count == 0) { Say("Nothing to redo"); return null; }
+        var r = _redo[^1];
+        _redo.RemoveAt(_redo.Count - 1);
+        var key = r.Item.Key;
+        if (r.Prev?.Tier != r.After?.Tier)
+        {
+            // A rating: rate again, so auto-move and its undo work as usual.
+            _redoing = true;
+            try { Rate(r.Item, Config.StarsOf(r.After?.Tier)); } finally { _redoing = false; }
+            return r.Item;
+        }
+        var rec = new EntryUndo(r.Item, key, Db.Get(key)?.Clone());
+        Db.Set(key, r.After?.Clone());
+        _redoing = true;
+        try { PushUndo(rec); } finally { _redoing = false; }
+        Save();
+        Refresh(r.Item);
+        Say($"Redone: {r.Item.Name}  ({Describe(rec.Prev, rec.After)})");
         Changed?.Invoke();
         return r.Item;
     }

@@ -93,6 +93,10 @@
                         <MenuItem Header="(no file)" IsEnabled="False" />
                     </MenuItem>
                     <MenuItem Header="_Tiers">
+                        <MenuItem Header="Undo" InputGestureText="u" Click="Undo_Click" />
+                        <MenuItem Header="Redo" InputGestureText="Ctrl+Y" Click="Redo_Click" />
+                        <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Click="History_Click" />
+                        <Separator />
                         <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
                         <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"
                                   Click="MoveToggle_Click" />

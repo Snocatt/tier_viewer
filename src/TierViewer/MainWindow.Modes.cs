@@ -52,6 +52,18 @@ public partial class MainWindow
     void UnratedMenu_Click(object sender, RoutedEventArgs e) => RunCommand("unrated");
     void UnratedBadge_Click(object sender, MouseButtonEventArgs e) => RunCommand("unrated");
 
+    // ---------------- undo history ----------------
+
+    void ShowHistory()
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new HistoryWindow(_library) { Owner = this }.ShowDialog();
+    }
+
+    void Undo_Click(object sender, RoutedEventArgs e) => RunCommand("undo");
+    void Redo_Click(object sender, RoutedEventArgs e) => RunCommand("redo");
+    void History_Click(object sender, RoutedEventArgs e) => RunCommand("history");
+
     // ---------------- quick skim ----------------
 
     static readonly double[] SkimPoints = { 0.1, 0.3, 0.5, 0.7, 0.9 };

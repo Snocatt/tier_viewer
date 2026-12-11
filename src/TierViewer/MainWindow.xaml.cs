@@ -237,6 +237,10 @@ public partial class MainWindow : Window
             case "undo":
                 if (_library?.Undo() is { } undone) Playlist.ShowCurrent(_current ?? undone);
                 return;
+            case "redo":
+                if (_library?.Redo() is { } redone) Playlist.ShowCurrent(_current ?? redone);
+                return;
+            case "history": ShowHistory(); return;
             case "move": _library?.ToggleMoveOnRate(); return;
             case "import": ImportFolderTags(); return;
             case "reorganize": Reorganize(); return;

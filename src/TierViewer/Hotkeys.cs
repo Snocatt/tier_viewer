@@ -150,11 +150,16 @@ public static class Hotkeys
     public static List<string> Names(KeyEventArgs e)
     {
         var list = new List<string>();
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        var name = Name(key, Keyboard.Modifiers);
+        var key = e.Key == Key.System ? e.SystemKey : e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        var mods = Keyboard.Modifiers;
+        // On a Korean keyboard layout right Ctrl is the Hanja key: held down, it acts as right Ctrl.
+        bool hanja = (mods & ModifierKeys.Control) == 0 && HanjaDown();
+        if (hanja) mods |= ModifierKeys.Control;
+        var name = Name(key, mods);
         if (name == null) return list;
         if (key == Key.Enter && IsExtended(e)) name = name.Replace("ENTER", "KP_ENTER");
-        if (name.StartsWith("Ctrl+") && Keyboard.IsKeyDown(Key.RightCtrl) && !Keyboard.IsKeyDown(Key.LeftCtrl)) list.Add("R" + name);
+        if (hanja) list.Add("R" + name);
+        else if (name.StartsWith("Ctrl+") && Keyboard.IsKeyDown(Key.RightCtrl) && !Keyboard.IsKeyDown(Key.LeftCtrl)) list.Add("R" + name);
         list.Add(name);
         var plain = name.Replace("KP_ENTER", "ENTER").Replace("KP_DIVIDE", "/").Replace("KP_MULTIPLY", "*")
                         .Replace("KP_SUBTRACT", "-").Replace("KP_ADD", "+").Replace("KP_DEC", ".");
@@ -162,6 +167,10 @@ public static class Hotkeys
         if (plain != name) list.Add(plain);
         return list;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    const int VK_HANJA = 0x19;
+    static bool HanjaDown() => Keyboard.IsKeyDown(Key.HanjaMode) || (GetAsyncKeyState(VK_HANJA) & 0x8000) != 0;
 
     /// <summary>Number-pad Enter is an "extended" key; WPF only exposes that internally.</summary>
     static bool IsExtended(KeyEventArgs e) =>

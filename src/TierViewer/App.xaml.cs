@@ -14,6 +14,12 @@ public partial class App : Application
                 Theme.UseDarkTitleBar(w);
                 if (w.Icon == null && MainWindow?.Icon is { } icon) w.Icon = icon;
             }));
+        // Korean (and other) IMEs swallow letter keys as "ImeProcessed" and turn right Ctrl into a Hanja key.
+        // Turn the IME off everywhere except text boxes, so hotkeys work without switching input language.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((s, _) => System.Windows.Input.InputMethod.SetIsInputMethodEnabled((Window)s, false)));
+        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.TextBoxBase), UIElement.PreviewGotKeyboardFocusEvent,
+            new System.Windows.Input.KeyboardFocusChangedEventHandler((s, _) => System.Windows.Input.InputMethod.SetIsInputMethodEnabled((DependencyObject)s, true)));
         base.OnStartup(e);
     }
 }

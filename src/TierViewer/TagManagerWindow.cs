@@ -87,6 +87,7 @@ public sealed class TagManagerWindow : Window
         var keep = SelectedTag;
         _list.Items.Clear();
         var text = _filter.Text.Trim().TrimStart('#');
+        var global = _library.GlobalTagCounts();
         var groups = _library.TagCounts()
             .Where(c => c.Tag.Contains(text, StringComparison.OrdinalIgnoreCase) || (TagStyle.CategoryOf(c.Tag)?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false))
             .GroupBy(c => TagStyle.CategoryOf(c.Tag) ?? "")
@@ -102,7 +103,8 @@ public sealed class TagManagerWindow : Window
             foreach (var (tag, count) in group)
             {
                 var line = new DockPanel();
-                var n = new TextBlock { Text = count == 1 ? "1 file" : $"{count} files", Foreground = _muted };
+                int all = global.GetValueOrDefault(TagDb.AsciiLower(tag));
+                var n = new TextBlock { Text = (count == 1 ? "1 file" : $"{count} files") + (all != count ? $"  ·  {all} in all libraries" : ""), Foreground = _muted };
                 DockPanel.SetDock(n, Dock.Right);
                 line.Children.Add(n);
                 if (TagStyle.ColorOf(tag) is { } color)
@@ -157,10 +159,10 @@ public sealed class TagManagerWindow : Window
     {
         var tag = SelectedTag;
         var name = _newName.Text.Trim().TrimStart('#');
-        if (tag == null) { _note.Text = "Pick a tag. Changes apply to every file in this library; undo with u."; return; }
+        if (tag == null) { _note.Text = "Pick a tag. Renames and deletes apply in every library (others when they are next opened); undo with u covers this library."; return; }
         bool merge = name != "" && !string.Equals(name, tag, StringComparison.OrdinalIgnoreCase)
-                     && _library.TagCounts().Any(c => string.Equals(c.Tag, name, StringComparison.OrdinalIgnoreCase) && c.Count > 0);
-        _note.Text = merge ? $"#{name} already exists: #{tag} will be merged into it." : "Changes apply to every file in this library; undo with u.";
+                     && _library.TagCounts().Any(c => string.Equals(c.Tag, name, StringComparison.OrdinalIgnoreCase));
+        _note.Text = merge ? $"#{name} already exists: #{tag} will be merged into it." : "Renames and deletes apply in every library (others when they are next opened); undo with u covers this library.";
     }
 
     void Rename()
@@ -184,7 +186,9 @@ public sealed class TagManagerWindow : Window
         var tag = SelectedTag;
         if (tag == null) return;
         int n = _library.TagCount(tag);
-        if (n > 0 && MessageBox.Show(this, $"Remove #{tag} from {n} files? (Undo with u.)", Title,
+        int all = _library.GlobalTagCounts().GetValueOrDefault(TagDb.AsciiLower(tag));
+        var where = all > n ? $"{n} files here and {all - n} in other libraries" : $"{n} files";
+        if (all > 0 && MessageBox.Show(this, $"Delete #{tag} from {where}? (Undo with u covers this library only.)", Title,
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _library.ReplaceTag(tag, null);
         Fill();
@@ -203,7 +207,8 @@ public sealed class TagManagerWindow : Window
     void FillSuggestions()
     {
         _suggestions.Children.Clear();
-        var tags = _library.TagCounts().Where(c => c.Count > 0).ToList();
+        var global = _library.GlobalTagCounts();
+        var tags = _library.TagCounts().Select(c => (c.Tag, Count: global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)))).Where(c => c.Count > 0).ToList();
         var seen = new HashSet<string>();
         foreach (var keep in tags)
             foreach (var drop in tags)

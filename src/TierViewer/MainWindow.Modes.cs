@@ -168,11 +168,12 @@ public partial class MainWindow
     List<string>? _tagPick;
     DateTime _tagPickUntil;
 
-    /// <summary>Num /: show this library's 9 most used tags; the next digit toggles one on the playing file.</summary>
+    /// <summary>Num /: show the 9 most used tags (this library first, then all libraries); the next digit toggles one on the playing file.</summary>
     void StartTagPick()
     {
         if (_library == null || _current == null) return;
-        _tagPick = _library.TagCounts().Where(c => c.Count > 0).Take(9).Select(c => c.Tag).ToList();
+        var global = _library.GlobalTagCounts();
+        _tagPick = _library.TagCounts().Where(c => c.Count > 0 || global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)) > 0).Take(9).Select(c => c.Tag).ToList();
         if (_tagPick.Count == 0) { _tagPick = null; Osd("No tags yet (t adds one)"); return; }
         _tagPickUntil = DateTime.Now.AddSeconds(5);
         Osd("Tag:  " + string.Join("   ", _tagPick.Select((t, i) => $"{i + 1} {(_current.Tags.Contains(t) ? "✓" : "")}{t}")) + "   (Esc: cancel)");

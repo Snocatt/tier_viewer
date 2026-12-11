@@ -31,6 +31,7 @@ public sealed class Library
         Root = root;
         Db = TagDb.Load(root);
         Items = items;
+        SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
         foreach (var item in Items) Refresh(item);
     }
@@ -407,7 +408,7 @@ public sealed class Library
     /// </summary>
     public List<FolderTag> FolderTagCandidates(bool deepestOnly)
     {
-        var known = TagCounts().Where(c => c.Count > 0).Select(c => TagDb.AsciiLower(c.Tag)).ToHashSet();
+        var known = TagCounts().Select(c => TagDb.AsciiLower(c.Tag)).ToHashSet();
         var map = new Dictionary<string, (string Tag, List<MediaItem> Files)>(StringComparer.Ordinal);
         foreach (var item in Items.Where(i => IsUnder(i.FullPath, Root)))
         {
@@ -458,18 +459,46 @@ public sealed class Library
 
     // ---------------- tags across the library ----------------
 
-    /// <summary>Every tag with the number of files in this library that carry it, most used first.</summary>
+    /// <summary>
+    /// Every known tag (this library's, the global registry's and the quick tags) with the number of files
+    /// in this library that carry it. Most used here first, then most used in all libraries.
+    /// </summary>
     public List<(string Tag, int Count)> TagCounts()
     {
         var counts = new Dictionary<string, (string Tag, int Count)>(StringComparer.Ordinal);
-        foreach (var (_, tag) in Config.TagKeys) counts.TryAdd(TagDb.AsciiLower(tag), (tag, 0));
         foreach (var item in Items)
             foreach (var t in item.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var k = TagDb.AsciiLower(t);
                 counts[k] = counts.TryGetValue(k, out var c) ? (c.Tag, c.Count + 1) : (t, 1);
             }
-        return counts.Values.OrderByDescending(c => c.Count).ThenBy(c => c.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var tag in CentralDb.Current.RegisteredTags) counts.TryAdd(TagDb.AsciiLower(tag), (tag, 0));
+        foreach (var (_, tag) in Config.TagKeys) counts.TryAdd(TagDb.AsciiLower(tag), (tag, 0));
+        var global = GlobalTagCounts();
+        return counts.Values.OrderByDescending(c => c.Count)
+            .ThenByDescending(c => global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)))
+            .ThenBy(c => c.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Files carrying each tag in every library (lowercased tag → count).</summary>
+    public Dictionary<string, int> GlobalTagCounts() => CentralDb.Current.GlobalTagCounts(Items);
+
+    /// <summary>Apply tag renames/deletes made in other libraries, then add this library's tags to the registry.</summary>
+    void SyncTagRegistry()
+    {
+        var central = CentralDb.Current;
+        bool changed = false;
+        foreach (var (key, entry) in Db.Files.ToList())
+        {
+            var tags = central.ApplyRenames(entry.Tags, out bool c);
+            if (!c) continue;
+            entry.Tags = tags;
+            Db.Set(key, entry);
+            changed = true;
+        }
+        if (changed && !Db.Save()) Say("Failed to save tag DB: " + Db.Path);
+        central.RegisterTags(Db.Files.Values.SelectMany(e => e.Tags));
+        central.SaveIfChanged();
     }
 
     public int TagCount(string tag)
@@ -494,7 +523,15 @@ public sealed class Library
             entry.Tags.Sort(StringComparer.Ordinal);
             Db.Set(key, entry);
         }
-        if (prevs.Count == 0) return 0;
+        // The registry and other libraries follow (a tag on no file here is still renamed or deleted there).
+        CentralDb.Current.RenameTag(tag, newTag);
+        if (prevs.Count == 0)
+        {
+            CentralDb.Current.SaveIfChanged();
+            Say(newTag == null ? $"Tag #{tag} deleted" : $"#{tag} → #{newTag}");
+            RaiseChanged();
+            return 0;
+        }
         PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>())
         {
             What = newTag == null ? $"Tag #{tag} deleted" : $"Tag #{tag} renamed to #{newTag}",
@@ -812,6 +849,7 @@ public sealed class Library
             else if (central.Get(group.Key) is { } rec && rec.Path != null && group.Any(i => Same(i.FullPath, rec.Path)))
                 central.Put(group.Key, null, "", ""); // cleared on the file it belonged to
         }
+        central.RegisterTags(Db.Files.Values.SelectMany(e => e.Tags));
         central.SaveIfChanged();
     }
 

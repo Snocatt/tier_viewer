@@ -29,7 +29,10 @@ original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, l
 - `<library root>/.tags.json` is the primary DB. Keys are `lowercased name|size`. Writes are atomic
   (.tmp, then .bak, then rename). Never write tags into the media files.
 - `%APPDATA%\TierViewer\library.json` (CentralDb) is keyed by content fingerprint (partial hash), so
-  ratings survive renames and moves. `Usage` per file: Plays, Seconds, LastPlayed, Wins, Losses,
+  ratings survive renames and moves. It also holds the global **tag registry** (`Tags`: every tag in
+  any library, kept with 0 files until deleted) and `TagRenames` (renames/deletes applied to other
+  libraries' .tags.json when they next open). `Library.TagCounts()` lists registry tags too;
+  `GlobalTagCounts()` counts across libraries. `Usage` per file: Plays, Seconds, LastPlayed, Wins, Losses,
   Opens, Skips, Finished, Elo (K=32, starts at 1500). Moments are stored here too.
 - `%APPDATA%\TierViewer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,

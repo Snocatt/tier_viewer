@@ -128,6 +128,118 @@ public sealed class CentralDb
     }
     public Dictionary<string, Hash> Hashes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    // ---------------- tag registry ----------------
+
+    /// <summary>
+    /// Every tag ever used or made, in any library (lowercased name → name as written). A tag stays here
+    /// with no files until it is deleted, so autocomplete and menus know it in every library.
+    /// Colours and categories stay in settings.json (already global).
+    /// </summary>
+    public Dictionary<string, string>? Tags { get; set; }
+
+    /// <summary>
+    /// Tag renames and deletes not yet applied everywhere (lowercased old name → new name, "" = deleted).
+    /// A library's .tags.json gets them when it is next opened.
+    /// </summary>
+    public Dictionary<string, string> TagRenames { get; set; } = new(StringComparer.Ordinal);
+
+    Dictionary<string, string> Registry
+    {
+        get
+        {
+            if (Tags != null) return Tags;
+            // First run with a registry: start from every tag the central records know.
+            Tags = new(StringComparer.Ordinal);
+            foreach (var r in Items.Values)
+                foreach (var t in r.Tags) Tags.TryAdd(TagDb.AsciiLower(t), t);
+            _dirty = true;
+            return Tags;
+        }
+    }
+
+    public IEnumerable<string> RegisteredTags => Registry.Values;
+
+    /// <summary>Remember these tags (a tag in use again cancels a pending delete or rename of it).</summary>
+    public void RegisterTags(IEnumerable<string> tags)
+    {
+        foreach (var t in tags)
+        {
+            var k = TagDb.AsciiLower(t);
+            if (Registry.TryAdd(k, t)) _dirty = true;
+            if (TagRenames.Remove(k)) _dirty = true;
+        }
+    }
+
+    /// <summary>
+    /// Rename a tag everywhere (to an existing tag: merge), or delete it (newTag null): the registry,
+    /// every central record, and, through <see cref="TagRenames"/>, other libraries when they open.
+    /// </summary>
+    public void RenameTag(string tag, string? newTag)
+    {
+        var k = TagDb.AsciiLower(tag);
+        Registry.Remove(k);
+        if (newTag != null)
+        {
+            var nk = TagDb.AsciiLower(newTag);
+            if (nk == k) { Registry[k] = newTag; _dirty = true; return; } // case change only
+            Registry.TryAdd(nk, newTag);
+            TagRenames.Remove(nk);
+        }
+        // Earlier renames into this tag now lead to its new name.
+        foreach (var (old, to) in TagRenames.ToList())
+            if (to != "" && TagDb.AsciiLower(to) == k) TagRenames[old] = newTag ?? "";
+        TagRenames[k] = newTag ?? "";
+        foreach (var r in Items.Values)
+        {
+            var tags = ApplyRenames(r.Tags, out bool changed);
+            if (changed) r.Tags = tags;
+        }
+        _dirty = true;
+    }
+
+    /// <summary>The tags after pending renames and deletes (sorted like .tags.json), and whether any changed.</summary>
+    public List<string> ApplyRenames(List<string> tags, out bool changed)
+    {
+        changed = false;
+        if (TagRenames.Count == 0 || tags.Count == 0) return tags;
+        var result = new List<string>();
+        foreach (var t in tags)
+        {
+            var to = TagRenames.TryGetValue(TagDb.AsciiLower(t), out var n) ? n : t;
+            if (!ReferenceEquals(to, t)) changed = true;
+            if (to != "" && !result.Any(x => TagDb.AsciiLower(x) == TagDb.AsciiLower(to))) result.Add(to);
+            else if (to != "") changed = true;
+        }
+        if (!changed) return tags;
+        result.Sort(StringComparer.Ordinal);
+        return result;
+    }
+
+    /// <summary>
+    /// Files carrying each tag across every library: this library's items, plus central records of files
+    /// outside it. Keyed by lowercased tag.
+    /// </summary>
+    public Dictionary<string, int> GlobalTagCounts(IReadOnlyCollection<MediaItem> here)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        void Add(IEnumerable<string> tags)
+        {
+            foreach (var k in tags.Select(TagDb.AsciiLower).Distinct())
+                counts[k] = counts.GetValueOrDefault(k) + 1;
+        }
+        var fps = new HashSet<string>(StringComparer.Ordinal);
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var i in here)
+        {
+            if (i.Fingerprint != null) fps.Add(i.Fingerprint);
+            paths.Add(i.FullPath);
+            Add(i.Tags);
+        }
+        foreach (var (fp, r) in Items)
+            if (!fps.Contains(fp) && (r.Path == null || !paths.Contains(r.Path))) Add(r.Tags);
+        return counts;
+    }
+
     bool _dirty;
 
     public static string FilePath { get; } = System.IO.Path.Combine(
@@ -150,6 +262,8 @@ public sealed class CentralDb
                     db.Hashes = new(db.Hashes, StringComparer.OrdinalIgnoreCase);
                     db.Stats = new(db.Stats ?? new(), StringComparer.Ordinal);
                     db.Moments = new(db.Moments ?? new(), StringComparer.Ordinal);
+                    if (db.Tags != null) db.Tags = new(db.Tags, StringComparer.Ordinal);
+                    db.TagRenames = new(db.TagRenames ?? new(), StringComparer.Ordinal);
                     return db;
                 }
             }

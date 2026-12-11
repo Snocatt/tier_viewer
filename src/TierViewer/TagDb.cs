@@ -81,6 +81,7 @@ public sealed class TagDb
         foreach (var (_, tag) in Config.TagKeys) set.TryAdd(AsciiLower(tag), tag);
         foreach (var e in Files.Values)
             foreach (var t in e.Tags) set.TryAdd(AsciiLower(t), t);
+        foreach (var t in CentralDb.Current.RegisteredTags) set.TryAdd(AsciiLower(t), t);
         return set.Values.OrderBy(t => t, StringComparer.OrdinalIgnoreCase);
     }
 

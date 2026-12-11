@@ -833,10 +833,12 @@ public partial class MainWindow : Window
         TierBadge.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item != null)
         {
-            TierBadge.Background = Theme.TierBrush(item.Stars);
+            var tierColor = Theme.TierBrush(item.Stars);
+            TierBadge.Background = new SolidColorBrush(((SolidColorBrush)tierColor).Color) { Opacity = 0.16 };
+            TierBadge.BorderBrush = tierColor;
             TierBadge.ToolTip = item.Stars != null ? item.RatingText : "Not rated yet (1–5)";
             TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
-            TierBadgeText.Foreground = (Brush)FindResource(item.Stars != null ? "BgBrush" : "TextBrush");
+            TierBadgeText.Foreground = item.Stars != null ? tierColor : (Brush)FindResource("TextBrush");
         }
         UpdateTagChips();
         UpdateFileStats();

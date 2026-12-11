@@ -112,7 +112,7 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding Scoped}" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="#2A2818" />
-                                <Setter TargetName="Row" Property="BorderBrush" Value="#FFCC44" />
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

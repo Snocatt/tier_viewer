@@ -12,7 +12,7 @@
         <Color x:Key="BorderColor">#2A3342</Color>
         <Color x:Key="TextColor">#E6EAF0</Color>
         <Color x:Key="MutedColor">#8A93A3</Color>
-        <Color x:Key="AccentColor">#FFB800</Color>
+        <Color x:Key="AccentColor">#D4A63F</Color>
 
         <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}" />
         <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
@@ -22,7 +22,7 @@
         <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
         <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
         <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-        <SolidColorBrush x:Key="AccentSoftBrush" Color="#26FFB800" />
+        <SolidColorBrush x:Key="AccentSoftBrush" Color="#26D4A63F" />
         <SolidColorBrush x:Key="PlayingRowBrush" Color="#1F2C3D" />
         <SolidColorBrush x:Key="SelectedRowBrush" Color="#243042" />
 
@@ -197,7 +197,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
                         <Border Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" VerticalAlignment="Center" />
+                            <Border Height="3" CornerRadius="1.5" Background="{TemplateBinding Background}" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -225,7 +225,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Width="14" Height="14" Fill="{StaticResource AccentBrush}"
+                                            <Ellipse Width="12" Height="12" Fill="{StaticResource AccentBrush}"
                                                      Stroke="{StaticResource BgBrush}" StrokeThickness="2" />
                                         </ControlTemplate>
                                     </Thumb.Template>

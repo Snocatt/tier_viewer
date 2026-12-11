@@ -57,6 +57,8 @@ public sealed class Mpv : IDisposable
         SetOption("drag-and-drop", "no");
         // Embedded: a click must not start dragging the window, or double-clicks never arrive.
         SetOption("window-dragging", "no");
+        // Subtitle files next to the video whose names start like it load automatically.
+        SetOption("sub-auto", "fuzzy");
         // Debugging aid: TIERVIEWER_MPV_LOG=<file> writes mpv's log there.
         if (Environment.GetEnvironmentVariable("TIERVIEWER_MPV_LOG") is { Length: > 0 } log)
         {

@@ -84,6 +84,12 @@
                         <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Click="Repeat_Click" />
                         <MenuItem Header="Fullscreen" InputGestureText="f" Click="Fullscreen_Click" />
                     </MenuItem>
+                    <MenuItem Header="_Audio" SubmenuOpened="AudioMenu_Opened">
+                        <MenuItem Header="(no file)" IsEnabled="False" />
+                    </MenuItem>
+                    <MenuItem Header="_Video" SubmenuOpened="VideoMenu_Opened">
+                        <MenuItem Header="(no file)" IsEnabled="False" />
+                    </MenuItem>
                     <MenuItem Header="_Tiers">
                         <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
                         <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"

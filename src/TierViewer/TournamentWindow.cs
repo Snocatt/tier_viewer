@@ -23,7 +23,16 @@ public sealed class TournamentWindow : Window
     readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(150) };
     readonly Grid _matchView = new();
     readonly Border _body = new() { Margin = new Thickness(16, 0, 16, 0) };
-    int _audible;
+    readonly TextBlock _status = new() { Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, MinWidth = 220 };
+    /// <summary>The side shown bright and with sound; the other is dimmed and muted.</summary>
+    int _active;
+    /// <summary>Auto switch is off (H), playback is paused (Space), or the mouse is resting on a side.</summary>
+    bool _held, _paused, _hoverPin;
+    DateTime _switchAt = DateTime.MaxValue;
+    System.Drawing.Point _lastMouse;
+    const double SwitchSeconds = 5, ShortClip = 20;
+    /// <summary>A 60% black sheet drawn as an mpv OSD overlay; works for every video format (the brightness property skips RGB video).</summary>
+    const string DimSheet = @"{\an7\pos(0,0)\bord0\shad0\1c&H000000&\1a&H60&\p1}m 0 0 l 1920 0 1920 1080 0 1080";
     readonly Stack<double> _points = new();
     readonly Dictionary<MediaItem, string>? _labels;
     /// <summary>Tag vs tag shows "#tag · file"; other kinds just the file name.</summary>
@@ -40,7 +49,13 @@ public sealed class TournamentWindow : Window
         public readonly TextBlock Info = new() { Opacity = 0.7 };
         public readonly StackPanel Tiers = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         public readonly Button Pick = new() { FontSize = 16, Padding = new Thickness(0, 8, 0, 8), Margin = new Thickness(0, 8, 0, 0) };
+        public readonly Border Frame = new() { BorderThickness = new Thickness(3) };
+        public FrameworkElement Column = null!;
         public MediaItem? Item;
+        /// <summary>Highlight points in seconds; null for short clips (played whole) or unknown length (percent steps).</summary>
+        public List<double>? Highlights;
+        public int Next;
+        public int Activations;
     }
 
     public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null)
@@ -71,6 +86,7 @@ public sealed class TournamentWindow : Window
         var left = new StackPanel { Orientation = Orientation.Horizontal };
         left.Children.Add(_round);
         left.Children.Add(_progress);
+        left.Children.Add(_status);
         header.Children.Add(left);
 
         _matchView.ColumnDefinitions.Add(new ColumnDefinition());
@@ -81,7 +97,7 @@ public sealed class TournamentWindow : Window
             var panel = new System.Windows.Forms.Panel { BackColor = System.Drawing.Color.Black, Enabled = false };
             var side = new Side { Panel = panel, Host = new WindowsFormsHost { Child = panel } };
             int index = i;
-            side.Pick.Content = i == 0 ? "←  This one" : "This one  →";
+            side.Pick.Content = i == 0 ? "1  ·  This one" : "This one  ·  2";
             side.Pick.Click += (_, _) => PickSide(index);
             var col = new DockPanel();
             var bottom = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -91,14 +107,16 @@ public sealed class TournamentWindow : Window
             bottom.Children.Add(side.Pick);
             DockPanel.SetDock(bottom, Dock.Bottom);
             col.Children.Add(bottom);
-            col.Children.Add(side.Host);
+            side.Frame.Child = side.Host;
+            col.Children.Add(side.Frame);
+            side.Column = col;
             Grid.SetColumn(col, i * 2);
             _matchView.Children.Add(col);
             _sides[i] = side;
         }
         var hint = new TextBlock
         {
-            Text = "← / → pick   ·   ↑ previous match   ·   Space pause   ·   sound plays on the side under the mouse   ·   tier buttons change a tier right away",
+            Text = "1 / 2 or Enter pick   ·   ← / → watch a side (again: later highlight)   ·   ↓ later highlight   ·   H hold side   ·   Space pause   ·   ↑ previous match   ·   mouse over a side to watch it",
             Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 12),
         };
 
@@ -118,10 +136,11 @@ public sealed class TournamentWindow : Window
                 s.Mpv = new Mpv(s.Panel.Handle);
                 try { s.Mpv.SetString("loop-file", "inf"); } catch { }
             }
+            _lastMouse = System.Windows.Forms.Cursor.Position;
             ShowMatch();
             _hover.Start();
         };
-        _hover.Tick += (_, _) => FollowMouseForSound();
+        _hover.Tick += (_, _) => { FollowMouse(); AutoSwitch(); };
         PreviewKeyDown += OnKey;
         Closed += (_, _) =>
         {
@@ -135,11 +154,20 @@ public sealed class TournamentWindow : Window
     {
         switch (e.Key)
         {
-            case Key.Left: PickSide(0); break;
-            case Key.Right: PickSide(1); break;
+            case Key.D1 or Key.NumPad1: PickSide(0); break;
+            case Key.D2 or Key.NumPad2: PickSide(1); break;
+            case Key.Enter or Key.W: PickSide(_active); break;
+            case Key.L: PickSide(1 - _active); break;
+            case Key.Left: Watch(0); break;
+            case Key.Right: Watch(1); break;
+            case Key.Tab: Watch(1 - _active); break;
+            case Key.Down: Activate(_active, advance: true); break;
             case Key.Up: UndoPick(); break;
+            case Key.H: _held = !_held; Activate(_active, advance: false); break;
             case Key.Space:
-                foreach (var s in _sides) try { s.Mpv?.Command("cycle", "pause"); } catch { }
+                _paused = !_paused;
+                foreach (var s in _sides) try { s.Mpv?.SetString("pause", _paused ? "yes" : "no"); } catch { }
+                Activate(_active, advance: false);
                 break;
             case Key.Escape: Close(); break;
             default: return;
@@ -176,7 +204,7 @@ public sealed class TournamentWindow : Window
         _undo.IsEnabled = _t.CanUndo;
         Show(_sides[0], a);
         Show(_sides[1], b);
-        SetAudible(_audible);
+        Activate(0, advance: false);
     }
 
     void Show(Side side, MediaItem item)
@@ -185,13 +213,102 @@ public sealed class TournamentWindow : Window
         if (side.Item == item) return;
         side.Item = item;
         side.Name.Text = Display(item);
+        side.Highlights = HighlightsOf(item);
+        side.Next = 1;
+        side.Activations = 0;
         try
         {
-            // Start a little in, past intros and black frames.
-            var start = item.Duration?.TotalSeconds is > 30 and var d ? d * 0.1 : (double?)null;
-            side.Mpv?.Play(item.FullPath, start);
+            // Both sides start on their first highlight; short clips play whole.
+            if (side.Highlights is { } h) side.Mpv?.Play(item.FullPath, h.Count > 0 ? h[0] : null);
+            else if (item.Duration == null) side.Mpv?.Command("loadfile", item.FullPath, "replace", "-1", "start=20%");
+            else side.Mpv?.Play(item.FullPath);
+            if (_paused) side.Mpv?.SetString("pause", "yes");
         }
         catch { }
+    }
+
+    /// <summary>Favourite moments (c) first, then evenly spaced points after them. Null: play whole (short) or use percents (unknown length).</summary>
+    static List<double>? HighlightsOf(MediaItem item)
+    {
+        if (item.Duration?.TotalSeconds is not { } d || d <= ShortClip) return null;
+        var list = CentralDb.Current.MomentsOf(item).Where(t => t >= 0 && t < d - 2).OrderBy(t => t).ToList();
+        double after = list.Count > 0 ? list[^1] + 10 : 0;
+        foreach (var f in new[] { 0.2, 0.4, 0.6, 0.8 })
+            if (d * f >= after) list.Add(d * f);
+        return list;
+    }
+
+    /// <summary>Jump the side to its next, later highlight (wraps around). Short clips are left playing.</summary>
+    static void NextHighlight(Side side)
+    {
+        try
+        {
+            if (side.Highlights is { Count: > 0 } h)
+            {
+                if (side.Next >= h.Count) side.Next = 0;
+                side.Mpv?.Command("seek", h[side.Next++].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), "absolute");
+            }
+            else if (side.Highlights == null && side.Item?.Duration == null)
+            {
+                int pct = 20 + 20 * (side.Next++ % 4);
+                side.Mpv?.Command("seek", pct.ToString(), "absolute-percent");
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>← / →: watch that side. Pressing the side already watched moves it to a later highlight.</summary>
+    void Watch(int index)
+    {
+        _hoverPin = false;
+        Activate(index, advance: index == _active);
+    }
+
+    /// <summary>Make a side bright and audible, the other dimmed and muted, and restart the switch countdown.</summary>
+    void Activate(int index, bool advance)
+    {
+        if (_sides[index].Item == null) return;
+        _active = index;
+        var side = _sides[index];
+        if (advance) NextHighlight(side);
+        side.Activations++;
+        var accent = (Brush)Application.Current.FindResource("AccentBrush");
+        for (int i = 0; i < 2; i++)
+        {
+            bool on = i == index;
+            _sides[i].Frame.BorderBrush = on ? accent : Brushes.Transparent;
+            try
+            {
+                _sides[i].Mpv?.SetString("mute", on ? "no" : "yes");
+                if (on) _sides[i].Mpv?.Command("osd-overlay", "1", "none", "");
+                else _sides[i].Mpv?.Command("osd-overlay", "1", "ass-events", DimSheet, "1920", "1080");
+            }
+            catch { }
+        }
+        _switchAt = DateTime.Now.AddSeconds(SwitchSeconds);
+        UpdateStatus();
+    }
+
+    /// <summary>Every 5 s the other side takes over; from its second turn on it jumps to a later highlight.</summary>
+    void AutoSwitch()
+    {
+        if (_body.Child != _matchView) return;
+        if (!IsActive || _held || _paused || _hoverPin) { _switchAt = DateTime.Now.AddSeconds(SwitchSeconds); UpdateStatus(); return; }
+        if (DateTime.Now >= _switchAt)
+        {
+            int other = 1 - _active;
+            Activate(other, advance: _sides[other].Activations > 0);
+        }
+        else UpdateStatus();
+    }
+
+    void UpdateStatus()
+    {
+        string side = _active == 0 ? "Left" : "Right";
+        _status.Text = _paused ? $"Paused · {side}"
+            : _held ? $"Holding {side} (H)"
+            : _hoverPin ? $"{side} · mouse"
+            : $"{side} · switch in {Math.Max(0, Math.Ceiling((_switchAt - DateTime.Now).TotalSeconds)):0}s";
     }
 
     void UpdateInfo(Side side, MediaItem item)
@@ -227,24 +344,29 @@ public sealed class TournamentWindow : Window
         }
     }
 
-    void FollowMouseForSound()
+    /// <summary>Moving the mouse onto a side watches it and pauses auto switch; moving it off both sides resumes.
+    /// A mouse that stays still is ignored, so keys keep working while it rests on a side.</summary>
+    void FollowMouse()
     {
         if (!IsActive || _body.Child != _matchView) return;
         var p = System.Windows.Forms.Cursor.Position;
+        if (p == _lastMouse) return;
+        _lastMouse = p;
         for (int i = 0; i < 2; i++)
         {
-            var col = (FrameworkElement)_sides[i].Host.Parent;
+            var col = _sides[i].Column;
             var tl = col.PointToScreen(new Point(0, 0));
             var br = col.PointToScreen(new Point(col.ActualWidth, col.ActualHeight));
-            if (p.X >= tl.X && p.X <= br.X && p.Y >= tl.Y && p.Y <= br.Y) { if (i != _audible) SetAudible(i); return; }
+            if (p.X >= tl.X && p.X <= br.X && p.Y >= tl.Y && p.Y <= br.Y)
+            {
+                bool was = _hoverPin;
+                _hoverPin = true;
+                if (i != _active) Activate(i, advance: false);
+                else if (!was) UpdateStatus();
+                return;
+            }
         }
-    }
-
-    void SetAudible(int index)
-    {
-        _audible = index;
-        for (int i = 0; i < 2; i++)
-            try { _sides[i].Mpv?.SetString("mute", i == index ? "no" : "yes"); } catch { }
+        if (_hoverPin) { _hoverPin = false; _switchAt = DateTime.Now.AddSeconds(SwitchSeconds); UpdateStatus(); }
     }
 
     // ---------------- result ----------------
@@ -253,6 +375,7 @@ public sealed class TournamentWindow : Window
     {
         foreach (var s in _sides) { try { s.Mpv?.Command("stop"); } catch { } s.Item = null; }
         _round.Text = "Result";
+        _status.Text = "";
         _progress.Value = 100;
         _undo.IsEnabled = _t.CanUndo;
 
@@ -274,6 +397,7 @@ public sealed class TournamentWindow : Window
             Opacity = 0.7, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap,
         });
 
+        var suggestions = new List<(Button Button, Action Apply)>();
         var head = Row("Name", "Reached", "This tournament", "All time", null);
         head.Opacity = 0.6;
         list.Children.Add(head);
@@ -282,33 +406,73 @@ public sealed class TournamentWindow : Window
             string reached = depth < 0 ? "winner" : depth == 0 ? "final" : depth == 1 ? "semifinal" : depth == 2 ? "quarterfinal" : $"round of {1 << (depth + 1)}";
             var (w, l) = _t.RecordOf(item);
             var all = CentralDb.Current.UsageOf(item);
-            bool candidate = _mode switch
-            {
-                TournamentMode.Promotion => depth <= 0,
-                TournamentMode.Relegation => depth == _t.Rounds - 1 && _t.Rounds > 1,
-                _ => false,
-            };
             var tiers = new StackPanel { Orientation = Orientation.Horizontal };
             void Refill() => FillTierButtons(tiers, item, Refill);
             Refill();
-            var row = Row(Display(item) + (candidate ? (_mode == TournamentMode.Promotion ? "   ↑ candidate" : "   ↓ candidate") : ""),
-                          reached, $"{w}W {l}L", $"{all?.Wins ?? 0}W {all?.Losses ?? 0}L", tiers);
-            list.Children.Add(row);
+            if (Suggest(item, depth) is { } to && Config.ByStars(to) is { } tier)
+            {
+                bool up = to > item.Stars;
+                var b = new Button
+                {
+                    Content = $"{(up ? "↑" : "↓")} {tier.Label}?", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(6, 1, 6, 1),
+                    Foreground = Theme.TierBrush(to), Focusable = false,
+                    ToolTip = up ? $"Beat a higher tier here. Click to move to {tier.Label}." : $"Lost to a lower tier here. Click to move to {tier.Label}.",
+                };
+                void Apply() { if (!b.IsEnabled) return; _library.Rate(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
+                b.Click += (_, _) => Apply();
+                tiers.Children.Add(b);
+                suggestions.Add((b, Apply));
+            }
+            list.Children.Add(Row(Display(item), reached, $"{w}W {l}L", $"{all?.Wins ?? 0}W {all?.Losses ?? 0}L", tiers));
         }
 
         var close = new Button { Content = "Close", Padding = new Thickness(16, 4, 16, 4), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         close.Click += (_, _) => Close();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        if (suggestions.Count > 0)
+        {
+            var all = new Button
+            {
+                Content = $"Apply {suggestions.Count} suggestion{(suggestions.Count == 1 ? "" : "s")}", Padding = new Thickness(16, 4, 16, 4), Margin = new Thickness(0, 12, 8, 0),
+                ToolTip = "Move every suggested file one tier, undone as one step (u)",
+            };
+            all.Click += (_, _) =>
+            {
+                var todo = suggestions.Where(s => s.Button.IsEnabled).ToList();
+                if (todo.Count > 0) _library.Batch("Tournament suggestions", () => { foreach (var s in todo) s.Apply(); });
+                all.IsEnabled = false;
+            };
+            buttons.Children.Add(all);
+        }
+        close.Margin = new Thickness(0, 12, 0, 0);
+        buttons.Children.Add(close);
         var panel = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        DockPanel.SetDock(close, Dock.Bottom);
-        panel.Children.Add(close);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
         panel.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         _body.Child = panel;
+    }
+
+    /// <summary>One tier up if the file beat a higher tier and never lost to a lower one; one tier down for the reverse.
+    /// Promotion and relegation brackets also suggest their winners / first-round losers. Never applied without a click.</summary>
+    int? Suggest(MediaItem item, int depth)
+    {
+        if (item.Stars is not { } stars) return null;
+        bool beatHigher = _t.Matches.Any(m => m.Winner == item && m.Loser.Stars > stars);
+        bool lostToLower = _t.Matches.Any(m => m.Loser == item && m.Winner.Stars is { } s && s < stars);
+        int step = beatHigher && !lostToLower ? 1 : lostToLower && !beatHigher ? -1
+            : _mode == TournamentMode.Promotion && depth <= 0 ? 1
+            : _mode == TournamentMode.Relegation && depth == _t.Rounds - 1 && _t.Rounds > 1 ? -1 : 0;
+        if (step == 0) return null;
+        var order = Config.Tiers.Select(t => t.Stars).OrderBy(s => s).ToList();
+        int i = order.IndexOf(stars) + step;
+        return i >= 0 && i < order.Count ? order[i] : null;
     }
 
     static Grid Row(string name, string reached, string record, string allTime, FrameworkElement? tiers)
     {
         var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(120), new GridLength(130), new GridLength(110), new GridLength(220) })
+        foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(120), new GridLength(130), new GridLength(110), new GridLength(290) })
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
         var cells = new FrameworkElement[]
         {

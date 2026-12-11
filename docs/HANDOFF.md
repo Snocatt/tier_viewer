@@ -90,7 +90,12 @@ Done and verified in the app unless marked otherwise:
   (Ctrl/Shift+click, Shift+arrows) and merges them into one kept or typed name; Del deletes, Enter/F2 names.
 - **Clean-up** (F): 10 presets and saved filters. Actions: move to the hold folder and back, one tier
   lower, add a tag, send to the Recycle Bin.
-- **Tournaments** (T): random / promotion / relegation / tag vs tag, an optional tag filter, round of
+- **Tournaments** (Shift+T): both sides play highlights at once (moments, else 20/40/60/80%; clips <= 20 s play whole, looped); the
+  watched side is bright with sound, the other dimmed (mpv OSD overlay) and muted, switching every 5 s and jumping to a
+  later highlight from its second turn. 1/2 or Enter/W pick (L: the other), ←/→ watch a side (again: later highlight), ↓ later
+  highlight, Tab other side, H hold, Space pause, ↑ undo; a moved mouse over a side watches it and pauses switching. The result
+  suggests one tier up (beat a higher tier) or down (lost to a lower one) with per-file and "Apply all" buttons (one undo step).
+  Kinds: random / promotion / relegation / tag vs tag, an optional tag filter, round of
   up to 128, Elo.
 - **Menus**: list right-click has file / selection / group / empty-area menus with icons and live keys
   (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key

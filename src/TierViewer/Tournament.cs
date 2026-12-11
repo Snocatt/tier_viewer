@@ -54,6 +54,9 @@ public sealed class Tournament
 
     public bool CanUndo => _history.Count > 0;
 
+    /// <summary>Every match played so far: winner and loser.</summary>
+    public IEnumerable<(MediaItem Winner, MediaItem Loser)> Matches => _history.Select(s => (s.Winner, s.Loser));
+
     public void Pick(MediaItem winner)
     {
         if (Finished) return;

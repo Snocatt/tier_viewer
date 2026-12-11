@@ -13,7 +13,7 @@ namespace TierViewer;
 public sealed class PreferencesWindow : Window
 {
     readonly Library? _library;
-    readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong),
+    readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
         _skim = Num(Settings.Current.SkimSeconds);
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
     readonly Dictionary<int, TextBox> _tierNames = new();
@@ -47,6 +47,7 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Heading("Playback"));
         body.Children.Add(Row("Arrow keys ← →", _seek, "seconds"));
         body.Children.Add(Row("Shift + arrow keys", _seekLong, "seconds"));
+        body.Children.Add(Row("Right Ctrl + arrow keys", _seekHuge, "seconds"));
         body.Children.Add(Row("Quick skim shows", _skim, "seconds at 5 points of each file"));
         body.Children.Add(Spaced(_resume));
 
@@ -139,7 +140,7 @@ public sealed class PreferencesWindow : Window
         e.Handled = true;
         var list = _keys[id];
         if (key is Key.Back or Key.Delete && Keyboard.Modifiers == ModifierKeys.None) list.Clear();
-        else if (Hotkeys.Name(key, Keyboard.Modifiers) is { } name && !list.Contains(name))
+        else if (Hotkeys.Names(e).FirstOrDefault() is { } name && !list.Contains(name))
         {
             if (list.Count >= 3) list.RemoveAt(0);
             list.Add(name);
@@ -166,7 +167,7 @@ public sealed class PreferencesWindow : Window
 
     void Save()
     {
-        if (!TryNum(_seek, out var seek) || !TryNum(_seekLong, out var seekLong) || !TryNum(_skim, out var skim))
+        if (!TryNum(_seek, out var seek) || !TryNum(_seekLong, out var seekLong) || !TryNum(_seekHuge, out var seekHuge) || !TryNum(_skim, out var skim))
         {
             _error.Text = "Seek steps must be numbers above 0.";
             return;
@@ -181,6 +182,7 @@ public sealed class PreferencesWindow : Window
         var s = Settings.Current;
         s.SeekStep = seek;
         s.SeekStepLong = seekLong;
+        s.SeekStepHuge = seekHuge;
         s.SkimSeconds = skim;
         s.Resume = _resume.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();

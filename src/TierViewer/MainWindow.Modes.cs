@@ -124,4 +124,42 @@ public partial class MainWindow
 
     void SkimMenu_Click(object sender, RoutedEventArgs e) => RunCommand("skim");
     void SkimBadge_Click(object sender, MouseButtonEventArgs e) => RunCommand("skim");
+
+    // ---------------- one-hand keys ----------------
+
+    /// <summary>Home / End: the first or last playable file of the group the current file is in.</summary>
+    void JumpInGroup(bool first)
+    {
+        if (_current == null || Playlist.GroupOf(_current) is not { } group) return;
+        var ok = Playable();
+        var items = Playlist.PlayOrder().Where(i => group.Items.Contains(i) && (ok(i) || i == _current)).ToList();
+        if (items.Count == 0) return;
+        var target = first ? items[0] : items[^1];
+        if (target == _current) { Osd(first ? "Already the first file here" : "Already the last file here"); return; }
+        Play(target);
+    }
+
+    /// <summary>Shift+↑ / Shift+↓: one tier up or down (unrated goes to the lowest tier).</summary>
+    void StepTier(MediaItem? item, int delta)
+    {
+        if (_library == null || item == null) return;
+        var stars = Config.Tiers.Select(t => t.Stars).OrderBy(s => s).ToList();
+        int? next = item.Stars is not { } now
+            ? (delta > 0 ? stars[0] : null)
+            : delta > 0 ? stars.Where(s => s > now).Cast<int?>().Min() : stars.Where(s => s < now).Cast<int?>().Max();
+        if (next == null) { Osd(item.Stars == null ? "Not rated yet" : delta > 0 ? "Already the top tier" : "Already the lowest tier"); return; }
+        _library.Rate(item, next);
+        AfterRating(item);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+    /// <summary>A Ctrl key pressed inside the video: right Ctrl may have its own command ("RCtrl+RIGHT").</summary>
+    void RunCtrlKey(string ctrlKey)
+    {
+        const int VK_RCONTROL = 0xA3;
+        bool right = GetAsyncKeyState(VK_RCONTROL) < 0;
+        if (right && _keyMap.TryGetValue("R" + ctrlKey, out var rcmd)) RunCommand(rcmd);
+        else if (_keyMap.TryGetValue(ctrlKey, out var cmd)) RunCommand(cmd);
+    }
 }

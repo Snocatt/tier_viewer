@@ -16,6 +16,7 @@ public sealed class Settings
 {
     public double SeekStep { get; set; } = 5;
     public double SeekStepLong { get; set; } = 60;
+    public double SeekStepHuge { get; set; } = 300;
 
     /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
     public double SkimSeconds { get; set; } = 4;

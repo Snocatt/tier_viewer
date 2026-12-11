@@ -131,7 +131,10 @@ public partial class MainWindow : Window
         }
         foreach (var (key, cmd) in _keyMap)
         {
-            try { _mpv.BindKey(key, "tv " + cmd); _boundKeys.Add(key); } catch { /* a name mpv doesn't know */ }
+            // mpv has no right-Ctrl modifier: bind the plain Ctrl key and decide when it arrives.
+            var mpvKey = key.StartsWith("RCtrl+") ? key[1..] : key;
+            var message = key.StartsWith("RCtrl+") || _keyMap.ContainsKey("R" + key) ? "tv key:" + mpvKey : "tv " + cmd;
+            try { _mpv.BindKey(mpvKey, message); _boundKeys.Add(mpvKey); } catch { /* a name mpv doesn't know */ }
         }
     }
 
@@ -143,7 +146,8 @@ public partial class MainWindow : Window
             _mpv.FileEnded += () => Dispatcher.BeginInvoke(Advance);
             _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() =>
             {
-                if (args.Length == 2 && args[0] == "tv") RunCommand(args[1]);
+                if (args.Length == 2 && args[0] == "tv" && args[1].StartsWith("key:")) RunCtrlKey(args[1][4..]);
+                else if (args.Length == 2 && args[0] == "tv") RunCommand(args[1]);
             });
             ApplyHotkeys();
             _mpv.BindKey("NEXT", "tv next"); // media keys
@@ -197,10 +201,18 @@ public partial class MainWindow : Window
     void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
-        var key = Hotkeys.Name(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
-        if (key == null || !_keyMap.TryGetValue(key, out var cmd) || cmd != "pause") return;
+        // Play / pause and the file-jump keys win over a focused list or button.
+        var cmd = Lookup(e);
+        if (cmd is not ("pause" or "next" or "prev" or "group:first" or "group:last")) return;
         RunCommand(cmd); // before a focused list or button takes the key
         e.Handled = true;
+    }
+
+    string? Lookup(KeyEventArgs e)
+    {
+        foreach (var name in Hotkeys.Names(e))
+            if (_keyMap.TryGetValue(name, out var cmd)) return cmd;
+        return null;
     }
 
     void Window_KeyDown(object sender, KeyEventArgs e)
@@ -209,8 +221,7 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
         // Arrow keys still move through the list when it has focus.
         if (e.Key is Key.Up or Key.Down && Keyboard.FocusedElement is ListViewItem or ListView) return;
-        var key = Hotkeys.Name(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
-        if (key != null && _keyMap.TryGetValue(key, out var cmd))
+        if (Lookup(e) is { } cmd)
         {
             RunCommand(cmd);
             e.Handled = true;
@@ -262,6 +273,14 @@ public partial class MainWindow : Window
             case "seek:fwd": SeekBy(Settings.Current.SeekStep); return;
             case "seek:back-long": SeekBy(-Settings.Current.SeekStepLong); return;
             case "seek:fwd-long": SeekBy(Settings.Current.SeekStepLong); return;
+            case "seek:back-huge": SeekBy(-Settings.Current.SeekStepHuge); return;
+            case "seek:fwd-huge": SeekBy(Settings.Current.SeekStepHuge); return;
+            case "volume:up": VolumeSlider.Value = Math.Min(VolumeSlider.Maximum, VolumeSlider.Value + 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
+            case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
+            case "group:first": JumpInGroup(first: true); return;
+            case "group:last": JumpInGroup(first: false); return;
+            case "rate:up": StepTier(item, +1); return;
+            case "rate:down": StepTier(item, -1); return;
         }
         if (_library == null || item == null) { Osd("Play something first"); return; }
 

@@ -65,6 +65,29 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(_tagKeys);
         body.Children.Add(Spaced(_move));
 
+        body.Children.Add(Heading("Default player"));
+        body.Children.Add(Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
+            $"Windows then opens its Default apps page: pick {AppInfo.Name} there (Windows doesn't let apps set this themselves)."));
+        var setDefault = new Button { Content = "Set as default player…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
+        var removeDefault = new Button { Content = "Remove from Windows", HorizontalAlignment = HorizontalAlignment.Left };
+        var defaultStatus = new TextBlock { Margin = new Thickness(0, 4, 0, 0), Foreground = (Brush)Application.Current.FindResource("MutedBrush") };
+        void ShowStatus() => defaultStatus.Text = FileAssociations.IsRegistered ? "Registered with Windows." : "Not registered.";
+        setDefault.Click += (_, _) =>
+        {
+            try { FileAssociations.Register(); FileAssociations.OpenDefaultAppsSettings(); }
+            catch (Exception ex) { _error.Text = "Could not register: " + ex.Message; }
+            ShowStatus();
+        };
+        removeDefault.Click += (_, _) =>
+        {
+            try { FileAssociations.Unregister(); }
+            catch (Exception ex) { _error.Text = "Could not remove: " + ex.Message; }
+            ShowStatus();
+        };
+        ShowStatus();
+        body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { setDefault, removeDefault } });
+        body.Children.Add(defaultStatus);
+
         body.Children.Add(Heading("Shortcuts"));
         body.Children.Add(Note("Every shortcut, by category, with search. Changes there are saved at once."));
         var openKeys = new Button { Content = "Keyboard shortcuts…   (F1)", HorizontalAlignment = HorizontalAlignment.Left };

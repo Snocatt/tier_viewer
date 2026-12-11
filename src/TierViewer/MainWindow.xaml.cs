@@ -217,8 +217,32 @@ public partial class MainWindow : Window
         }
 
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
-        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        var args = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToArray();
+        _shellPaths.Clear();
         if (args.Length > 0) OpenPaths(args);
+    }
+
+    readonly List<string> _shellPaths = new();
+    DispatcherTimer? _shellTimer;
+
+    /// <summary>Paths from a later launch of the exe. Explorer starts one launch per selected file,
+    /// so paths arriving close together open as one list.</summary>
+    public void OpenFromShell(string[] paths)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        if (paths.Length == 0) return;
+        _shellPaths.AddRange(paths);
+        if (_mpv == null) return; // OnLoaded opens them
+        _shellTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) =>
+        {
+            _shellTimer!.Stop();
+            var batch = _shellPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            _shellPaths.Clear();
+            if (batch.Length > 0) OpenPaths(batch);
+        }, Dispatcher);
+        _shellTimer.Stop();
+        _shellTimer.Start();
     }
 
     void OnClosed(object? sender, EventArgs e)
@@ -378,7 +402,7 @@ public partial class MainWindow : Window
                 return;
             case "remove": RemoveItems(items, trash: false); return;
             case "trash":
-                if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", "TierViewer",
+                if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", AppInfo.Name,
                         MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
                     RemoveItems(items, trash: true);
                 return;
@@ -486,7 +510,7 @@ public partial class MainWindow : Window
             var failed = items.FirstOrDefault(i => !removed.Contains(i) && lib.Items.Contains(i));
             if (failed != null && items.Count == 1) Play(failed);
             else if (next != null && lib.Items.Contains(next)) Play(next);
-            else { UpdateInfo(); Title = "TierViewer"; }
+            else { UpdateInfo(); Title = AppInfo.Name; }
         }
     }
 
@@ -667,7 +691,7 @@ public partial class MainWindow : Window
         _mpv.Play(item.FullPath, start);
         if (start is { } resumeAt) Osd("Resumed at " + FormatTime(resumeAt, _duration));
         Playlist.ShowCurrent(item);
-        Title = $"TierViewer — {item.Name}";
+        Title = $"{AppInfo.Name} — {item.Name}";
         UpdateInfo();
         // The previous file is closing now; moves waiting for it can run (they retry while it's locked).
         _library.ProcessPending();
@@ -1156,9 +1180,9 @@ public partial class MainWindow : Window
 
     void About_Click(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this,
-            "TierViewer\nWatch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.\n\n" +
+            AppInfo.Name + "\nWatch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.\n\n" +
             "Playback by mpv (libmpv).\nhttps://github.com/Snocatt/tier_viewer",
-            "About TierViewer", MessageBoxButton.OK, MessageBoxImage.None);
+            "About " + AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.None);
 
     void ClearScope_Click(object sender, RoutedEventArgs e) => Playlist.ClearScope();
 
@@ -1235,7 +1259,7 @@ public partial class MainWindow : Window
         MainGrid.Children.Remove(Playlist);
         _playlistWindow = new Window
         {
-            Title = "TierViewer — Playlist",
+            Title = AppInfo.Name + " — Playlist",
             Content = Playlist,
             Width = Math.Max(_playlistWidth.Value, 400),
             Height = ActualHeight,

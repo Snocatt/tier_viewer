@@ -1,30 +1,46 @@
-# Builds TierViewer (Release) and installs it for the current user:
-#   %LOCALAPPDATA%\Programs\TierViewer  +  a Start menu shortcut.
+# Builds Tier Player (Release) and installs it for the current user:
+#   %LOCALAPPDATA%\Programs\TierPlayer\tierp.exe  +  a Start menu shortcut  +  "tierp" in Win+R.
 # Run it yourself from a normal PowerShell window (not from inside an app sandbox):
 #   powershell -ExecutionPolicy Bypass -File "C:\Tier Viewer\tools\install.ps1"
+# The app was called TierViewer before; its old install folder and shortcut are removed here.
+# Settings and library.json are copied by the app itself (%APPDATA%\TierViewer -> %APPDATA%\TierPlayer).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $root 'src\TierViewer\TierViewer.csproj'
-$target = Join-Path $env:LOCALAPPDATA 'Programs\TierViewer'
+$target = Join-Path $env:LOCALAPPDATA 'Programs\TierPlayer'
+$programs = [Environment]::GetFolderPath('Programs')
 
 if (-not (Test-Path (Join-Path $root 'lib\libmpv-2.dll'))) {
     & (Join-Path $PSScriptRoot 'get-libmpv.ps1')
 }
 
-Get-Process TierViewer -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process tierp, TierViewer -ErrorAction SilentlyContinue | Where-Object Path -like '*\Programs\Tier*' | Stop-Process -Force
+Start-Sleep -Milliseconds 500
 
 Write-Host "Building and installing to $target ..."
 dotnet publish $project -c Release -p:Platform=x64 -r win-x64 --self-contained false -o $target -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
-$exe = Join-Path $target 'TierViewer.exe'
-$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'TierViewer.lnk'
+$exe = Join-Path $target 'tierp.exe'
+$startMenu = Join-Path $programs 'Tier Player.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($startMenu)
 $link.TargetPath = $exe
 $link.WorkingDirectory = $target
-$link.Description = 'TierViewer - watch and rate videos'
+$link.Description = 'Tier Player - watch and rate videos'
 $link.Save()
+
+# Win+R "tierp" (and Start search) finds the exe.
+$appPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\tierp.exe'
+New-Item -Path $appPath -Force | Out-Null
+Set-ItemProperty -Path $appPath -Name '(default)' -Value $exe
+Set-ItemProperty -Path $appPath -Name 'Path' -Value $target
+
+# Old name: remove the TierViewer install and shortcut.
+$oldLink = Join-Path $programs 'TierViewer.lnk'
+if (Test-Path $oldLink) { Remove-Item $oldLink -Force }
+$old = Join-Path $env:LOCALAPPDATA 'Programs\TierViewer'
+if (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
 
 Write-Host "Installed: $exe"
 Write-Host "Start menu: $startMenu"

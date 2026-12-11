@@ -57,7 +57,7 @@ public static class TierListImage
         }
         root.Children.Add(new TextBlock
         {
-            Text = "Made with TierViewer", Foreground = Brushes.DimGray, FontSize = 12,
+            Text = "Made with " + AppInfo.Name, Foreground = Brushes.DimGray, FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16, 4, 16, 10),
         });
 

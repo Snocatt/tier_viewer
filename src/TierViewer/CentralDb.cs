@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace TierViewer;
 
 /// <summary>
-/// One database for every library, in %APPDATA%\TierViewer\library.json, keyed by content fingerprint.
+/// One database for every library, in %APPDATA%\TierPlayer\library.json, keyed by content fingerprint.
 /// It lets ratings and tags follow a file through renames and moves between folders, drives and libraries.
 /// Each library's .tags.json stays the main record (and keeps working with the mpv script); this mirrors it.
 /// Used on the UI thread only.
@@ -247,7 +247,7 @@ public sealed class CentralDb
     bool _dirty;
 
     public static string FilePath { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "library.json");
+        AppInfo.DataDir, "library.json");
 
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

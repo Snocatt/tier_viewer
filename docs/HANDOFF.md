@@ -1,4 +1,8 @@
-# TierViewer handoff
+# Tier Player handoff
+
+The app is **Tier Player** (exe `tierp.exe`), renamed from TierViewer on 2026-12-11. The name lives in
+`AppInfo.cs` (Name, Id = "TierPlayer", DataDir); the exe name is AssemblyName in the .csproj. The code
+namespace, project folder `src/TierViewer`, local folder and GitHub repo keep the old name.
 
 Read this before starting a new thread. It saves re-reading the code. CLAUDE.md still holds the
 original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, last commit 3be0b33.
@@ -14,30 +18,31 @@ original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, l
   threads only work that is already decided.
 
 ## Build and install
-- Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net8.0-windows`.
+- Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net8.0-windows\tierp.exe`.
 - libmpv: `lib/libmpv-2.dll` (shinchiro x64 build, gitignored). `tools/get-libmpv.ps1` fetches it again.
-- Install: `tools/install.ps1` publishes Release to `%LOCALAPPDATA%\Programs\TierViewer` and adds a
+- Install: `tools/install.ps1` publishes Release to `%LOCALAPPDATA%\Programs\TierPlayer` (tierp.exe), adds Win+R `tierp` (App Paths) and a
   Start menu shortcut. Run it in Sean's real terminal (Terminal panel, `run_in_terminal`). The app's
   own shell redirects %APPDATA%/%LOCALAPPDATA%. For the same reason you can't read Sean's real
-  `%APPDATA%\TierViewer\*` from your own shell.
+  `%APPDATA%\TierPlayer\*` from your own shell.
 - Before installing, stop the installed copy only:
-  `Get-Process TierViewer | ? Path -like '*Programs\TierViewer*' | Stop-Process`.
+  `Get-Process tierp | ? Path -like '*Programs\TierPlayer*' | Stop-Process`.
 - Test library (scratchpad, may be gone): `...\Temp\claude\s\294714368084\scratchpad\lib`.
 - Computer-use can't send right Ctrl, number pad keys, or injected key events.
 
 ## Data
 - `<library root>/.tags.json` is the primary DB. Keys are `lowercased name|size`. Writes are atomic
   (.tmp, then .bak, then rename). Never write tags into the media files.
-- `%APPDATA%\TierViewer\library.json` (CentralDb) is keyed by content fingerprint (partial hash), so
+- `%APPDATA%\TierPlayer\library.json` (CentralDb) is keyed by content fingerprint (partial hash), so
   ratings survive renames and moves. It also holds the global **tag registry** (`Tags`: every tag in
   any library, kept with 0 files until deleted) and `TagRenames` (renames/deletes applied to other
   libraries' .tags.json when they next open). `Library.TagCounts()` lists registry tags too;
   `GlobalTagCounts()` counts across libraries. `Usage` per file: Plays, Seconds, LastPlayed, Wins, Losses,
   Opens, Skips, Finished, Elo (K=32, starts at 1500). Moments are stored here too.
-- `%APPDATA%\TierViewer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
+- `%APPDATA%\TierPlayer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
   and recent files.
-- `%APPDATA%\TierViewer\moments\` holds the hover pictures for favourite moments.
+- `%APPDATA%\TierPlayer\moments\` holds the hover pictures for favourite moments.
+- The first run after the rename copies `%APPDATA%\TierViewer` to `%APPDATA%\TierPlayer` (`AppInfo.MigrateData`); the old folder stays as a fallback.
 
 ## Key files (src/TierViewer)
 - `MainWindow.xaml(.cs)`: window, menus and `RunCommand` (command → action). Key handling:
@@ -86,6 +91,10 @@ Done and verified in the app unless marked otherwise:
   tag, manage, folder names) · Arena (tournament, tag vs tag, unrated only, skim) · Tools (filters,
   stats, dashboard, duplicates, preferences) · Help.
   Help → Keyboard shortcuts (F1, `ShortcutsWindow`) is the one place to see and change shortcuts.
+- **Windows integration**: Preferences → "Set as default player" registers per user (HKCU, `FileAssociations.cs`:
+  ProgIDs TierPlayer.Video/Audio, Open with, Capabilities + RegisteredApplications, folder right-click
+  "Open in Tier Player") and opens Settings → Default apps; "Remove from Windows" undoes it. One window
+  per exe (`SingleInstance.cs`, named pipe): later launches hand their paths to it, batched 400 ms.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

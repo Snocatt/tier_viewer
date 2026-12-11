@@ -10,6 +10,8 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>tierp</AssemblyName>
+    <Product>Tier Player</Product>
     <ApplicationIcon>..\..\assets\TierViewer.ico</ApplicationIcon>
   </PropertyGroup>
 

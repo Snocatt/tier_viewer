@@ -23,7 +23,7 @@ public partial class MainWindow
     bool _momentPopupBuilt;
 
     static string MomentDir => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "moments");
+        AppInfo.DataDir, "moments");
 
     static string MomentFile(MediaItem item, double t)
     {

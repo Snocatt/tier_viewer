@@ -9,7 +9,7 @@ namespace TierViewer;
 public enum RepeatMode { Off, All, Group, One }
 
 /// <summary>
-/// App-wide preferences, saved in %APPDATA%\TierViewer\settings.json.
+/// App-wide preferences, saved in %APPDATA%\TierPlayer\settings.json.
 /// Library-specific options (auto-move after rating) stay in the library's .tags.json.
 /// </summary>
 public sealed class Settings
@@ -61,7 +61,7 @@ public sealed class Settings
     const int MaxPositions = 500;
 
     public static string FilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "settings.json");
+        AppInfo.DataDir, "settings.json");
 
     static readonly JsonSerializerOptions Json = new()
     {

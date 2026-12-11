@@ -74,6 +74,12 @@
                         <MenuItem Header="Next" InputGestureText="n" Click="Next_Click" />
                         <MenuItem Header="Previous" InputGestureText="p" Click="Prev_Click" />
                         <Separator />
+                        <MenuItem Header="Slower" InputGestureText="[" Click="Slower_Click" />
+                        <MenuItem Header="Faster" InputGestureText="]" Click="Faster_Click" />
+                        <MenuItem Header="Normal speed" InputGestureText="Backspace" Click="SpeedButton_Click" />
+                        <MenuItem Header="Previous frame" InputGestureText="," Click="FramePrev_Click" />
+                        <MenuItem Header="Next frame" InputGestureText="." Click="FrameNext_Click" />
+                        <Separator />
                         <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Click="RandomMenu_Click" />
                         <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Click="Repeat_Click" />
                         <MenuItem Header="Fullscreen" InputGestureText="f" Click="Fullscreen_Click" />
@@ -129,6 +135,9 @@
                                     Margin="4,0" ToolTip="Play / pause (Space)" Click="PlayPause_Click" />
                             <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Next (n)" Click="Next_Click" />
                             <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="14" />
+                            <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Visibility="Collapsed" Margin="8,0,0,0"
+                                    Padding="6,1" FontSize="12" ToolTip="Playback speed. [ slower, ] faster. Click: normal speed (Backspace)"
+                                    Click="SpeedButton_Click" />
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

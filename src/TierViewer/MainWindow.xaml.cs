@@ -156,6 +156,7 @@ public partial class MainWindow : Window
             _mpv.Observe("pause", Mpv.Kind.Flag);
             _mpv.Observe("mute", Mpv.Kind.Flag);
             _mpv.Observe("volume", Mpv.Kind.Double);
+            _mpv.Observe("speed", Mpv.Kind.Double);
             _mpv.Observe("width", Mpv.Kind.Double);
             _mpv.Observe("height", Mpv.Kind.Double);
             _mpv.Observe("container-fps", Mpv.Kind.Double);
@@ -242,6 +243,11 @@ public partial class MainWindow : Window
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;
+            case "speed:up": StepSpeed(+1); return;
+            case "speed:down": StepSpeed(-1); return;
+            case "speed:reset": TrySet("speed", "1"); Osd("Speed: 1\u00D7"); return;
+            case "frame:next": try { _mpv?.Command("frame-step"); } catch { } return;
+            case "frame:prev": try { _mpv?.Command("frame-back-step"); } catch { } return;
             case "seek:back": SeekBy(-Settings.Current.SeekStep); return;
             case "seek:fwd": SeekBy(Settings.Current.SeekStep); return;
             case "seek:back-long": SeekBy(-Settings.Current.SeekStepLong); return;
@@ -697,6 +703,10 @@ public partial class MainWindow : Window
                     VolumeSlider.Value = Math.Min(v, VolumeSlider.Maximum);
                     _volumeFromMpv = false;
                     return;
+                case "speed" when value is double sp:
+                    SpeedButton.Content = sp.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7";
+                    SpeedButton.Visibility = Math.Abs(sp - 1) < 0.001 ? Visibility.Collapsed : Visibility.Visible;
+                    return;
                 case "mute":
                     VolumeIcon.Text = value is true ? "" : "";
                     return;
@@ -891,6 +901,24 @@ public partial class MainWindow : Window
     void ImportTags_Click(object sender, RoutedEventArgs e) => RunCommand("import");
     void CycleView_Click(object sender, RoutedEventArgs e) => RunCommand("view");
     /// <summary>Resume: keep where the current file was left (forget it if it was near the start or end).</summary>
+    static readonly double[] Speeds = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
+
+    void StepSpeed(int dir)
+    {
+        if (_mpv == null) return;
+        double now = double.TryParse(_mpv.GetString("speed"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 1;
+        double next = dir > 0 ? Speeds.FirstOrDefault(v => v > now + 0.001, Speeds[^1])
+                              : Speeds.LastOrDefault(v => v < now - 0.001, Speeds[0]);
+        TrySet("speed", next.ToString(CultureInfo.InvariantCulture));
+        Osd("Speed: " + next.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7");
+    }
+
+    void SpeedButton_Click(object sender, RoutedEventArgs e) => RunCommand("speed:reset");
+    void Slower_Click(object sender, RoutedEventArgs e) => RunCommand("speed:down");
+    void Faster_Click(object sender, RoutedEventArgs e) => RunCommand("speed:up");
+    void FramePrev_Click(object sender, RoutedEventArgs e) => RunCommand("frame:prev");
+    void FrameNext_Click(object sender, RoutedEventArgs e) => RunCommand("frame:next");
+
     void RememberPosition()
     {
         if (!Settings.Current.Resume || _current == null) return;

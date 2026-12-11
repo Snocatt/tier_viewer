@@ -66,10 +66,10 @@ public partial class MainWindow
 
     // ---------------- tournament ----------------
 
-    void StartTournament()
+    void StartTournament(TournamentMode start = TournamentMode.Random)
     {
         if (_library == null) { Osd("Open a folder first"); return; }
-        var choice = TournamentSetup.Ask(this, _library);
+        var choice = TournamentSetup.Ask(this, _library, start);
         if (choice == null) return;
         bool wasPlaying = _mpv != null && !_paused && _current != null;
         if (wasPlaying) try { _mpv!.SetString("pause", "yes"); } catch { }

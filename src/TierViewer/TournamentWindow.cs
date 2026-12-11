@@ -332,7 +332,7 @@ public static class TournamentSetup
         public Dictionary<MediaItem, string>? Labels { get; init; }
     }
 
-    public static Choice? Ask(Window owner, Library library)
+    public static Choice? Ask(Window owner, Library library, TournamentMode start = TournamentMode.Random)
     {
         var w = new Window
         {
@@ -342,10 +342,10 @@ public static class TournamentSetup
             Foreground = (Brush)Application.Current.FindResource("TextBrush"),
         };
         RadioButton Mode(string text, bool on) => new() { Content = text, IsChecked = on, Foreground = w.Foreground, Margin = new Thickness(0, 2, 0, 2) };
-        var random = Mode("Random: any tier, to re-evaluate", true);
-        var promo = Mode("Promotion: inside one tier, who should move up", false);
-        var releg = Mode("Relegation: inside one tier, who should move down", false);
-        var tagsMode = Mode("Tag vs tag: the best file of each tag stands for it", false);
+        var random = Mode("Random: any tier, to re-evaluate", start == TournamentMode.Random);
+        var promo = Mode("Promotion: inside one tier, who should move up", start == TournamentMode.Promotion);
+        var releg = Mode("Relegation: inside one tier, who should move down", start == TournamentMode.Relegation);
+        var tagsMode = Mode("Tag vs tag: the best file of each tag stands for it", start == TournamentMode.Tags);
         var tier = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 4, 0, 0) };
         foreach (var t in Config.Tiers) tier.Items.Add(t.Label);
         tier.SelectedIndex = 0;

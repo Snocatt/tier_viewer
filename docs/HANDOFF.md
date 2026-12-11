@@ -80,7 +80,11 @@ Done and verified in the app unless marked otherwise:
 - **Tournaments** (T): random / promotion / relegation / tag vs tag, an optional tag filter, round of
   up to 128, Elo.
 - **Menus**: list right-click has file / selection / group / empty-area menus with icons and live keys
-  (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key.
+  (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key
+  (and `Command_Click` runs that command). Menu bar: File · Edit (undo, history, search) · Playback ·
+  Audio · Video · Tiers (rate, tier steps, reorganize, auto-move, tier names, image) · Tags (add, quick
+  tag, manage, folder names) · Arena (tournament, tag vs tag, unrated only, skim) · Tools (filters,
+  stats, dashboard, duplicates, preferences) · Help.
   Help → Keyboard shortcuts (F1, `ShortcutsWindow`) is the one place to see and change shortcuts.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).

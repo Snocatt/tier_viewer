@@ -124,6 +124,25 @@ public partial class MainWindow : Window
     Dictionary<string, string> _keyMap = new();
     readonly HashSet<string> _boundKeys = new(StringComparer.Ordinal);
 
+    /// <summary>A menu entry tagged "key:&lt;command&gt;" with no handler of its own runs that command.</summary>
+    void Command_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && tag.StartsWith("key:")) RunCommand(tag[4..]);
+    }
+
+    /// <summary>Tiers menu: one entry per configured tier under Rate.</summary>
+    void TiersMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender) return;
+        RateMenu.Items.Clear();
+        foreach (var t in Config.Tiers)
+        {
+            var mi = new MenuItem { Header = $"Rate {t.Label}", Tag = $"key:rate:{t.Stars}", InputGestureText = Hotkeys.FirstKey($"rate:{t.Stars}") };
+            mi.Click += Command_Click;
+            RateMenu.Items.Add(mi);
+        }
+    }
+
     /// <summary>Menu entries tagged "key:<command>" show that command's current key.</summary>
     static void ShowMenuKeys(ItemCollection items)
     {
@@ -292,6 +311,7 @@ public partial class MainWindow : Window
             case "moment": AddMoment(); return;
             case "moment:remove": RemoveNearestMoment(); return;
             case "tournament": StartTournament(); return;
+            case "tournament:tags": StartTournament(TournamentMode.Tags); return;
             case "move": _library?.ToggleMoveOnRate(); return;
             case "import": ImportFolderTags(); return;
             case "reorganize": Reorganize(); return;

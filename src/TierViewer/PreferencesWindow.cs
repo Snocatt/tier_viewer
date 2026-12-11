@@ -13,7 +13,8 @@ namespace TierViewer;
 public sealed class PreferencesWindow : Window
 {
     readonly Library? _library;
-    readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong);
+    readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong),
+        _skim = Num(Settings.Current.SkimSeconds);
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
     readonly Dictionary<int, TextBox> _tierNames = new();
     readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
@@ -46,6 +47,7 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Heading("Playback"));
         body.Children.Add(Row("Arrow keys ← →", _seek, "seconds"));
         body.Children.Add(Row("Shift + arrow keys", _seekLong, "seconds"));
+        body.Children.Add(Row("Quick skim shows", _skim, "seconds at 5 points of each file"));
         body.Children.Add(Spaced(_resume));
 
         body.Children.Add(Heading("Tiers and tags"));
@@ -164,7 +166,7 @@ public sealed class PreferencesWindow : Window
 
     void Save()
     {
-        if (!TryNum(_seek, out var seek) || !TryNum(_seekLong, out var seekLong))
+        if (!TryNum(_seek, out var seek) || !TryNum(_seekLong, out var seekLong) || !TryNum(_skim, out var skim))
         {
             _error.Text = "Seek steps must be numbers above 0.";
             return;
@@ -179,6 +181,7 @@ public sealed class PreferencesWindow : Window
         var s = Settings.Current;
         s.SeekStep = seek;
         s.SeekStepLong = seekLong;
+        s.SkimSeconds = skim;
         s.Resume = _resume.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
 

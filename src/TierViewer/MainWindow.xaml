@@ -80,6 +80,8 @@
                         <MenuItem Header="Previous frame" InputGestureText="," Click="FramePrev_Click" />
                         <MenuItem Header="Next frame" InputGestureText="." Click="FrameNext_Click" />
                         <Separator />
+                        <MenuItem x:Name="UnratedMenu" Header="Unrated only (rating moves on)" InputGestureText="U" Click="UnratedMenu_Click" />
+                        <MenuItem x:Name="SkimMenu" Header="Quick skim" InputGestureText="k" Click="SkimMenu_Click" />
                         <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Click="RandomMenu_Click" />
                         <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Click="Repeat_Click" />
                         <MenuItem Header="Fullscreen" InputGestureText="f" Click="Fullscreen_Click" />
@@ -188,6 +190,16 @@
                                 Visibility="Collapsed">
                             <TextBlock x:Name="TierBadgeText" FontWeight="Bold" FontSize="15" Foreground="{StaticResource BgBrush}" />
                         </Border>
+                            <Border x:Name="SkimBadge" Background="#1F3A3A" CornerRadius="4" DockPanel.Dock="Right" Margin="0,0,10,0" Padding="8,2"
+                                    VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="SkimBadge_Click"
+                                    ToolTip="Quick skim: a few seconds at 5 points of each file (k to stop)">
+                                <TextBlock x:Name="SkimText" Text="Skim" Foreground="#5FD7D7" VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="UnratedBadge" Background="#3A2440" CornerRadius="4" DockPanel.Dock="Right" Margin="0,0,10,0" Padding="8,2"
+                                    VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="UnratedBadge_Click"
+                                    ToolTip="Playing unrated files only. Rating one moves to the next (U to stop)">
+                                <TextBlock x:Name="UnratedText" Text="Unrated only" Foreground="#E08AF0" VerticalAlignment="Center" />
+                            </Border>
                             <Border x:Name="ScopeBadge" Background="#3B3520" CornerRadius="4" DockPanel.Dock="Right" Margin="0,0,10,0" Padding="8,2,2,2"
                                     VerticalAlignment="Center" Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal">

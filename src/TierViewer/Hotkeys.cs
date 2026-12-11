@@ -25,6 +25,8 @@ public static class Hotkeys
         new("frame:next", "Next frame (pauses)", new[] { "." }),
         new("next", "Next item", new[] { "n", ">" }),
         new("prev", "Previous item", new[] { "p", "<" }),
+        new("unrated", "Unrated only on / off (rating advances to the next)", new[] { "U" }),
+        new("skim", "Quick skim on / off", new[] { "k" }),
         new("random", "Random mode on / off", new[] { "r" }),
         new("repeat", "Repeat: off / all / group / one file", new[] { "l" }),
         new("fullscreen", "Fullscreen on / off", new[] { "f" }),

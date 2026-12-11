@@ -16,6 +16,9 @@ public sealed class Settings
 {
     public double SeekStep { get; set; } = 5;
     public double SeekStepLong { get; set; } = 60;
+
+    /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
+    public double SkimSeconds { get; set; } = 4;
     /// <summary>Continue a file where it was left. Off by default.</summary>
     public bool Resume { get; set; }
     [JsonConverter(typeof(JsonStringEnumConverter))]

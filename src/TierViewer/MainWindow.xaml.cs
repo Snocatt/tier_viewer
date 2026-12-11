@@ -58,7 +58,7 @@ public partial class MainWindow : Window
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
 
-        _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); };
+        _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); SkimTick(); };
         _overlayTimer.Tick += (_, _) => OverlayTick();
         SizeChanged += (_, _) => { if (_fullscreen) Dispatcher.BeginInvoke(PlaceOverlay, DispatcherPriority.Loaded); };
         // Slider marks clicks handled once it has moved, so listen to handled events too.
@@ -230,6 +230,8 @@ public partial class MainWindow : Window
             case "next": Step(+1); return;
             case "prev": Step(-1); return;
             case "random": SetRandom(!_random); return;
+            case "unrated": SetUnratedOnly(!_unratedOnly); return;
+            case "skim": SetSkim(!_skim); return;
             case "repeat": CycleRepeat(); return;
             case "view": Playlist.CycleView(); return;
             case "undo":
@@ -258,6 +260,7 @@ public partial class MainWindow : Window
 
         if (cmd == "rate:clear") _library.Rate(item, null);
         else if (cmd.StartsWith("rate:")) _library.Rate(item, int.Parse(cmd[5..]));
+        if (cmd.StartsWith("rate:") && cmd != "rate:clear") AfterRating(item);
         else if (cmd.StartsWith("tag:")) _library.ToggleTag(item, cmd[4..]);
         else if (cmd == "addtag") PromptTag(item);
         else if (cmd == "remove") RemoveItem(item, trash: false);
@@ -478,6 +481,7 @@ public partial class MainWindow : Window
         double? start = Settings.Current.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
+        ResetSkim();
         _timePos = 0;
         _duration = item.Duration?.TotalSeconds ?? 0;
         _videoW = _videoH = _fps = null;
@@ -504,6 +508,12 @@ public partial class MainWindow : Window
 
     /// <summary>Items n/p, random and end-of-file may land on: the selection, and in group repeat only the current group.</summary>
     Func<MediaItem, bool> Playable()
+    {
+        var inner = PlayableBase();
+        return _unratedOnly ? i => inner(i) && (i.Stars == null || i == _current) : inner;
+    }
+
+    Func<MediaItem, bool> PlayableBase()
     {
         if (_repeat == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } group)
             return i => group.Items.Contains(i) && Playlist.InScope(i);
@@ -697,6 +707,7 @@ public partial class MainWindow : Window
             switch (name)
             {
                 case "pause":
+                    _paused = value is true;
                     PlayPauseButton.Content = value is true ? "" : "";
                     return;
                 case "volume" when value is double v:

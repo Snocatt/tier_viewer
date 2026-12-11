@@ -66,6 +66,12 @@ public partial class MainWindow
         new DuplicatesWindow(_library, item => RemoveItem(item, trash: true)) { Owner = this }.ShowDialog();
     }
 
+    void RenameTier_Click(object sender, RoutedEventArgs e)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new RenameWindow(_library) { Owner = this }.ShowDialog();
+    }
+
     void Stats_Click(object sender, RoutedEventArgs e)
     {
         if (_library == null) { Osd("Open a folder first"); return; }

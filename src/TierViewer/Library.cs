@@ -129,6 +129,7 @@ public sealed class Library
     sealed record BatchUndo(List<Move> Moves, Dictionary<string, Entry?> Prevs, TagDb? DestDb, List<string> DestKeys)
     {
         public DateTime When { get; } = DateTime.Now;
+        public string What { get; init; } = "Reorganize";
     }
 
     /// <summary>One line of the change history.</summary>
@@ -143,7 +144,7 @@ public sealed class Library
     public List<Change> History() => _undo.AsEnumerable().Reverse().Select(r => r switch
     {
         EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
-        BatchUndo b => new Change(b.When, $"Reorganize: {b.Moves.Count} files moved"),
+        BatchUndo b => new Change(b.When, $"{b.What}: {b.Moves.Count} files"),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
 
@@ -170,6 +171,54 @@ public sealed class Library
         public bool Done;
         public string? NewKey;
         public int Tries;
+        /// <summary>Rename while moving (null keeps the name).</summary>
+        public string? NewName;
+    }
+
+    // ---------------- tier in file names ----------------
+
+    static readonly System.Text.RegularExpressions.Regex TierPrefix = new(@"^\[[^\]\[]{1,16}\]\s*");
+
+    /// <summary>"[S] name.mp4" for a rated file, "name.mp4" without a tier. Replaces a tier prefix already there.</summary>
+    public static string NameWithTier(MediaItem item, bool withTier)
+    {
+        var name = Path.GetFileName(item.FullPath);
+        var m = TierPrefix.Match(name);
+        if (m.Success)
+        {
+            var inside = m.Value.Trim().Trim('[', ']');
+            if (Config.Tiers.Any(t => string.Equals(t.Label, inside, StringComparison.OrdinalIgnoreCase)
+                                   || string.Equals(Config.DefaultLabel(t.Stars), inside, StringComparison.OrdinalIgnoreCase)))
+                name = name[m.Length..];
+        }
+        var tier = item.Stars is { } s ? Config.ByStars(s) : null;
+        return withTier && tier != null ? $"[{tier.Label}] {name}" : name;
+    }
+
+    /// <summary>Rename files (same folder). Undo with u; files that are playing are renamed once playback leaves them.</summary>
+    public void RunRename(List<(MediaItem Item, string NewName)> renames, bool withTier)
+    {
+        var moves = renames.Select(r => new Move
+        {
+            Item = r.Item, From = r.Item.FullPath, ToDir = Path.GetDirectoryName(r.Item.FullPath)!, Db = Db, NewName = r.NewName,
+        }).ToList();
+        int waiting = 0, failed = 0;
+        foreach (var m in moves)
+        {
+            if (m.Item == Playing) { _pending.Add(m); waiting++; continue; }
+            if (!DoMove(m, out _)) failed++;
+        }
+        PushUndo(new BatchUndo(moves, new Dictionary<string, Entry?>(), null, new List<string>())
+        {
+            What = withTier ? "Tier in file names" : "Tier removed from file names",
+        });
+        foreach (var i in Items) Refresh(i);
+        MirrorToCentral();
+        Save();
+        Say($"Renamed {moves.Count - waiting - failed} files" +
+            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
+            (failed > 0 ? $", {failed} failed (locked)" : ""));
+        Changed?.Invoke();
     }
 
     void PushUndo(object rec)
@@ -399,7 +448,7 @@ public sealed class Library
             rec.DestDb.Save();
         }
         foreach (var item in Items) Refresh(item);
-        Say($"Reorganize undone: {restored} files moved back" +
+        Say($"{rec.What} undone: {restored} files restored" +
             (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} could not be moved (locked)" : ""));
         Changed?.Invoke();
@@ -442,7 +491,7 @@ public sealed class Library
         try
         {
             Directory.CreateDirectory(m.ToDir);
-            var dest = UniqueDest(m.ToDir, Path.GetFileName(m.From));
+            var dest = UniqueDest(m.ToDir, m.NewName ?? Path.GetFileName(m.From));
             var oldKey = m.Item.Key;
             File.Move(m.From, dest);
             m.To = dest;

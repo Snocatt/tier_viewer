@@ -191,6 +191,16 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The play / pause key works everywhere (not just in the video), except while typing.</summary>
+    void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
+        var key = Hotkeys.Name(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
+        if (key == null || !_keyMap.TryGetValue(key, out var cmd) || cmd != "pause") return;
+        RunCommand(cmd); // before a focused list or button takes the key
+        e.Handled = true;
+    }
+
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
         // Typing into a text box is not a command.
@@ -825,6 +835,7 @@ public partial class MainWindow : Window
         var overlay = new FullscreenOverlay(this);
         // Keys pressed while a control in the overlay has focus still reach the shortcuts.
         overlay.KeyDown += Window_KeyDown;
+        overlay.PreviewKeyDown += Window_PreviewKeyDown;
         overlay.MouseMove += (_, _) => _lastActivity = DateTime.Now;
         return overlay;
     }
@@ -1021,6 +1032,7 @@ public partial class MainWindow : Window
             ShowInTaskbar = false,
         };
         _playlistWindow.KeyDown += Window_KeyDown;
+        _playlistWindow.PreviewKeyDown += Window_PreviewKeyDown;
         _playlistWindow.Closing += (_, _) => { if (_playlistWindow != null) Attach(fromClose: true); };
         Playlist.IsDetached = true;
         PlaylistToggle.IsChecked = true;

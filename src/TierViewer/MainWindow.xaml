@@ -5,7 +5,7 @@
         xmlns:local="clr-namespace:TierViewer"
         Title="TierViewer" Width="1400" Height="860" Background="{StaticResource BgBrush}" Icon="TierViewer.ico"
         Foreground="{StaticResource TextBrush}"
-        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop" KeyDown="Window_KeyDown">
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop" KeyDown="Window_KeyDown" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
         <!-- Segmented tier filter buttons (S A B C D Unrated); Foreground is set from code. -->
         <Style x:Key="SegmentButton" TargetType="ToggleButton">

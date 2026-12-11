@@ -62,7 +62,7 @@
             <DockPanel>
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
-                <Menu VerticalAlignment="Center" FontSize="14">
+                <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14">
                     <MenuItem Header="_File" SubmenuOpened="FileMenu_Opened">
                         <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
                         <MenuItem x:Name="RecentMenu" Header="Open recent" />
@@ -70,21 +70,21 @@
                         <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />
                     </MenuItem>
                     <MenuItem Header="_Playback">
-                        <MenuItem Header="Play / Pause" InputGestureText="Space" Click="PlayPause_Click" />
-                        <MenuItem Header="Next" InputGestureText="n" Click="Next_Click" />
-                        <MenuItem Header="Previous" InputGestureText="p" Click="Prev_Click" />
+                        <MenuItem Header="Play / Pause" InputGestureText="Space" Tag="key:pause" Click="PlayPause_Click" />
+                        <MenuItem Header="Next" InputGestureText="n" Tag="key:next" Click="Next_Click" />
+                        <MenuItem Header="Previous" InputGestureText="p" Tag="key:prev" Click="Prev_Click" />
                         <Separator />
-                        <MenuItem Header="Slower" InputGestureText="[" Click="Slower_Click" />
-                        <MenuItem Header="Faster" InputGestureText="]" Click="Faster_Click" />
-                        <MenuItem Header="Normal speed" InputGestureText="Backspace" Click="SpeedButton_Click" />
-                        <MenuItem Header="Previous frame" InputGestureText="," Click="FramePrev_Click" />
-                        <MenuItem Header="Next frame" InputGestureText="." Click="FrameNext_Click" />
+                        <MenuItem Header="Slower" InputGestureText="[" Tag="key:speed:down" Click="Slower_Click" />
+                        <MenuItem Header="Faster" InputGestureText="]" Tag="key:speed:up" Click="Faster_Click" />
+                        <MenuItem Header="Normal speed" InputGestureText="Backspace" Tag="key:speed:reset" Click="SpeedButton_Click" />
+                        <MenuItem Header="Previous frame" InputGestureText="," Tag="key:frame:prev" Click="FramePrev_Click" />
+                        <MenuItem Header="Next frame" InputGestureText="." Tag="key:frame:next" Click="FrameNext_Click" />
                         <Separator />
-                        <MenuItem x:Name="UnratedMenu" Header="Unrated only (rating moves on)" InputGestureText="U" Click="UnratedMenu_Click" />
-                        <MenuItem x:Name="SkimMenu" Header="Quick skim" InputGestureText="k" Click="SkimMenu_Click" />
-                        <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Click="RandomMenu_Click" />
-                        <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Click="Repeat_Click" />
-                        <MenuItem Header="Fullscreen" InputGestureText="f" Click="Fullscreen_Click" />
+                        <MenuItem x:Name="UnratedMenu" Header="Unrated only (rating moves on)" InputGestureText="U" Tag="key:unrated" Click="UnratedMenu_Click" />
+                        <MenuItem x:Name="SkimMenu" Header="Quick skim" InputGestureText="k" Tag="key:skim" Click="SkimMenu_Click" />
+                        <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Tag="key:random" Click="RandomMenu_Click" />
+                        <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Tag="key:repeat" Click="Repeat_Click" />
+                        <MenuItem Header="Fullscreen" InputGestureText="f" Tag="key:fullscreen" Click="Fullscreen_Click" />
                     </MenuItem>
                     <MenuItem Header="_Audio" SubmenuOpened="AudioMenu_Opened">
                         <MenuItem Header="(no file)" IsEnabled="False" />
@@ -93,33 +93,33 @@
                         <MenuItem Header="(no file)" IsEnabled="False" />
                     </MenuItem>
                     <MenuItem Header="_Tiers">
-                        <MenuItem Header="Undo" InputGestureText="u" Click="Undo_Click" />
-                        <MenuItem Header="Redo" InputGestureText="Ctrl+Y" Click="Redo_Click" />
-                        <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Click="History_Click" />
+                        <MenuItem Header="Undo" InputGestureText="u" Tag="key:undo" Click="Undo_Click" />
+                        <MenuItem Header="Redo" InputGestureText="Ctrl+Y" Tag="key:redo" Click="Redo_Click" />
+                        <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Tag="key:history" Click="History_Click" />
                         <Separator />
-                        <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
+                        <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Tag="key:reorganize" Click="Reorganize_Click" />
                         <MenuItem Header="Manage tags…" Click="TagManager_Click" />
-                        <MenuItem Header="Tournament…" InputGestureText="T" Click="Tournament_Click" />
+                        <MenuItem Header="Tournament…" InputGestureText="T" Tag="key:tournament" Click="Tournament_Click" />
                         <MenuItem Header="Tier in file names…" Click="RenameTier_Click" />
                         <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
-                        <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"
+                        <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M" Tag="key:move"
                                   Click="MoveToggle_Click" />
-                        <MenuItem Header="Folder names to tags..." InputGestureText="I" Click="ImportTags_Click" />
+                        <MenuItem Header="Folder names to tags..." InputGestureText="I" Tag="key:import" Click="ImportTags_Click" />
                         <Separator />
                         <MenuItem Header="Play everything" Click="ClearScope_Click" />
-                        <MenuItem Header="Switch list view" InputGestureText="v" Click="CycleView_Click" />
+                        <MenuItem Header="Switch list view" InputGestureText="v" Tag="key:view" Click="CycleView_Click" />
                     </MenuItem>
                     <MenuItem Header="T_ools">
-                        <MenuItem Header="Dashboard…" InputGestureText="D" Click="Dashboard_Click" />
+                        <MenuItem Header="Dashboard…" InputGestureText="D" Tag="key:dashboard" Click="Dashboard_Click" />
                         <MenuItem Header="Statistics…" Click="Stats_Click" />
                         <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
-                        <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Click="Preferences_Click" />
+                        <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Tag="key:prefs" Click="Preferences_Click" />
                         <Separator />
-                        <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Click="ResetSettings_Click" />
-                        <MenuItem Header="Search the list" InputGestureText="/" Click="Search_Click" />
+                        <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Tag="key:reset" Click="ResetSettings_Click" />
+                        <MenuItem Header="Search the list" InputGestureText="/" Tag="key:search" Click="Search_Click" />
                     </MenuItem>
                     <MenuItem Header="_Help">
-                        <MenuItem Header="Keyboard shortcuts" Click="Shortcuts_Click" />
+                        <MenuItem Header="Keyboard shortcuts…" InputGestureText="F1" Tag="key:shortcuts" Click="Shortcuts_Click" />
                         <MenuItem Header="About TierViewer" Click="About_Click" />
                     </MenuItem>
                 </Menu>

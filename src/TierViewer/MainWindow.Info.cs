@@ -139,9 +139,10 @@ public partial class MainWindow
     void PromptTag(MediaItem item)
     {
         if (_library == null) return;
-        if (!InfoPanel.IsVisible)
+        if (!InfoPanel.IsVisible || item != _current)
         {
-            // Info area hidden (e.g. fullscreen without the controller): use the dialog.
+            // Info area hidden (e.g. fullscreen without the controller), or a file other than the
+            // one playing (from the list menu): use the dialog.
             var text = Dialogs.AskTag(this, item.Name, _library.TagCounts(), item.Tags);
             if (!string.IsNullOrWhiteSpace(text)) _library.AddTags(item, text);
             return;

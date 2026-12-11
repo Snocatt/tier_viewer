@@ -19,11 +19,9 @@ public sealed class PreferencesWindow : Window
     readonly Dictionary<int, TextBox> _tierNames = new();
     readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
     readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
-    readonly Dictionary<string, List<string>> _keys = new();
-    readonly Dictionary<string, TextBlock> _keyLabels = new();
-    readonly TextBlock _conflicts = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
-    StackPanel _shortcutRows = new();
+    /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
+    public bool ShortcutsChanged { get; private set; }
 
     public PreferencesWindow(Library? library)
     {
@@ -39,8 +37,6 @@ public sealed class PreferencesWindow : Window
         _move.IsChecked = library?.Db.MoveOnRate == true;
         _move.IsEnabled = library != null;
         if (library == null) _move.ToolTip = "Open a library first";
-
-        foreach (var c in Hotkeys.All()) _keys[c.Id] = Hotkeys.KeysFor(c).ToList();
 
         var body = new StackPanel { Margin = new Thickness(18, 8, 18, 18) };
 
@@ -70,17 +66,10 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Spaced(_move));
 
         body.Children.Add(Heading("Shortcuts"));
-        body.Children.Add(Note("Click a shortcut, then press the new key. Backspace clears it. Each command can have up to three keys."));
-        body.Children.Add(_shortcutRows);
-        body.Children.Add(_conflicts);
-        var resetKeys = new Button { Content = "Restore default shortcuts", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-        resetKeys.Click += (_, _) =>
-        {
-            foreach (var c in Hotkeys.All()) _keys[c.Id] = c.DefaultKeys.ToList();
-            BuildShortcutRows();
-        };
-        body.Children.Add(resetKeys);
-        BuildShortcutRows();
+        body.Children.Add(Note("Every shortcut, by category, with search. Changes there are saved at once."));
+        var openKeys = new Button { Content = "Keyboard shortcuts…   (F1)", HorizontalAlignment = HorizontalAlignment.Left };
+        openKeys.Click += (_, _) => new ShortcutsWindow(() => ShortcutsChanged = true) { Owner = this }.ShowDialog();
+        body.Children.Add(openKeys);
 
         var save = new Button { Content = "Save", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
@@ -97,70 +86,6 @@ public sealed class PreferencesWindow : Window
         root.Children.Add(footer);
         root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = root;
-    }
-
-    // ---------------- shortcuts ----------------
-
-    void BuildShortcutRows()
-    {
-        _shortcutRows.Children.Clear();
-        _keyLabels.Clear();
-        foreach (var c in Hotkeys.All().Where(c => !c.Id.StartsWith("tag:"))) // quick-tag keys are set above
-        {
-            var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            _keyLabels[c.Id] = label;
-            var field = new Border
-            {
-                Width = 200, Padding = new Thickness(8, 4, 8, 4), CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Focusable = true,
-                Background = (Brush)Application.Current.FindResource("CardBrush"),
-                BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"),
-                Child = label, ToolTip = "Click, then press a key. Backspace clears.",
-            };
-            var accent = (Brush)Application.Current.FindResource("AccentBrush");
-            var normal = field.BorderBrush;
-            field.MouseLeftButtonDown += (_, e) => { field.Focus(); e.Handled = true; };
-            field.GotKeyboardFocus += (_, _) => field.BorderBrush = accent;
-            field.LostKeyboardFocus += (_, _) => field.BorderBrush = normal;
-            field.PreviewKeyDown += (_, e) => { CaptureKey(c.Id, e); };
-
-            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            DockPanel.SetDock(field, Dock.Right);
-            row.Children.Add(field);
-            row.Children.Add(new TextBlock { Text = c.Name, VerticalAlignment = VerticalAlignment.Center });
-            _shortcutRows.Children.Add(row);
-        }
-        UpdateKeyLabels();
-    }
-
-    void CaptureKey(string id, KeyEventArgs e)
-    {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key == Key.Tab) return; // keep Tab for moving between fields
-        e.Handled = true;
-        var list = _keys[id];
-        if (key is Key.Back or Key.Delete && Keyboard.Modifiers == ModifierKeys.None) list.Clear();
-        else if (Hotkeys.Names(e).FirstOrDefault() is { } name && !list.Contains(name))
-        {
-            if (list.Count >= 3) list.RemoveAt(0);
-            list.Add(name);
-        }
-        UpdateKeyLabels();
-    }
-
-    void UpdateKeyLabels()
-    {
-        foreach (var (id, label) in _keyLabels)
-        {
-            var keys = _keys[id];
-            label.Text = keys.Count == 0 ? "—" : string.Join("   ", keys.Select(Hotkeys.Display));
-        }
-        var names = Hotkeys.All().ToDictionary(c => c.Id, c => c.Name);
-        var clashes = _keys.SelectMany(kv => kv.Value.Select(k => (Key: k, Id: kv.Key)))
-            .GroupBy(x => x.Key).Where(g => g.Count() > 1)
-            .Select(g => $"{Hotkeys.Display(g.Key)}: {string.Join(", ", g.Select(x => names.GetValueOrDefault(x.Id, x.Id)))}")
-            .ToList();
-        _conflicts.Text = clashes.Count == 0 ? "" : "Same key used twice (only the first one will work):\n" + string.Join("\n", clashes);
     }
 
     // ---------------- save ----------------
@@ -195,14 +120,7 @@ public sealed class PreferencesWindow : Window
         }
         s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));
 
-        // Store only shortcuts that differ from the defaults. Tag commands follow the new tag keys,
-        // so changes to them are kept only for tags that still exist.
         Config.Apply(s);
-        var commands = Hotkeys.All();
-        s.Hotkeys.Clear();
-        foreach (var c in commands)
-            if (_keys.TryGetValue(c.Id, out var keys) && !keys.SequenceEqual(c.DefaultKeys) && !c.Id.StartsWith("tag:"))
-                s.Hotkeys[c.Id] = keys.ToList();
         s.Save();
 
         if (_library != null && _library.Db.MoveOnRate != (_move.IsChecked == true)) _library.ToggleMoveOnRate();

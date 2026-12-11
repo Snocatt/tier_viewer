@@ -57,7 +57,11 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;
-        Playlist.ItemCommand += (items, cmd) => { if (items.Count == 1) RunCommand(cmd, items[0]); else RunOnMany(items, cmd); };
+        Playlist.ItemCommand += (items, cmd) =>
+        {
+            if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);
+            else RunOnMany(items, cmd);
+        };
 
         _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); SkimTick(); };
         _overlayTimer.Tick += (_, _) => OverlayTick();
@@ -120,9 +124,20 @@ public partial class MainWindow : Window
     Dictionary<string, string> _keyMap = new();
     readonly HashSet<string> _boundKeys = new(StringComparer.Ordinal);
 
+    /// <summary>Menu entries tagged "key:<command>" show that command's current key.</summary>
+    static void ShowMenuKeys(ItemCollection items)
+    {
+        foreach (var mi in items.OfType<MenuItem>())
+        {
+            if (mi.Tag is string tag && tag.StartsWith("key:")) mi.InputGestureText = Hotkeys.FirstKey(tag[4..]);
+            ShowMenuKeys(mi.Items);
+        }
+    }
+
     /// <summary>(Re)bind every shortcut from the preferences, in mpv and for the window.</summary>
     void ApplyHotkeys()
     {
+        ShowMenuKeys(MainMenu.Items);
         _keyMap = Hotkeys.Map();
         if (_mpv == null) return;
         foreach (var old in _boundKeys.Where(k => !_keyMap.ContainsKey(k)).ToList())
@@ -286,6 +301,7 @@ public partial class MainWindow : Window
             case "selectall": Playlist.SelectAll(); return;
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
+            case "shortcuts": ShowShortcuts(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;
             case "speed:up": StepSpeed(+1); return;
             case "speed:down": StepSpeed(-1); return;
@@ -319,6 +335,9 @@ public partial class MainWindow : Window
         else if (cmd == "trash") RemoveItem(item, trash: true);
     }
 
+    /// <summary>Commands only the list menu sends; they always go through <see cref="RunOnMany"/>.</summary>
+    static bool IsListOnlyCommand(string cmd) => cmd is "hold" or "unhold" || cmd.StartsWith("untag:");
+
     static bool IsItemCommand(string cmd) =>
         cmd.StartsWith("rate:") || cmd.StartsWith("tag:") || cmd is "addtag" or "remove" or "trash";
 
@@ -329,6 +348,14 @@ public partial class MainWindow : Window
         var lib = _library;
         switch (cmd)
         {
+            case "hold":
+                var free = items.Where(i => !PlaylistView.WordMatches(i, "held")).ToList();
+                if (free.Count > 0) lib.MoveToFolder(free, HoldDir!, "Moved to hold folder");
+                return;
+            case "unhold":
+                foreach (var g in items.Where(i => PlaylistView.WordMatches(i, "held")).GroupBy(lib.HomeFolder))
+                    lib.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
+                return;
             case "remove": RemoveItems(items, trash: false); return;
             case "trash":
                 if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", "TierViewer",
@@ -339,6 +366,16 @@ public partial class MainWindow : Window
                 var text = Dialogs.AskTag(this, $"{items.Count} files", lib.TagCounts(), Array.Empty<string>());
                 if (!string.IsNullOrWhiteSpace(text)) lib.Batch("Add tag", () => { foreach (var i in items) lib.AddTags(i, text); });
                 return;
+        }
+        if (cmd.StartsWith("untag:"))
+        {
+            var tag = cmd[6..];
+            lib.Batch("Remove tag " + tag, () =>
+            {
+                foreach (var i in items)
+                    if (i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag))) lib.ToggleTag(i, tag);
+            });
+            return;
         }
         if (cmd.StartsWith("tag:"))
         {
@@ -1071,7 +1108,7 @@ public partial class MainWindow : Window
     void OpenPreferences()
     {
         var dlg = new PreferencesWindow(_library) { Owner = this };
-        if (dlg.ShowDialog() != true) return;
+        if (dlg.ShowDialog() != true) { if (dlg.ShortcutsChanged) ApplyHotkeys(); return; }
         Config.Apply(Settings.Current);
         ApplyHotkeys();
         _library?.RefreshAll();
@@ -1089,19 +1126,12 @@ public partial class MainWindow : Window
         try { _mpv?.Command("cycle", property); } catch (InvalidOperationException) { }
     }
 
-    void Shortcuts_Click(object sender, RoutedEventArgs e)
+    void Shortcuts_Click(object sender, RoutedEventArgs e) => ShowShortcuts();
+
+    /// <summary>Help → Keyboard shortcuts (F1): see and change every shortcut; changes apply at once.</summary>
+    void ShowShortcuts()
     {
-        var tags = string.Join("  ", Config.TagKeys.Select(k => $"{k.Key} {k.Tag}"));
-        MessageBox.Show(this,
-            $"1–5  rate (best = {Config.MaxStars})      0 or `  clear rating\n" +
-            $"Tags:  {tags}\n" +
-            "t  add a tag      u  undo\n" +
-            "n / p  next / previous      Space  play / pause\n" +
-            "r  random      v  switch list view      /  search the list\n" +
-            "R  reorganize into tier folders      M  auto-move after rating\n" +
-            "I  folder names to tags      f  fullscreen      Ctrl+R  reset player settings\n\n" +
-            "List: double-click a group header to play only it, Ctrl+click to add more groups.",
-            "Keyboard shortcuts", MessageBoxButton.OK, MessageBoxImage.None);
+        new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }) { Owner = this }.ShowDialog();
     }
 
     void About_Click(object sender, RoutedEventArgs e) =>

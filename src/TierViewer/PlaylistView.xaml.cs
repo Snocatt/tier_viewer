@@ -672,70 +672,209 @@ public partial class PlaylistView : UserControl
     {
         var menu = List.ContextMenu!;
         menu.Items.Clear();
+        if (_library == null) { e.Handled = true; return; }
         var row = RowAt(e.OriginalSource);
-        if (row == null || _library == null) { e.Handled = true; return; }
+        if (row == null) { BuildListMenu(menu); return; }
         // Right-click inside a multi-selection acts on all of it; elsewhere it picks the row.
         var many = row.Item != null && List.SelectedItems.Contains(row) ? SelectedFiles() : new();
         if (many.Count < 2) { List.SelectedItem = row; many.Clear(); }
+        if (row.IsHeader) BuildGroupMenu(menu, row);
+        else BuildFileMenu(menu, many.Count > 1 ? many : new List<MediaItem> { row.Item! });
+    }
 
-        if (row.IsHeader)
-        {
-            bool alone = Scope.Count == 1 && Scope.ContainsKey(row.GroupId!);
-            menu.Items.Add(MenuItem(alone ? "Play everything" : "Play only this group", () => SetScopeOnly(row)));
-            menu.Items.Add(MenuItem(Scope.ContainsKey(row.GroupId!) ? "Remove from playing groups" : "Add to playing groups (Ctrl+click)",
-                () => ToggleScope(row)));
-            if (Scope.Count > 0 && !alone) menu.Items.Add(MenuItem("Play everything", ClearScope));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(MenuItem("Hide this group", () => Hide(row)));
-            menu.Items.Add(MenuItem(row.Folded ? "Unfold" : "Fold", () =>
-            {
-                if (!_folded.Remove(row.GroupId!)) _folded.Add(row.GroupId!);
-                Rebuild();
-            }));
-            return;
-        }
+    /// <summary>Menu for one file or several selected files.</summary>
+    void BuildFileMenu(ContextMenu menu, List<MediaItem> items)
+    {
+        bool many = items.Count > 1;
+        var item = items[0];
+        void Run(string cmd) => ItemCommand?.Invoke(items, cmd);
 
-        var item = row.Item!;
-        IReadOnlyList<MediaItem> targets = many.Count > 1 ? many : new[] { item };
-        if (many.Count > 1) { menu.Items.Add(new MenuItem { Header = $"{many.Count} files selected", IsEnabled = false }); menu.Items.Add(new Separator()); }
-        menu.Items.Add(MenuItem("Play", () => PlayRequested?.Invoke(item)));
+        menu.Items.Add(Title(many ? $"{items.Count} files selected" : item.Name));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem(many ? "Play the first one" : "Play", () => PlayRequested?.Invoke(item), Glyph.Play, "Enter"));
         menu.Items.Add(new Separator());
 
-        var rate = new MenuItem { Header = "Rate" };
+        menu.Items.Add(RateMenu(many ? $"Rate {items.Count} files" : "Rate", items, Run));
+        menu.Items.Add(MenuItem("One tier up", () => Run("rate:up"), Glyph.Up, KeyOf("rate:up")));
+        menu.Items.Add(MenuItem("One tier down", () => Run("rate:down"), Glyph.Down, KeyOf("rate:down")));
+        menu.Items.Add(new Separator());
+
+        var tags = Sub("Tags", Glyph.Tag);
+        foreach (var tag in _library!.Db.KnownTags())
+        {
+            var mi = MenuItem(tag, () => Run("tag:" + tag), Glyph.Tag, KeyOf("tag:" + tag));
+            mi.IsChecked = items.All(i => HasTag(i, tag));
+            tags.Items.Add(mi);
+        }
+        if (tags.Items.Count > 0) tags.Items.Add(new Separator());
+        tags.Items.Add(MenuItem("Add tag…", () => Run("addtag"), Glyph.Add, KeyOf("addtag")));
+        menu.Items.Add(tags);
+        var present = items.SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+        if (present.Count > 0)
+        {
+            var remove = Sub("Remove tag", Glyph.Clear);
+            foreach (var tag in present)
+                remove.Items.Add(MenuItem(many ? $"{tag}   ({items.Count(i => HasTag(i, tag))})" : tag, () => Run("untag:" + tag), Glyph.Tag));
+            menu.Items.Add(remove);
+        }
+        menu.Items.Add(new Separator());
+
+        bool anyHeld = items.Any(i => WordMatches(i, "held")), anyFree = items.Any(i => !WordMatches(i, "held"));
+        if (anyFree) menu.Items.Add(MenuItem($"Move to the hold folder ({Settings.Current.HoldFolder})", () => Run("hold"), Glyph.Folder));
+        if (anyHeld) menu.Items.Add(MenuItem("Return from the hold folder", () => Run("unhold"), Glyph.Back));
+        menu.Items.Add(MenuItem(many ? "Copy paths" : "Copy path", () =>
+        {
+            try { Clipboard.SetText(string.Join(Environment.NewLine, items.Select(i => i.FullPath))); } catch { }
+        }, Glyph.Copy));
+        menu.Items.Add(MenuItem("Show in Explorer", () =>
+            Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Remove from the list", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
+        menu.Items.Add(MenuItem("Move to the Recycle Bin", () => Run("trash"), Glyph.Delete, KeyOf("trash")));
+    }
+
+    /// <summary>Menu for a group header (a tier, folder or tag).</summary>
+    void BuildGroupMenu(ContextMenu menu, Row row)
+    {
+        var id = row.GroupId!;
+        var files = BuildGroups().FirstOrDefault(g => g.Id == id)?.Items.Where(Matches).ToList() ?? new();
+        bool alone = Scope.Count == 1 && Scope.ContainsKey(id);
+
+        menu.Items.Add(Title($"{row.Label}   {row.Count}"));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem(alone ? "Play everything" : "Play only this group", () => SetScopeOnly(row), Glyph.Play, "Double-click"));
+        menu.Items.Add(MenuItem(Scope.ContainsKey(id) ? "Remove from playing groups" : "Add to playing groups",
+            () => ToggleScope(row), Scope.ContainsKey(id) ? Glyph.Remove : Glyph.Add, "Ctrl+Click"));
+        if (Scope.Count > 0 && !alone) menu.Items.Add(MenuItem("Play everything", ClearScope, Glyph.List));
+        menu.Items.Add(new Separator());
+
+        menu.Items.Add(MenuItem($"Select all files in this group ({files.Count})", () => SelectGroup(id), Glyph.SelectAll));
+        if (files.Count > 0) menu.Items.Add(RateMenu($"Rate all in this group ({files.Count})", files, cmd => ItemCommand?.Invoke(files, cmd)));
+        menu.Items.Add(new Separator());
+
+        menu.Items.Add(MenuItem(row.Folded ? "Unfold" : "Fold", () =>
+        {
+            if (!_folded.Remove(id)) _folded.Add(id);
+            Rebuild();
+        }, row.Folded ? Glyph.Down : Glyph.Up, row.Folded ? "→" : "←"));
+        AddFoldAll(menu);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Hide this group", () => Hide(row), Glyph.Hide));
+        AddHiddenMenu(menu);
+    }
+
+    /// <summary>Menu for the empty part of the list.</summary>
+    void BuildListMenu(ContextMenu menu)
+    {
+        menu.Items.Add(MenuItem("Select all", SelectAll, Glyph.SelectAll, KeyOf("selectall")));
+        AddFoldAll(menu);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Switch view (tiers / folders / tags)", CycleView, Glyph.List, KeyOf("view")));
+        menu.Items.Add(MenuItem("Search the list", FocusSearch, Glyph.Search, KeyOf("search")));
+        AddHiddenMenu(menu);
+    }
+
+    MenuItem RateMenu(string header, List<MediaItem> items, Action<string> run)
+    {
+        var rate = Sub(header, Glyph.Star);
         foreach (var tier in Config.Tiers)
         {
-            var mi = MenuItem($"{tier.Label}   {Config.StarsText(tier.Stars)}   ({tier.Stars})",
-                () => ItemCommand?.Invoke(targets, $"rate:{tier.Stars}"));
-            mi.IsChecked = targets.All(t => t.Stars == tier.Stars);
+            var mi = MenuItem($"{tier.Label}   {Config.StarsText(tier.Stars)}", () => run($"rate:{tier.Stars}"),
+                TierBadge(tier.Stars, tier.Label), KeyOf($"rate:{tier.Stars}"));
+            mi.IsChecked = items.All(i => i.Stars == tier.Stars);
             rate.Items.Add(mi);
         }
         rate.Items.Add(new Separator());
-        rate.Items.Add(MenuItem("Clear rating   (0)", () => ItemCommand?.Invoke(targets, "rate:clear")));
-        menu.Items.Add(rate);
-
-        var tags = new MenuItem { Header = "Tags" };
-        foreach (var tag in _library.Db.KnownTags())
-        {
-            var key = Config.TagKeys.FirstOrDefault(k => k.Tag == tag).Key;
-            var mi = MenuItem(key != null ? $"{tag}   ({key})" : tag, () => ItemCommand?.Invoke(targets, "tag:" + tag));
-            mi.IsChecked = targets.All(x => x.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag)));
-            tags.Items.Add(mi);
-        }
-        tags.Items.Add(new Separator());
-        tags.Items.Add(MenuItem("Add tag...   (t)", () => ItemCommand?.Invoke(targets, "addtag")));
-        menu.Items.Add(tags);
-
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Remove from the list   (Del)", () => ItemCommand?.Invoke(targets, "remove")));
-        menu.Items.Add(MenuItem("Move to the Recycle Bin   (Shift+Del)", () => ItemCommand?.Invoke(targets, "trash")));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Show in Explorer", () =>
-            Process.Start("explorer.exe", $"/select,\"{item.FullPath}\"")));
+        rate.Items.Add(MenuItem("Clear rating", () => run("rate:clear"), TierBadge(null, "?"), KeyOf("rate:clear")));
+        return rate;
     }
 
-    static MenuItem MenuItem(string header, Action action)
+    void AddFoldAll(ContextMenu menu)
     {
-        var mi = new MenuItem { Header = header };
+        menu.Items.Add(MenuItem("Fold all groups", () => FoldAll(true), Glyph.Up));
+        menu.Items.Add(MenuItem("Unfold all groups", () => FoldAll(false), Glyph.Down));
+    }
+
+    void AddHiddenMenu(ContextMenu menu)
+    {
+        if (Hidden.Count == 0) return;
+        var shown = Sub($"Hidden groups ({Hidden.Count})", Glyph.Show);
+        shown.Items.Add(MenuItem("Show all", () => { Hidden.Clear(); ScopeChanged(); }, Glyph.Show));
+        shown.Items.Add(new Separator());
+        foreach (var (hid, label) in Hidden.ToList())
+            shown.Items.Add(MenuItem("Show " + label, () => { Hidden.Remove(hid); ScopeChanged(); }, Glyph.Show));
+        menu.Items.Add(shown);
+    }
+
+    public void FoldAll(bool fold)
+    {
+        _folded.Clear();
+        if (fold) foreach (var g in BuildGroups()) _folded.Add(g.Id);
+        Rebuild();
+    }
+
+    /// <summary>Select every file of a group (unfolding it first) and put the focus there.</summary>
+    void SelectGroup(string id)
+    {
+        if (_folded.Remove(id)) Rebuild();
+        var rows = ((List<Row>)List.ItemsSource).Where(r => r.GroupId == id && r.Item != null).ToList();
+        if (rows.Count == 0) return;
+        List.ScrollIntoView(rows[0]);
+        List.UpdateLayout();
+        (List.ItemContainerGenerator.ContainerFromItem(rows[0]) as ListViewItem)?.Focus();
+        List.SelectedItems.Clear();
+        foreach (var r in rows) List.SelectedItems.Add(r);
+    }
+
+    static bool HasTag(MediaItem item, string tag) =>
+        item.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag));
+
+    /// <summary>The first key of a command, as menus show it on the right ("" when it has none).</summary>
+    static string KeyOf(string command) => Hotkeys.FirstKey(command);
+
+    /// <summary>Icons (Segoe Fluent / MDL2 glyphs) shared by the list menus.</summary>
+    static class Glyph
+    {
+        public const string Play = "", Star = "", Up = "", Down = "", Tag = "",
+            Add = "", Clear = "", Folder = "", Back = "", Copy = "",
+            OpenFolder = "", Remove = "", Delete = "", SelectAll = "", List = "",
+            Hide = "", Show = "", Search = "";
+    }
+
+    static MenuItem Title(string text) => new()
+    {
+        Header = new TextBlock { Text = text.Length > 60 ? text[..57] + "…" : text, FontWeight = FontWeights.SemiBold },
+        IsHitTestVisible = false, Focusable = false,
+    };
+
+    static MenuItem Sub(string header, string glyph) => new() { Header = header, Icon = Icon(glyph) };
+
+    static TextBlock Icon(string glyph) => new()
+    {
+        Text = glyph, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center,
+        FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("IconFont"),
+        Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("MutedBrush"),
+    };
+
+    /// <summary>A small coloured tier letter, like the badges in the list.</summary>
+    static Border TierBadge(int? stars, string label) => new()
+    {
+        Width = 18, Height = 16, CornerRadius = new CornerRadius(3), Background = Theme.TierBrush(stars),
+        Child = new TextBlock
+        {
+            Text = label.Length > 2 ? label[..2] : label, FontSize = 10, FontWeight = FontWeights.Bold,
+            Foreground = System.Windows.Media.Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
+
+    static MenuItem MenuItem(string header, Action action, object? icon = null, string? key = null)
+    {
+        var mi = new MenuItem
+        {
+            Header = header, InputGestureText = key ?? "",
+            Icon = icon is string glyph ? Icon(glyph) : icon,
+        };
         mi.Click += (_, _) => action();
         return mi;
     }

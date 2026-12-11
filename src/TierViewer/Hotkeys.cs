@@ -60,6 +60,7 @@ public static class Hotkeys
         new("import", "Folder names to tags", new[] { "I" }),
         new("reset", "Reset player settings", new[] { "Ctrl+r" }),
         new("prefs", "Preferences…", new[] { "Ctrl+," }),
+        new("shortcuts", "Keyboard shortcuts…", new[] { "F1" }),
     };
 
     /// <summary>All commands, in the order the Preferences window shows them.</summary>
@@ -75,6 +76,10 @@ public static class Hotkeys
 
     public static IReadOnlyList<string> KeysFor(Command c) =>
         Settings.Current.Hotkeys.TryGetValue(c.Id, out var keys) ? keys : c.DefaultKeys;
+
+    /// <summary>The first key of a command for display ("" when it has none or there is no such command).</summary>
+    public static string FirstKey(string id) =>
+        All().FirstOrDefault(c => c.Id == id) is { } c && KeysFor(c).FirstOrDefault() is { } k ? Display(k) : "";
 
     /// <summary>Key -> command id, from the defaults and the user's changes.</summary>
     public static Dictionary<string, string> Map()

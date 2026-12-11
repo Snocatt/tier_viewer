@@ -75,6 +75,9 @@ Done and verified in the app unless marked otherwise:
   lower, add a tag, send to the Recycle Bin.
 - **Tournaments** (T): random / promotion / relegation / tag vs tag, an optional tag filter, round of
   up to 128, Elo.
+- **Menus**: list right-click has file / selection / group / empty-area menus with icons and live keys
+  (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key.
+  Help → Keyboard shortcuts (F1, `ShortcutsWindow`) is the one place to see and change shortcuts.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 
@@ -86,7 +89,7 @@ Done and verified in the app unless marked otherwise:
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
 - **Tools**: T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
-  / search · Ctrl+A select all in the list · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
+  / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

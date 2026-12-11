@@ -172,7 +172,7 @@ public sealed class Library
                     _undo.Add(new GroupUndo(parts, what));
                 }
                 if (_batchSave) { _batchSave = false; Save(); }
-                if (parts.Count > 0) Say($"{what}: {parts.Count} files (u undoes)");
+                if (parts.Count > 0) Say($"{what}: {parts.Count} {(parts.Count == 1 ? "file" : "files")} (u undoes)");
                 if (_batchChanged) { _batchChanged = false; Changed?.Invoke(); }
             }
         }

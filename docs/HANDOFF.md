@@ -62,6 +62,9 @@ Done and verified in the app unless marked otherwise:
 - **Library**: open folders or files, play, tiers S–D with rating keys 1–5. Auto-move into tier
   folders (M). Reorganize (R). Folder names → tags (I) with a preview and a level choice; new names are offered once when a
   library opens, and declined names are remembered.
+- **Multi-select** in the list: Ctrl/Shift+click, drag, Ctrl+A. Rating, tier step, tags, Del and
+  Shift+Del (asks first) act on all selected files, undone as one step (`Library.Batch`, `GroupUndo`).
+  ←/→ with several rows selected fold/unfold their groups (Ctrl+A, ← folds all).
 - **Views**: tiers / folders / tags (v). Columns are selectable and sortable: Plays, Watched, Marks,
   W, L, Win %, Elo, Skips, Finish %, and more. Double-click a group header to play only that group.
 - **Playback**: random (r), repeat modes (l), unrated-only (U), quick skim (k), speed and frame steps,
@@ -83,7 +86,7 @@ Done and verified in the app unless marked otherwise:
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
 - **Tools**: T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
-  / search · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
+  / search · Ctrl+A select all in the list · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

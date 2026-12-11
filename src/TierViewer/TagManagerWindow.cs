@@ -222,7 +222,7 @@ public sealed class TagManagerWindow : Window
         if (_suggestions.Children.Count == 0)
             _suggestions.Children.Add(new TextBlock
             {
-                Text = "None found. (To make tags from folder names: Tiers › Folder names to tags, I.)", Foreground = _muted, TextWrapping = TextWrapping.Wrap,
+                Text = "None found. (Folder names can become tags: Tiers › Folder names to tags, I.)", Foreground = _muted, TextWrapping = TextWrapping.Wrap,
             });
     }
 

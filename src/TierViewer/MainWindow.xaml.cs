@@ -438,6 +438,7 @@ public partial class MainWindow : Window
         Play(first);
         LoadDurations(_library);
         LoadFingerprints(_library);
+        OfferFolderTags(_library);
     }
 
     void OnLibraryChanged()
@@ -1066,10 +1067,17 @@ public partial class MainWindow : Window
     void ImportFolderTags()
     {
         if (_library == null) return;
-        var answer = MessageBox.Show(this,
-            "Add each file's subfolder names as tags?\n(Tier folders are left out.)",
-            "Folder names to tags", MessageBoxButton.OKCancel, MessageBoxImage.Question);
-        if (answer == MessageBoxResult.OK) _library.ImportFolderTags();
+        new FolderTagsWindow(_library, offer: false) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>After a library opens: offer its new folder names as tags once (never names the user declined).</summary>
+    void OfferFolderTags(Library library)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_library != library || !IsActive || !FolderTagsWindow.HasNewNames(library)) return;
+            new FolderTagsWindow(library, offer: true) { Owner = this }.ShowDialog();
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     // ---------------- playlist placement: attached panel or its own window ----------------

@@ -350,29 +350,59 @@ public sealed class Library
         Changed?.Invoke();
     }
 
-    /// <summary>Add each item's subfolder names (tier folders excluded) as tags.</summary>
-    public void ImportFolderTags()
+    /// <summary>A folder name that could become a tag, with the files that would get it.</summary>
+    public sealed record FolderTag(string Tag, List<MediaItem> Files, bool Exists);
+
+    /// <summary>
+    /// Folder names below the root (tier folders and the hold folder left out) as tags, with the files that
+    /// don't have them yet. deepestOnly: only the folder each file sits in; otherwise every level.
+    /// </summary>
+    public List<FolderTag> FolderTagCandidates(bool deepestOnly)
     {
-        int added = 0;
+        var known = TagCounts().Where(c => c.Count > 0).Select(c => TagDb.AsciiLower(c.Tag)).ToHashSet();
+        var map = new Dictionary<string, (string Tag, List<MediaItem> Files)>(StringComparer.Ordinal);
         foreach (var item in Items.Where(i => IsUnder(i.FullPath, Root)))
         {
             var rel = RelativeFolder(item);
             if (rel == "") continue;
-            foreach (var part in rel.Split(Path.DirectorySeparatorChar))
+            var parts = rel.Split(Path.DirectorySeparatorChar)
+                .Where(p => Config.StarsOf(p) == null && !string.Equals(p, Settings.Current.HoldFolder, StringComparison.OrdinalIgnoreCase))
+                .Select(CleanTag).Where(t => t != "").ToList();
+            if (deepestOnly && parts.Count > 1) parts = parts.TakeLast(1).ToList();
+            foreach (var tag in parts)
             {
-                if (Config.StarsOf(part) != null) continue;
-                var tag = CleanTag(part);
+                var k = TagDb.AsciiLower(tag);
+                if (!map.TryGetValue(k, out var e)) map[k] = e = (tag, new List<MediaItem>());
+                if (!item.Tags.Any(t => TagDb.AsciiLower(t) == k) && !e.Files.Contains(item)) e.Files.Add(item);
+            }
+        }
+        return map.Where(kv => kv.Value.Files.Count > 0)
+            .Select(kv => new FolderTag(kv.Value.Tag, kv.Value.Files, known.Contains(kv.Key)))
+            .OrderBy(f => f.Exists).ThenBy(f => f.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Add the chosen folder-name tags (one undo step).</summary>
+    public void AddFolderTags(IEnumerable<FolderTag> chosen)
+    {
+        var prevs = new Dictionary<string, Entry?>();
+        int added = 0;
+        foreach (var f in chosen)
+            foreach (var item in f.Files)
+            {
+                Db.Files.TryGetValue(item.Key, out var old);
+                if (!prevs.ContainsKey(item.Key)) prevs[item.Key] = old?.Clone();
                 var e = Db.GetOrCreate(item.Key);
-                if (tag == "" || e.TagIndex(tag) >= 0) continue;
-                e.Tags.Add(tag);
+                if (e.TagIndex(f.Tag) >= 0) continue;
+                e.Tags.Add(f.Tag);
                 e.Tags.Sort(StringComparer.Ordinal);
+                Db.Set(item.Key, e);
                 added++;
             }
-            Db.Set(item.Key, Db.GetOrCreate(item.Key));
-            Refresh(item);
-        }
+        if (added == 0) { Say("No tags to add"); return; }
+        PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>()) { What = "Folder names to tags" });
         Save();
-        Say($"Added {added} folder-name tags");
+        foreach (var item in Items) Refresh(item);
+        Say($"Added {added} folder-name tags (u undoes)");
         Changed?.Invoke();
     }
 

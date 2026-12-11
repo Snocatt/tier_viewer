@@ -24,6 +24,7 @@ public sealed class StatsWindow : Window
         var usage = items.ToDictionary(i => i, i => central.UsageOf(i));
         int Plays(MediaItem i) => usage[i]?.Plays ?? 0;
         double Watched(MediaItem i) => usage[i]?.Seconds ?? 0;
+        int Moments(MediaItem i) => central.MomentsOf(i).Count;
         double Length(IEnumerable<MediaItem> list) => list.Sum(i => i.Duration?.TotalSeconds ?? 0);
 
         var body = new StackPanel { Margin = new Thickness(18, 6, 18, 18) };
@@ -37,6 +38,7 @@ public sealed class StatsWindow : Window
             new[] { "Total length", Time(Length(items)) },
             new[] { "Time watched", Time(items.Sum(Watched)) },
             new[] { "Plays", items.Sum(Plays).ToString() },
+            new[] { "Favourite moments (c)", items.Sum(Moments).ToString() },
         }, header: false));
 
         body.Children.Add(Heading("By tier"));
@@ -44,13 +46,18 @@ public sealed class StatsWindow : Window
         foreach (var tier in Config.Tiers)
             tierRows.Add(TierRow($"{tier.Label}  {Config.StarsText(tier.Stars)}", items.Where(i => i.Stars == tier.Stars).ToList()));
         tierRows.Add(TierRow("Unrated", items.Where(i => i.Stars == null).ToList()));
-        body.Children.Add(Table(new[] { "Tier", "Files", "Length", "Plays", "Watched", "Plays / file" }, tierRows));
+        body.Children.Add(Table(new[] { "Tier", "Files", "Length", "Plays", "Watched", "Moments", "Plays / file" }, tierRows));
         body.Children.Add(Note("Plays per file shows which tiers you actually come back to."));
 
         body.Children.Add(Heading("Most played"));
         body.Children.Add(Table(new[] { "Name", "Tier", "Plays", "Watched" },
             items.Where(i => Plays(i) > 0).OrderByDescending(Plays).ThenByDescending(Watched).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, Plays(i).ToString(), Time(Watched(i)) }).ToList()));
+
+        body.Children.Add(Heading("Most favourite moments"));
+        body.Children.Add(Table(new[] { "Name", "Tier", "Moments", "Plays" },
+            items.Where(i => Moments(i) > 0).OrderByDescending(Moments).ThenByDescending(Plays).Take(10)
+                 .Select(i => new[] { i.Name, i.TierLabel, Moments(i).ToString(), Plays(i).ToString() }).ToList()));
 
         body.Children.Add(Heading("Tags by time watched"));
         var tagRows = items.SelectMany(i => i.Tags.Select(t => (Tag: TagDb.AsciiLower(t), Item: i)))
@@ -75,7 +82,7 @@ public sealed class StatsWindow : Window
         string[] TierRow(string label, List<MediaItem> list)
         {
             int plays = list.Sum(Plays);
-            return new[] { label, list.Count.ToString(), Time(Length(list)), plays.ToString(), Time(list.Sum(Watched)),
+            return new[] { label, list.Count.ToString(), Time(Length(list)), plays.ToString(), Time(list.Sum(Watched)), list.Sum(Moments).ToString(),
                            list.Count == 0 ? "–" : (plays / (double)list.Count).ToString("0.0") };
         }
     }

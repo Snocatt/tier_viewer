@@ -37,6 +37,20 @@ public sealed class CentralDb
 
     public Dictionary<string, Usage> Stats { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>Favourite moments (seconds), by the same id as <see cref="Stats"/>.</summary>
+    public Dictionary<string, List<double>> Moments { get; set; } = new(StringComparer.Ordinal);
+
+    public List<double> MomentsOf(MediaItem item) =>
+        Moments.GetValueOrDefault(StatsId(item)) ?? (item.Fingerprint != null ? Moments.GetValueOrDefault("key:" + item.Key) : null) ?? new List<double>();
+
+    public void SetMoments(MediaItem item, List<double> moments)
+    {
+        if (item.Fingerprint != null) Moments.Remove("key:" + item.Key);
+        if (moments.Count == 0) Moments.Remove(StatsId(item));
+        else Moments[StatsId(item)] = moments.OrderBy(t => t).ToList();
+        _dirty = true;
+    }
+
     public static string StatsId(MediaItem item) => item.Fingerprint ?? "key:" + item.Key;
 
     public Usage? UsageOf(MediaItem item) =>
@@ -78,6 +92,7 @@ public sealed class CentralDb
                     db.Items = new(db.Items, StringComparer.Ordinal);
                     db.Hashes = new(db.Hashes, StringComparer.OrdinalIgnoreCase);
                     db.Stats = new(db.Stats ?? new(), StringComparer.Ordinal);
+                    db.Moments = new(db.Moments ?? new(), StringComparer.Ordinal);
                     return db;
                 }
             }

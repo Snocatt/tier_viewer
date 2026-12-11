@@ -98,6 +98,7 @@
                         <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Click="History_Click" />
                         <Separator />
                         <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Click="Reorganize_Click" />
+                        <MenuItem Header="Tournament…" InputGestureText="T" Click="Tournament_Click" />
                         <MenuItem Header="Tier in file names…" Click="RenameTier_Click" />
                         <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
                         <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M"
@@ -143,7 +144,11 @@
             <Border x:Name="ControlBar" Grid.Row="1" Grid.Column="0" Background="{StaticResource PanelBrush}"
                     Padding="16,8,16,6">
                 <StackPanel>
-                    <Slider x:Name="SeekSlider" Minimum="0" Maximum="1" />
+                    <Grid>
+                        <Slider x:Name="SeekSlider" Minimum="0" Maximum="1" SizeChanged="SeekSlider_SizeChanged" />
+                        <!-- Favourite moments (c): marks on the seek bar. -->
+                        <Canvas x:Name="MomentLayer" IsHitTestVisible="True" Background="{x:Null}" />
+                    </Grid>
                     <DockPanel Margin="0,4,0,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Previous (p)" Click="Prev_Click" />

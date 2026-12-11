@@ -241,6 +241,9 @@ public partial class MainWindow : Window
                 if (_library?.Redo() is { } redone) Playlist.ShowCurrent(_current ?? redone);
                 return;
             case "history": ShowHistory(); return;
+            case "moment": AddMoment(); return;
+            case "moment:remove": RemoveNearestMoment(); return;
+            case "tournament": StartTournament(); return;
             case "move": _library?.ToggleMoveOnRate(); return;
             case "import": ImportFolderTags(); return;
             case "reorganize": Reorganize(); return;
@@ -486,6 +489,7 @@ public partial class MainWindow : Window
         _current = item;
         _library.Playing = item;
         ResetSkim();
+        DrawMoments();
         _timePos = 0;
         _duration = item.Duration?.TotalSeconds ?? 0;
         _videoW = _videoH = _fps = null;
@@ -704,7 +708,7 @@ public partial class MainWindow : Window
         switch (name)
         {
             case "time-pos": _timePos = value as double? ?? 0; return;
-            case "duration": if (value is double d) _duration = d; return;
+            case "duration": if (value is double d) { _duration = d; Dispatcher.BeginInvoke(DrawMoments); } return;
         }
         Dispatcher.BeginInvoke(() =>
         {

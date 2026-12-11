@@ -1,0 +1,170 @@
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace TierViewer;
+
+/// <summary>Favourite moments: c marks the current position; marks sit on the seek bar, hovering one shows its picture.</summary>
+public partial class MainWindow
+{
+    static readonly Brush MomentBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0xA8));
+    const double ThumbInset = 7; // half the seek bar's thumb: where the track starts and ends
+    readonly Popup _momentPopup = new() { AllowsTransparency = true, Placement = PlacementMode.Top, StaysOpen = true };
+    readonly Image _momentImage = new() { Width = 176, Stretch = Stretch.Uniform };
+    readonly TextBlock _momentTime = new() { Foreground = Brushes.White, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+    bool _momentPopupBuilt;
+
+    static string MomentDir => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "moments");
+
+    static string MomentFile(MediaItem item, double t)
+    {
+        var id = item.Fingerprint ?? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Key)))[..32];
+        id = id.Replace("v1:", "");
+        return System.IO.Path.Combine(MomentDir, $"{id}_{(long)Math.Round(t * 1000)}.jpg");
+    }
+
+    void AddMoment()
+    {
+        if (_mpv == null || _current is not { } item) { Osd("Play something first"); return; }
+        var t = Math.Round(_timePos, 2);
+        var list = CentralDb.Current.MomentsOf(item).ToList();
+        if (list.Any(m => Math.Abs(m - t) < 0.5)) { Osd("Already marked here"); return; }
+        list.Add(t);
+        CentralDb.Current.SetMoments(item, list);
+        CentralDb.Current.SaveIfChanged();
+        Osd($"♥ Favourite moment {FormatTime(t, _duration)}  ({list.Count} in this file)");
+        DrawMoments();
+
+        // A small picture for the hover preview (videos only).
+        if (_videoW is > 0)
+        {
+            var file = MomentFile(item, t);
+            try
+            {
+                Directory.CreateDirectory(MomentDir);
+                _mpv.Command("screenshot-to-file", file, "video");
+                _ = Task.Run(() => ShrinkPicture(file));
+            }
+            catch { }
+        }
+    }
+
+    static void ShrinkPicture(string file)
+    {
+        try
+        {
+            for (int i = 0; i < 20 && !File.Exists(file); i++) Thread.Sleep(100);
+            var img = new BitmapImage();
+            using (var fs = File.OpenRead(file))
+            {
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.DecodePixelWidth = 352;
+                img.StreamSource = fs;
+                img.EndInit();
+            }
+            var enc = new JpegBitmapEncoder { QualityLevel = 82 };
+            enc.Frames.Add(BitmapFrame.Create(img));
+            var tmp = file + ".tmp";
+            using (var fs = File.Create(tmp)) enc.Save(fs);
+            File.Move(tmp, file, overwrite: true);
+        }
+        catch { }
+    }
+
+    void RemoveNearestMoment()
+    {
+        if (_current is not { } item) return;
+        var list = CentralDb.Current.MomentsOf(item).ToList();
+        if (list.Count == 0) { Osd("No favourite moments in this file"); return; }
+        var nearest = list.OrderBy(m => Math.Abs(m - _timePos)).First();
+        if (Math.Abs(nearest - _timePos) > 10) { Osd("No favourite moment within 10 seconds"); return; }
+        RemoveMoment(item, nearest);
+    }
+
+    void RemoveMoment(MediaItem item, double t)
+    {
+        var list = CentralDb.Current.MomentsOf(item).Where(m => Math.Abs(m - t) > 0.001).ToList();
+        CentralDb.Current.SetMoments(item, list);
+        CentralDb.Current.SaveIfChanged();
+        try { File.Delete(MomentFile(item, t)); } catch { }
+        Osd($"Favourite moment removed ({list.Count} left)");
+        _momentPopup.IsOpen = false;
+        DrawMoments();
+    }
+
+    void SeekSlider_SizeChanged(object sender, SizeChangedEventArgs e) => DrawMoments();
+
+    void DrawMoments()
+    {
+        MomentLayer.Children.Clear();
+        if (_current is not { } item || _duration <= 0) return;
+        double width = SeekSlider.ActualWidth - 2 * ThumbInset;
+        double mid = SeekSlider.ActualHeight / 2;
+        if (width <= 0) return;
+        foreach (var t in CentralDb.Current.MomentsOf(item))
+        {
+            var mark = new Rectangle
+            {
+                Width = 4, Height = 14, RadiusX = 2, RadiusY = 2, Fill = MomentBrush, Cursor = Cursors.Hand,
+                ToolTip = null,
+            };
+            Canvas.SetLeft(mark, ThumbInset + width * Math.Clamp(t / _duration, 0, 1) - 2);
+            Canvas.SetTop(mark, mid - 7);
+            double at = t;
+            mark.MouseEnter += (_, _) => ShowMomentPreview(mark, item, at);
+            mark.MouseLeave += (_, _) => _momentPopup.IsOpen = false;
+            mark.MouseLeftButtonDown += (_, e) => { e.Handled = true; try { _mpv?.Command("seek", at.ToString(CultureInfo.InvariantCulture), "absolute+exact"); } catch { } };
+            mark.MouseRightButtonDown += (_, e) => { e.Handled = true; RemoveMoment(item, at); };
+            MomentLayer.Children.Add(mark);
+        }
+    }
+
+    void ShowMomentPreview(FrameworkElement mark, MediaItem item, double t)
+    {
+        if (!_momentPopupBuilt)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(_momentImage);
+            stack.Children.Add(_momentTime);
+            _momentPopup.Child = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x12, 0x14, 0x18)), CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(3), BorderBrush = MomentBrush, BorderThickness = new Thickness(1), Child = stack,
+            };
+            _momentPopupBuilt = true;
+        }
+        var file = MomentFile(item, t);
+        _momentImage.Source = null;
+        _momentImage.Visibility = Visibility.Collapsed;
+        if (File.Exists(file))
+        {
+            try
+            {
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.DecodePixelWidth = 176;
+                img.UriSource = new Uri(file);
+                img.EndInit();
+                _momentImage.Source = img;
+                _momentImage.Visibility = Visibility.Visible;
+            }
+            catch { }
+        }
+        _momentTime.Text = "♥ " + FormatTime(t, _duration) + "   (click: jump · right-click: remove)";
+        _momentPopup.PlacementTarget = mark;
+        _momentPopup.HorizontalOffset = -(_momentImage.Visibility == Visibility.Visible ? 88 : 60);
+        _momentPopup.VerticalOffset = -6;
+        _momentPopup.IsOpen = true;
+    }
+}

@@ -7,14 +7,77 @@ namespace TierViewer;
 /// <summary>The info area under the video: per-file numbers, tag chips with counts, inline tag input.</summary>
 public partial class MainWindow
 {
-    public sealed record TagChip(string Tag, int Count);
-
     TagBox? _tagBox;
 
+    bool _tagsExpanded;
+    MediaItem? _tagsItem;
+    const int TagLines = 3;
+
+    /// <summary>Tag chips: most used first, in the tag's colour; past 3 lines the rest fold into "+N".</summary>
     void UpdateTagChips()
     {
-        if (_current is not { } item || _library == null) { TagChips.ItemsSource = null; return; }
-        TagChips.ItemsSource = item.Tags.Select(t => new TagChip(t, _library.TagCount(t))).ToList();
+        // Keep the input box and the "+ Tag" button; rebuild the chips in front of them.
+        while (TagWrap.Children.Count > 0 && TagWrap.Children[0] != TagInputHost) TagWrap.Children.RemoveAt(0);
+        if (_current is not { } item || _library == null) return;
+        if (item != _tagsItem) { _tagsItem = item; _tagsExpanded = false; }
+
+        var chips = item.Tags.Select(t => (Tag: t, Count: _library.TagCount(t)))
+            .OrderByDescending(c => c.Count).ThenBy(c => c.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+        int at = 0;
+        foreach (var (tag, count) in chips) TagWrap.Children.Insert(at++, Chip(tag, count));
+        if (_tagsExpanded || chips.Count < 4) return;
+
+        // After layout: fold chips until everything (with "+N" and "+ Tag") fits in 3 lines.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (TagWrap.Children.Count == 0 || TagWrap.Children[0] is not FrameworkElement first) return;
+            double lineHeight = first.ActualHeight + first.Margin.Top + first.Margin.Bottom;
+            if (lineHeight <= 0) return;
+            double limit = lineHeight * TagLines - 1;
+            bool TooTall() => AddTagButton.IsVisible && AddTagButton.TranslatePoint(new Point(0, 0), TagWrap).Y >= limit;
+            if (!TooTall()) return;
+            var chipsNow = TagWrap.Children.OfType<Border>().Where(b => b.Tag is string).ToList();
+            var more = new Button
+            {
+                Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 4),
+                Padding = new Thickness(8, 3, 8, 3), ToolTip = "Show all tags",
+            };
+            more.Click += (_, _) => { _tagsExpanded = true; UpdateTagChips(); };
+            TagWrap.Children.Insert(TagWrap.Children.IndexOf(TagInputHost), more);
+            int hidden = 0;
+            for (int i = chipsNow.Count - 1; i >= 0; i--)
+            {
+                chipsNow[i].Visibility = Visibility.Collapsed;
+                more.Content = $"+{++hidden}";
+                TagWrap.UpdateLayout();
+                if (!TooTall()) break;
+            }
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    Border Chip(string tag, int count)
+    {
+        var color = TagStyle.ColorOf(tag);
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        if (color != null)
+            panel.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = color, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = tag, VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(new TextBlock
+        {
+            Text = count.ToString(), Foreground = (Brush)FindResource("MutedBrush"), FontSize = 11, Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, ToolTip = "Files with this tag",
+        });
+        var remove = new Button { Style = (Style)FindResource("FlatButton"), Content = "✕", Tag = tag, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Remove this tag" };
+        remove.Click += RemoveTag_Click;
+        panel.Children.Add(remove);
+        var category = TagStyle.CategoryOf(tag);
+        return new Border
+        {
+            Child = panel, Tag = tag, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 4, 3),
+            Background = (Brush)FindResource("CardBrush"), BorderThickness = new Thickness(1),
+            BorderBrush = color ?? (Brush)FindResource("BorderBrush"),
+            ToolTip = category != null ? $"{category}: {tag}" : null,
+        };
     }
 
     /// <summary>Only the core numbers (plays, favourite moments, win rate); the rest shows on hover.</summary>
@@ -125,5 +188,7 @@ public partial class MainWindow
     {
         if (_library == null) { Osd("Open a folder first"); return; }
         new TagManagerWindow(_library) { Owner = this }.ShowDialog();
+        UpdateInfo();
+        Playlist.Rebuild();
     }
 }

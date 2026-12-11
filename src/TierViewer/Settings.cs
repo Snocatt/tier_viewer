@@ -19,6 +19,9 @@ public sealed class Settings
     public double SeekStepHuge { get; set; } = 300;
     /// <summary>Filters saved from the Filters menu: name and search text.</summary>
     public List<SavedFilter> Filters { get; set; } = new();
+    /// <summary>Tag colours (lowercase tag -> #RRGGBB) and categories (lowercase tag -> category).</summary>
+    public Dictionary<string, string> TagColors { get; set; } = new();
+    public Dictionary<string, string> TagCategories { get; set; } = new();
     /// <summary>Folder (inside the library) where clean-up candidates are set aside.</summary>
     public string HoldFolder { get; set; } = "_Hold";
 

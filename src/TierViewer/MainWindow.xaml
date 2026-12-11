@@ -227,28 +227,8 @@
                     </DockPanel>
                     <!-- Per-file numbers: plays, time watched, favourite moments, tournament record. -->
                     <StackPanel x:Name="FileStats" Orientation="Horizontal" Margin="0,4,0,0" Visibility="Collapsed" />
-                    <WrapPanel Margin="0,8,0,0">
-                        <ItemsControl x:Name="TagChips" VerticalAlignment="Center">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
-                                            BorderThickness="1" CornerRadius="4" Margin="0,0,8,4" Padding="10,3,4,3">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Tag}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Count}" Foreground="{StaticResource MutedBrush}" FontSize="11"
-                                                       Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Files with this tag" />
-                                            <Button Style="{StaticResource FlatButton}" Content="✕" Tag="{Binding Tag}" Margin="6,0,0,0"
-                                                    ToolTip="Remove this tag" Click="RemoveTag_Click" />
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                    <!-- Tag chips are added in code (most used first, coloured, up to 3 lines then "+N"). -->
+                    <WrapPanel x:Name="TagWrap" Margin="0,8,0,0">
                         <ContentControl x:Name="TagInputHost" Margin="0,0,0,4" VerticalAlignment="Center" Visibility="Collapsed" />
                         <Button x:Name="AddTagButton" Style="{StaticResource FlatButton}" Padding="0" Margin="0,0,0,4"
                                 ToolTip="Add a tag (t)" Click="AddTag_Click" Visibility="Collapsed">

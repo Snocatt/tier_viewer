@@ -162,4 +162,38 @@ public partial class MainWindow
         if (right && _keyMap.TryGetValue("R" + ctrlKey, out var rcmd)) RunCommand(rcmd);
         else if (_keyMap.TryGetValue(ctrlKey, out var cmd)) RunCommand(cmd);
     }
+
+    // ---------------- quick tag pick (number pad /, then 1-9) ----------------
+
+    List<string>? _tagPick;
+    DateTime _tagPickUntil;
+
+    /// <summary>Num /: show this library's 9 most used tags; the next digit toggles one on the playing file.</summary>
+    void StartTagPick()
+    {
+        if (_library == null || _current == null) return;
+        _tagPick = _library.TagCounts().Where(c => c.Count > 0).Take(9).Select(c => c.Tag).ToList();
+        if (_tagPick.Count == 0) { _tagPick = null; Osd("No tags yet (t adds one)"); return; }
+        _tagPickUntil = DateTime.Now.AddSeconds(5);
+        Osd("Tag:  " + string.Join("   ", _tagPick.Select((t, i) => $"{i + 1} {(_current.Tags.Contains(t) ? "✓" : "")}{t}")) + "   (Esc: cancel)");
+    }
+
+    /// <summary>A digit while picking a tag. Returns true when it was used.</summary>
+    bool TagPickDigit(int digit)
+    {
+        if (_tagPick == null) return false;
+        var list = _tagPick;
+        _tagPick = null;
+        if (DateTime.Now > _tagPickUntil || _current == null || _library == null) return false;
+        if (digit < 1 || digit > list.Count) { Osd("No tag on that number"); return true; }
+        _library.ToggleTag(_current, list[digit - 1]);
+        return true;
+    }
+
+    static int? DigitOf(KeyEventArgs e) => e.Key switch
+    {
+        >= Key.NumPad0 and <= Key.NumPad9 => e.Key - Key.NumPad0,
+        >= Key.D0 and <= Key.D9 when Keyboard.Modifiers == ModifierKeys.None => e.Key - Key.D0,
+        _ => null,
+    };
 }

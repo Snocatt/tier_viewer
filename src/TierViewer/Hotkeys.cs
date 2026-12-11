@@ -52,6 +52,7 @@ public static class Hotkeys
         new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),
         new("search", "Search the list", new[] { "/" }),
         new("filters", "Filters and clean-up menu", new[] { "F" }),
+        new("tagpick", "Quick tag: the 9 most used tags, then 1-9", new[] { "KP_DIVIDE" }),
         new("reorganize", "Reorganize into tier folders…", new[] { "R" }),
         new("move", "Auto-move after rating on / off", new[] { "M" }),
         new("import", "Folder names to tags", new[] { "I" }),

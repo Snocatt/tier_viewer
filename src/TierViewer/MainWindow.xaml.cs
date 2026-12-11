@@ -137,6 +137,11 @@ public partial class MainWindow : Window
             var message = key.StartsWith("RCtrl+") || _keyMap.ContainsKey("R" + key) ? "tv key:" + mpvKey : "tv " + cmd;
             try { _mpv.BindKey(mpvKey, message); _boundKeys.Add(mpvKey); } catch { /* a name mpv doesn't know */ }
         }
+        // Digits that aren't shortcuts still reach us (for the quick tag pick).
+        for (int n = 1; n <= 9; n++)
+            foreach (var name in new[] { n.ToString(), "KP" + n })
+                if (!_keyMap.ContainsKey(name))
+                    try { _mpv.BindKey(name, "tv digit:" + n); _boundKeys.Add(name); } catch { }
     }
 
     void OnLoaded(object sender, RoutedEventArgs e)
@@ -220,6 +225,8 @@ public partial class MainWindow : Window
     {
         // Typing into a text box is not a command.
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
+        if (_tagPick != null && DigitOf(e) is { } d) { RunCommand("digit:" + d); e.Handled = true; return; }
+        if (_tagPick != null && e.Key == Key.Escape) { _tagPick = null; Osd("Tag pick cancelled"); e.Handled = true; return; }
         // Arrow keys still move through the list when it has focus.
         if (e.Key is Key.Up or Key.Down && Keyboard.FocusedElement is ListViewItem or ListView) return;
         if (Lookup(e) is { } cmd)
@@ -235,6 +242,14 @@ public partial class MainWindow : Window
     void RunCommand(string cmd, MediaItem? target = null)
     {
         var item = target ?? (cmd is "remove" or "trash" ? Playlist.FocusedItem : null) ?? _current;
+        // Picking a tag (Num /): a digit picks, anything else cancels.
+        if (_tagPick != null && cmd != "tagpick")
+        {
+            int? digit = cmd.StartsWith("digit:") ? int.Parse(cmd[6..]) : cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var r) ? r : null;
+            if (digit != null && TagPickDigit(digit.Value)) return;
+            _tagPick = null;
+        }
+        if (cmd.StartsWith("digit:")) return;
         // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
         switch (cmd)
@@ -279,6 +294,7 @@ public partial class MainWindow : Window
             case "volume:up": VolumeSlider.Value = Math.Min(VolumeSlider.Maximum, VolumeSlider.Value + 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "filters": Playlist.OpenFilterMenu(); return;
+            case "tagpick": StartTagPick(); return;
             case "group:first": JumpInGroup(first: true); return;
             case "group:last": JumpInGroup(first: false); return;
             case "rate:up": StepTier(item, +1); return;

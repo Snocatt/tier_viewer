@@ -157,3 +157,47 @@ public sealed class TagBox : Grid
         Committed?.Invoke(text);
     }
 }
+
+/// <summary>Per-tag colour and category (stored in the user's settings, shared by all libraries).</summary>
+public static class TagStyle
+{
+    /// <summary>Colours to pick from (name, hex).</summary>
+    public static readonly (string Name, string Hex)[] Palette =
+    {
+        ("Red", "#E5534B"), ("Orange", "#E0823D"), ("Yellow", "#D9B43A"), ("Green", "#57AB5A"),
+        ("Teal", "#39A5A5"), ("Blue", "#4A8FE0"), ("Purple", "#9D6BE0"), ("Pink", "#E05FA8"),
+    };
+
+    static string Key(string tag) => TagDb.AsciiLower(tag);
+
+    public static Brush? ColorOf(string tag) =>
+        Settings.Current.TagColors.TryGetValue(Key(tag), out var hex) && ColorConverter.ConvertFromString(hex) is Color c
+            ? new SolidColorBrush(c) : null;
+
+    public static void SetColor(string tag, string? hex)
+    {
+        if (hex == null) Settings.Current.TagColors.Remove(Key(tag)); else Settings.Current.TagColors[Key(tag)] = hex;
+        Settings.Current.Save();
+    }
+
+    public static string? CategoryOf(string tag) => Settings.Current.TagCategories.GetValueOrDefault(Key(tag));
+
+    public static void SetCategory(string tag, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category)) Settings.Current.TagCategories.Remove(Key(tag));
+        else Settings.Current.TagCategories[Key(tag)] = category.Trim();
+        Settings.Current.Save();
+    }
+
+    public static List<string> Categories() =>
+        Settings.Current.TagCategories.Values.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Move a tag's colour and category to its new name (rename / merge).</summary>
+    public static void Rename(string from, string to)
+    {
+        var s = Settings.Current;
+        if (s.TagColors.Remove(Key(from), out var hex)) s.TagColors.TryAdd(Key(to), hex);
+        if (s.TagCategories.Remove(Key(from), out var cat)) s.TagCategories.TryAdd(Key(to), cat);
+        s.Save();
+    }
+}

@@ -211,6 +211,12 @@
                     <GridViewColumn x:Name="ColSize" Header="Size" Width="72" DisplayMemberBinding="{Binding Item.SizeText}" />
                     <GridViewColumn x:Name="ColModified" Header="Modified" Width="100"
                                     DisplayMemberBinding="{Binding Item.Modified, StringFormat=MMM dd\, yyyy}" />
+                    <GridViewColumn x:Name="ColPlays" Header="Plays" Width="46" DisplayMemberBinding="{Binding PlaysText}" />
+                    <GridViewColumn x:Name="ColWatched" Header="Watched" Width="64" DisplayMemberBinding="{Binding WatchedText}" />
+                    <GridViewColumn x:Name="ColMarks" Header="Marks" Width="48" DisplayMemberBinding="{Binding MarksText}" />
+                    <GridViewColumn x:Name="ColWins" Header="W" Width="34" DisplayMemberBinding="{Binding WinsText}" />
+                    <GridViewColumn x:Name="ColLosses" Header="L" Width="34" DisplayMemberBinding="{Binding LossesText}" />
+                    <GridViewColumn x:Name="ColWinRate" Header="Win %" Width="52" DisplayMemberBinding="{Binding WinRateText}" />
                 </GridView>
             </ListView.View>
         </ListView>

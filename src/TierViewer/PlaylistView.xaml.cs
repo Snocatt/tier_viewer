@@ -21,6 +21,16 @@ public sealed class Row
     public string Badge => Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "?";
     public string Arrow => Folded ? "\uE76C" : "\uE70D"; // chevron right / down
     public bool IsHeader => GroupId != null && Item == null;
+
+    // Watch and tournament numbers (central DB), for sorting out files that never get watched or always lose.
+    CentralDb.Usage? Usage => Item != null ? CentralDb.Current.UsageOf(Item) : null;
+    bool HasMatches => Usage is { } u && u.Wins + u.Losses > 0;
+    public string PlaysText => Item == null ? "" : (Usage?.Plays ?? 0).ToString();
+    public string WatchedText => Item == null ? "" : PlaylistView.Watched(Usage?.Seconds ?? 0);
+    public string MarksText => Item != null && CentralDb.Current.MomentsOf(Item).Count is var n && n > 0 ? n.ToString() : "";
+    public string WinsText => Item != null && HasMatches ? Usage!.Wins.ToString() : "";
+    public string LossesText => Item != null && HasMatches ? Usage!.Losses.ToString() : "";
+    public string WinRateText => Item != null && PlaylistView.WinRate(Item) is { } r ? $"{r:0}%" : "";
 }
 
 public sealed class RowStyleSelector : StyleSelector
@@ -114,9 +124,26 @@ public partial class PlaylistView : UserControl
             "Time" => Order(items, i => i.Duration ?? TimeSpan.Zero),
             "Size" => Order(items, i => i.Size),
             "Modified" => Order(items, i => i.Modified),
+            "Plays" => Order(items, i => CentralDb.Current.UsageOf(i)?.Plays ?? 0),
+            "Watched" => Order(items, i => CentralDb.Current.UsageOf(i)?.Seconds ?? 0),
+            "Marks" => Order(items, i => CentralDb.Current.MomentsOf(i).Count),
+            "W" => Order(items, i => CentralDb.Current.UsageOf(i)?.Wins ?? 0),
+            "L" => Order(items, i => CentralDb.Current.UsageOf(i)?.Losses ?? 0),
+            // Files without matches go last either way.
+            "Win %" => _sortDescending ? items.OrderByDescending(i => WinRate(i) ?? -1) : items.OrderBy(i => WinRate(i) ?? 101),
             _ => Order(items, i => i.Number),
         };
         return sorted.ThenBy(i => i.Number);
+    }
+
+    public static double? WinRate(MediaItem item) =>
+        CentralDb.Current.UsageOf(item) is { } u && u.Wins + u.Losses > 0 ? 100.0 * u.Wins / (u.Wins + u.Losses) : null;
+
+    public static string Watched(double seconds)
+    {
+        if (seconds < 1) return "";
+        var t = TimeSpan.FromSeconds(seconds);
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}m" : t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes}m" : $"{t.Seconds}s";
     }
 
     IOrderedEnumerable<MediaItem> Order<T>(IEnumerable<MediaItem> items, Func<MediaItem, T> key) =>
@@ -541,7 +568,7 @@ public partial class PlaylistView : UserControl
 
     void BuildColumnMenu()
     {
-        var all = new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified };
+        var all = new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate };
         foreach (var col in all)
         {
             if (col == ColName) continue; // always shown

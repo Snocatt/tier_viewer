@@ -147,6 +147,7 @@ public sealed class TournamentWindow : Window
         if (_t.Finished || _sides[index].Item is not { } winner || _sides[1 - index].Item is not { } loser) return;
         _t.Pick(winner);
         CentralDb.Current.AddMatch(winner, loser, +1);
+        CentralDb.Current.SaveIfChanged();
         _played++;
         if (_t.Finished) ShowResult(); else ShowMatch();
     }
@@ -156,6 +157,7 @@ public sealed class TournamentWindow : Window
         if (!_t.CanUndo) return;
         _t.Undo();
         if (_t.LastUndone is { } m) CentralDb.Current.AddMatch(m.Winner, m.Loser, -1);
+        CentralDb.Current.SaveIfChanged();
         _played = Math.Max(0, _played - 1);
         _body.Child = _matchView;
         ShowMatch();

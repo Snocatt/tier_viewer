@@ -162,7 +162,7 @@
                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   GridViewColumnHeader.Click="Header_Click"
                   PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown"
-                  MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown"
+                  MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown" PreviewKeyDown="List_PreviewKeyDown"
                   ContextMenuOpening="List_ContextMenuOpening">
             <ListView.ContextMenu>
                 <ContextMenu />

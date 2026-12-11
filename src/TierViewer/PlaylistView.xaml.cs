@@ -362,6 +362,38 @@ public partial class PlaylistView : UserControl
         return null;
     }
 
+    /// <summary>
+    /// Like a tree view: → unfolds the selected group, ← folds it (on a file, ← jumps to its group).
+    /// The keys stay in the list, so they don't seek the video.
+    /// </summary>
+    void List_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || Keyboard.Modifiers != ModifierKeys.None) return;
+        e.Handled = true;
+        if (List.SelectedItem is not Row row || row.GroupId == null) return;
+        var rows = (List<Row>)List.ItemsSource;
+        var header = row.IsHeader ? row : rows.LastOrDefault(r => r.IsHeader && r.GroupId == row.GroupId
+                                                                  && rows.IndexOf(r) < rows.IndexOf(row));
+        if (header == null) return;
+
+        bool folded = _folded.Contains(header.GroupId!);
+        if (e.Key == Key.Left && !row.IsHeader) { SelectAndFocus(header); return; } // file → its group
+        if (e.Key == Key.Right && !row.IsHeader) return;
+        if (e.Key == Key.Left == folded) return; // already folded / unfolded
+        if (folded) _folded.Remove(header.GroupId!); else _folded.Add(header.GroupId!);
+        Rebuild();
+        if ((List.ItemsSource as List<Row>)?.FirstOrDefault(r => r.IsHeader && r.GroupId == header.GroupId) is { } again)
+            SelectAndFocus(again);
+    }
+
+    void SelectAndFocus(Row row)
+    {
+        List.SelectedItem = row;
+        List.ScrollIntoView(row);
+        List.UpdateLayout();
+        (List.ItemContainerGenerator.ContainerFromItem(row) as ListViewItem)?.Focus();
+    }
+
     void List_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || List.SelectedItem is not Row row) return;

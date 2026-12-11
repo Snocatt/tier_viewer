@@ -73,7 +73,8 @@ Done and verified in the app unless marked otherwise:
 - **Playback**: random (r), repeat modes (l), unrated-only (U), quick skim (k), speed and frame steps,
   audio/video/subtitle menus, fullscreen with an overlay controller.
 - **Tags**: dropdown with counts, chips fold after 3 lines into "+N", colours and categories,
-  look-alike merge, rename/merge/delete, quick tag Num / then 1–9.
+  look-alike merge, rename/merge/delete, quick tag Num / then 1–9. Manage Tags takes several tags
+  (Ctrl/Shift+click, Shift+arrows) and merges them into one kept or typed name; Del deletes, Enter/F2 names.
 - **Clean-up** (F): 10 presets and saved filters. Actions: move to the hold folder and back, one tier
   lower, add a tag, send to the Recycle Bin.
 - **Tournaments** (T): random / promotion / relegation / tag vs tag, an optional tag filter, round of

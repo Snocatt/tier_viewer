@@ -508,23 +508,28 @@ public sealed class Library
     }
 
     /// <summary>Rename a tag on every file (to an existing tag: merge them). Null removes it. One undo step.</summary>
-    public int ReplaceTag(string tag, string? newTag)
+    public int ReplaceTag(string tag, string? newTag) => ReplaceTags(new[] { tag }, newTag);
+
+    /// <summary>Merge several tags into one (or delete them all: null) on every file. One undo step.</summary>
+    public int ReplaceTags(IReadOnlyList<string> tags, string? newTag)
     {
-        var k = TagDb.AsciiLower(tag);
+        if (tags.Count == 0) return 0;
         if (newTag != null) { newTag = CleanTag(newTag); if (newTag == "") return 0; }
+        var keys = tags.Select(TagDb.AsciiLower).ToHashSet();
         var prevs = new Dictionary<string, Entry?>();
         foreach (var (key, entry) in Db.Files.ToList())
         {
-            int i = entry.Tags.FindIndex(t => TagDb.AsciiLower(t) == k);
-            if (i < 0) continue;
+            if (!entry.Tags.Any(t => keys.Contains(TagDb.AsciiLower(t)) && !string.Equals(t, newTag, StringComparison.Ordinal))) continue;
             prevs[key] = entry.Clone();
-            entry.Tags.RemoveAt(i);
+            entry.Tags.RemoveAll(t => keys.Contains(TagDb.AsciiLower(t)));
             if (newTag != null && entry.TagIndex(newTag) < 0) entry.Tags.Add(newTag);
             entry.Tags.Sort(StringComparer.Ordinal);
             Db.Set(key, entry);
         }
         // The registry and other libraries follow (a tag on no file here is still renamed or deleted there).
-        CentralDb.Current.RenameTag(tag, newTag);
+        foreach (var t in tags)
+            if (!string.Equals(t, newTag, StringComparison.Ordinal)) CentralDb.Current.RenameTag(t, newTag);
+        var tag = string.Join(", #", tags);
         if (prevs.Count == 0)
         {
             CentralDb.Current.SaveIfChanged();

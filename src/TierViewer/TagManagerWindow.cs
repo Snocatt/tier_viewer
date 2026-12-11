@@ -6,13 +6,14 @@ using System.Windows.Media;
 namespace TierViewer;
 
 /// <summary>
-/// All tags with how many files carry them, grouped by category: rename (or merge into another tag), delete,
+/// All tags with how many files carry them, grouped by category: rename (or merge into another tag), merge
+/// several selected tags into one, delete,
 /// colour and category, plus suggestions for tags that look like the same thing.
 /// </summary>
 public sealed class TagManagerWindow : Window
 {
     readonly Library _library;
-    readonly ListBox _list = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    readonly ListBox _list = new() { SelectionMode = SelectionMode.Extended, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     readonly TextBox _filter = new() { Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(0, 0, 0, 8) };
     readonly TextBox _newName = new() { Width = 180, Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 8, 0) };
     readonly Button _rename = new() { Content = "Rename / merge", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
@@ -21,6 +22,8 @@ public sealed class TagManagerWindow : Window
     readonly Button _setCategory = new() { Content = "Set category", Padding = new Thickness(10, 3, 10, 3) };
     readonly StackPanel _colors = new() { Orientation = Orientation.Horizontal };
     readonly StackPanel _suggestions = new();
+    readonly TextBlock _selLabel = new() { Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
+    readonly WrapPanel _keep = new() { Visibility = Visibility.Collapsed };
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     readonly Brush _muted = (Brush)Application.Current.FindResource("MutedBrush");
 
@@ -42,7 +45,9 @@ public sealed class TagManagerWindow : Window
         top.Children.Add(_filter);
 
         var actions = new StackPanel { Margin = new Thickness(14, 8, 14, 0) };
-        actions.Children.Add(new TextBlock { Text = "Selected tag", Foreground = _muted, Margin = new Thickness(0, 0, 0, 4) });
+        _selLabel.Foreground = _muted;
+        actions.Children.Add(_selLabel);
+        actions.Children.Add(_keep);
         actions.Children.Add(Line(_newName, _rename, _delete));
         actions.Children.Add(Line(_category, _setCategory));
         actions.Children.Add(Line(new TextBlock { Text = "Colour", Foreground = _muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }, _colors));
@@ -67,6 +72,13 @@ public sealed class TagManagerWindow : Window
         _rename.Click += (_, _) => Rename();
         _delete.Click += (_, _) => Delete();
         _setCategory.Click += (_, _) => SetCategory();
+        // Del deletes the selection; Enter or F2 goes to the name box (rename, or merge several).
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete) { Delete(); e.Handled = true; }
+            else if ((e.Key == Key.Enter || e.Key == Key.F2) && SelectedTags.Count > 0) { _newName.Focus(); _newName.SelectAll(); e.Handled = true; }
+        };
+        _filter.KeyDown += (_, e) => { if (e.Key == Key.Down && _list.Items.Count > 0) { _list.SelectedIndex = _list.Items.IndexOf(_list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.IsEnabled)); (_list.ItemContainerGenerator.ContainerFromIndex(_list.SelectedIndex) as ListBoxItem)?.Focus(); e.Handled = true; } };
         _newName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Rename(); e.Handled = true; } };
         _category.KeyDown += (_, e) => { if (e.Key == Key.Enter) { SetCategory(); e.Handled = true; } };
         Loaded += (_, _) => _filter.Focus();
@@ -80,11 +92,15 @@ public sealed class TagManagerWindow : Window
         return p;
     }
 
-    string? SelectedTag => (_list.SelectedItem as ListBoxItem)?.Tag as string;
+    /// <summary>The selected tags, in list order.</summary>
+    List<string> SelectedTags => _list.Items.OfType<ListBoxItem>().Where(i => i.IsSelected).Select(i => (string)i.Tag).ToList();
+
+    string? _pendingSelect;
 
     void Fill()
     {
-        var keep = SelectedTag;
+        var keep = _pendingSelect != null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { _pendingSelect } : SelectedTags.ToHashSet();
+        _pendingSelect = null;
         _list.Items.Clear();
         var text = _filter.Text.Trim().TrimStart('#');
         var global = _library.GlobalTagCounts();
@@ -116,7 +132,7 @@ public sealed class TagManagerWindow : Window
                 line.Children.Add(new TextBlock { Text = "#" + tag });
                 var item = new ListBoxItem { Content = line, Tag = tag, Padding = new Thickness(12, 3, 6, 3), HorizontalContentAlignment = HorizontalAlignment.Stretch };
                 _list.Items.Add(item);
-                if (tag == keep) _list.SelectedItem = item;
+                if (keep.Contains(tag)) item.IsSelected = true;
             }
         }
         _category.ItemsSource = TagStyle.Categories();
@@ -126,10 +142,25 @@ public sealed class TagManagerWindow : Window
 
     void Selected()
     {
-        var tag = SelectedTag;
-        bool any = tag != null;
+        var tags = SelectedTags;
+        var tag = tags.FirstOrDefault();
+        bool any = tag != null, many = tags.Count > 1;
         _newName.IsEnabled = _rename.IsEnabled = _delete.IsEnabled = _category.IsEnabled = _setCategory.IsEnabled = any;
-        _newName.Text = tag ?? "";
+        _selLabel.Text = many ? $"{tags.Count} tags selected: merge them into one name (click a name to keep it, or type a new one)" : "Selected tag";
+        _rename.Content = many ? $"Merge {tags.Count} tags" : "Rename / merge";
+        _delete.Content = many ? $"Delete {tags.Count}" : "Delete";
+        // Several: offer the most used one (in all libraries) as the name to keep.
+        var global = many ? _library.GlobalTagCounts() : null;
+        _newName.Text = !many ? tag ?? "" : tags.OrderByDescending(t => global!.GetValueOrDefault(TagDb.AsciiLower(t))).First();
+        _keep.Children.Clear();
+        _keep.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
+        if (many)
+            foreach (var t in tags)
+            {
+                var b = new Button { Content = $"#{t} ({global!.GetValueOrDefault(TagDb.AsciiLower(t))})", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Keep this name" };
+                b.Click += (_, _) => { _newName.Text = t; _newName.Focus(); _newName.CaretIndex = t.Length; };
+                _keep.Children.Add(b);
+            }
         _category.Text = tag != null ? TagStyle.CategoryOf(tag) ?? "" : "";
         _colors.Children.Clear();
         if (tag != null)
@@ -146,7 +177,7 @@ public sealed class TagManagerWindow : Window
                     BorderBrush = on ? Brushes.White : (Brush)Application.Current.FindResource("BorderBrush"),
                     Child = hex == null ? new TextBlock { Text = "∅", Foreground = _muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
                 };
-                b.MouseLeftButtonUp += (_, _) => { TagStyle.SetColor(tag, hex); Fill(); };
+                b.MouseLeftButtonUp += (_, _) => { foreach (var t in tags) TagStyle.SetColor(t, hex); Fill(); };
                 _colors.Children.Add(b);
             }
             Swatch(null, "No colour");
@@ -155,49 +186,59 @@ public sealed class TagManagerWindow : Window
         UpdateNote();
     }
 
+    const string Everywhere = "Renames, merges and deletes apply in every library (others when they are next opened); undo with u covers this library.";
+
     void UpdateNote()
     {
-        var tag = SelectedTag;
+        var tags = SelectedTags;
         var name = _newName.Text.Trim().TrimStart('#');
-        if (tag == null) { _note.Text = "Pick a tag. Renames and deletes apply in every library (others when they are next opened); undo with u covers this library."; return; }
+        if (tags.Count == 0) { _note.Text = "Pick a tag (Ctrl/Shift+click or Shift+arrows for several). " + Everywhere; return; }
+        if (tags.Count > 1) { _note.Text = name == "" ? Everywhere : $"#{string.Join(", #", tags)} → #{name}. " + Everywhere; return; }
+        var tag = tags[0];
         bool merge = name != "" && !string.Equals(name, tag, StringComparison.OrdinalIgnoreCase)
                      && _library.TagCounts().Any(c => string.Equals(c.Tag, name, StringComparison.OrdinalIgnoreCase));
-        _note.Text = merge ? $"#{name} already exists: #{tag} will be merged into it." : "Renames and deletes apply in every library (others when they are next opened); undo with u covers this library.";
+        _note.Text = merge ? $"#{name} already exists: #{tag} will be merged into it. " + Everywhere : Everywhere;
     }
 
     void Rename()
     {
-        var tag = SelectedTag;
+        var tags = SelectedTags;
         var name = _newName.Text.Trim().TrimStart('#');
-        if (tag == null || name == "" || name == tag) return;
-        Merge(tag, name);
+        if (tags.Count == 0 || name == "" || (tags.Count == 1 && name == tags[0])) return;
+        Merge(tags, name);
     }
 
-    void Merge(string from, string to)
+    void Merge(string from, string to) => Merge(new List<string> { from }, to);
+
+    void Merge(List<string> from, string to)
     {
-        _library.ReplaceTag(from, to);
-        TagStyle.Rename(from, to);
+        _library.ReplaceTags(from, to);
+        // Colour and category: the kept name's own first, then the first selected tag that has one.
+        foreach (var f in from.OrderByDescending(f => string.Equals(f, to, StringComparison.OrdinalIgnoreCase)))
+            TagStyle.Rename(f, to);
         _filter.Text = "";
+        _pendingSelect = to;
         Fill();
     }
 
     void Delete()
     {
-        var tag = SelectedTag;
-        if (tag == null) return;
-        int n = _library.TagCount(tag);
-        int all = _library.GlobalTagCounts().GetValueOrDefault(TagDb.AsciiLower(tag));
+        var tags = SelectedTags;
+        if (tags.Count == 0) return;
+        var global = _library.GlobalTagCounts();
+        int n = tags.Sum(_library.TagCount);
+        int all = tags.Sum(t => global.GetValueOrDefault(TagDb.AsciiLower(t)));
+        var what = tags.Count == 1 ? "#" + tags[0] : $"{tags.Count} tags";
         var where = all > n ? $"{n} files here and {all - n} in other libraries" : $"{n} files";
-        if (all > 0 && MessageBox.Show(this, $"Delete #{tag} from {where}? (Undo with u covers this library only.)", Title,
+        if (all > 0 && MessageBox.Show(this, $"Delete {what} from {where}? (Undo with u covers this library only.)", Title,
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        _library.ReplaceTag(tag, null);
+        _library.ReplaceTags(tags, null);
         Fill();
     }
 
     void SetCategory()
     {
-        if (SelectedTag is not { } tag) return;
-        TagStyle.SetCategory(tag, _category.Text);
+        foreach (var tag in SelectedTags) TagStyle.SetCategory(tag, _category.Text);
         Fill();
     }
 
@@ -208,7 +249,7 @@ public sealed class TagManagerWindow : Window
     {
         _suggestions.Children.Clear();
         var global = _library.GlobalTagCounts();
-        var tags = _library.TagCounts().Select(c => (c.Tag, Count: global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)))).Where(c => c.Count > 0).ToList();
+        var tags = _library.TagCounts().Select(c => (c.Tag, Count: global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)))).ToList();
         var seen = new HashSet<string>();
         foreach (var keep in tags)
             foreach (var drop in tags)

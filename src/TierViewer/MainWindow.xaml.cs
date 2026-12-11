@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;
-        Playlist.ItemCommand += (item, cmd) => RunCommand(cmd, item);
+        Playlist.ItemCommand += (items, cmd) => { if (items.Count == 1) RunCommand(cmd, items[0]); else RunOnMany(items, cmd); };
 
         _uiTimer.Tick += (_, _) => { UpdateTime(); TrackWatching(); SkimTick(); };
         _overlayTimer.Tick += (_, _) => OverlayTick();
@@ -241,6 +241,12 @@ public partial class MainWindow : Window
     /// <summary>Run a command on an item (default: the one playing).</summary>
     void RunCommand(string cmd, MediaItem? target = null)
     {
+        // Several files selected in the focused list: rating, tag and remove keys act on all of them.
+        if (target == null && _tagPick == null && IsItemCommand(cmd) && Playlist.FocusedFiles() is { Count: > 1 } many)
+        {
+            RunOnMany(many, cmd);
+            return;
+        }
         var item = target ?? (cmd is "remove" or "trash" ? Playlist.FocusedItem : null) ?? _current;
         // Picking a tag (Num /): a digit picks, anything else cancels.
         if (_tagPick != null && cmd != "tagpick")
@@ -277,6 +283,7 @@ public partial class MainWindow : Window
             case "fullscreen": SetFullscreen(!_fullscreen); return;
             case "exitfs": SetFullscreen(false); return;
             case "search": Playlist.FocusSearch(); return;
+            case "selectall": Playlist.SelectAll(); return;
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;
@@ -312,50 +319,116 @@ public partial class MainWindow : Window
         else if (cmd == "trash") RemoveItem(item, trash: true);
     }
 
+    static bool IsItemCommand(string cmd) =>
+        cmd.StartsWith("rate:") || cmd.StartsWith("tag:") || cmd is "addtag" or "remove" or "trash";
+
+    /// <summary>A rating, tag or remove command on several selected files, undone as one step.</summary>
+    void RunOnMany(IReadOnlyList<MediaItem> items, string cmd)
+    {
+        if (_library == null || items.Count == 0) return;
+        var lib = _library;
+        switch (cmd)
+        {
+            case "remove": RemoveItems(items, trash: false); return;
+            case "trash":
+                if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", "TierViewer",
+                        MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                    RemoveItems(items, trash: true);
+                return;
+            case "addtag":
+                var text = Dialogs.AskTag(this, $"{items.Count} files", lib.TagCounts(), Array.Empty<string>());
+                if (!string.IsNullOrWhiteSpace(text)) lib.Batch("Add tag", () => { foreach (var i in items) lib.AddTags(i, text); });
+                return;
+        }
+        if (cmd.StartsWith("tag:"))
+        {
+            // All have it: take it off all. Otherwise add it where it's missing.
+            var tag = cmd[4..];
+            bool all = items.All(i => i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag)));
+            lib.Batch(all ? "Remove tag " + tag : "Add tag " + tag, () =>
+            {
+                foreach (var i in items)
+                    if (all == i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag))) lib.ToggleTag(i, tag);
+            });
+            return;
+        }
+        if (cmd is "rate:up" or "rate:down")
+        {
+            int delta = cmd == "rate:up" ? +1 : -1;
+            var stars = Config.Tiers.Select(t => t.Stars).OrderBy(s => s).ToList();
+            lib.Batch(delta > 0 ? "One tier up" : "One tier down", () =>
+            {
+                foreach (var i in items)
+                {
+                    int? next = i.Stars is not { } now ? (delta > 0 ? stars[0] : null)
+                        : delta > 0 ? stars.Where(s => s > now).Cast<int?>().Min() : stars.Where(s => s < now).Cast<int?>().Max();
+                    if (next != null) lib.Rate(i, next);
+                }
+            });
+            return;
+        }
+        if (cmd == "rate:clear") lib.Batch("Clear rating", () => { foreach (var i in items) lib.Rate(i, null); });
+        else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var n))
+            lib.Batch("Rate " + (Config.ByStars(n)?.Label ?? n.ToString()), () => { foreach (var i in items) lib.Rate(i, n); });
+    }
+
     /// <summary>Del: take the item out of the list. Shift+Del: also send the file to the Recycle Bin.</summary>
-    async void RemoveItem(MediaItem item, bool trash)
+    void RemoveItem(MediaItem item, bool trash) => RemoveItems(new[] { item }, trash);
+
+    async void RemoveItems(IReadOnlyList<MediaItem> items, bool trash)
     {
         if (_library == null) return;
-        bool playing = item == _current;
-        var next = playing ? NextInOrder(+1) : null;
-        if (next == item) next = null;
+        var lib = _library;
+        bool playing = _current != null && items.Contains(_current);
+        MediaItem? next = null;
         if (playing)
         {
+            // The next file in the list order that isn't being removed.
+            var order = Playlist.PlayOrder();
+            int at = order.IndexOf(_current!);
+            next = order.Skip(at + 1).Concat(order.Take(Math.Max(at, 0))).FirstOrDefault(i => !items.Contains(i));
             // Let go of the file before it moves.
             try { _mpv?.Command("stop"); } catch { }
             _current = null;
-            _library.Playing = null;
+            lib.Playing = null;
         }
 
-        if (trash)
+        var removed = new List<MediaItem>();
+        string? error = null;
+        foreach (var item in items)
         {
-            string? error = null;
-            for (int attempt = 0; attempt < 10; attempt++)
+            if (trash)
             {
-                try
+                string? fail = null;
+                for (int attempt = 0; attempt < 10; attempt++)
                 {
-                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.FullPath,
-                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                    error = null;
-                    break;
+                    try
+                    {
+                        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.FullPath,
+                            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                        fail = null;
+                        break;
+                    }
+                    catch (Exception ex) { fail = ex.Message; await Task.Delay(200); }
                 }
-                catch (Exception ex) { error = ex.Message; await Task.Delay(200); }
+                if (fail != null) { error = fail; continue; }
             }
-            if (error != null)
-            {
-                Osd("Could not move to the Recycle Bin: " + error);
-                if (playing) Play(item);
-                return;
-            }
+            removed.Add(item);
         }
 
         // The rating stays in the database, so a file restored from the Recycle Bin keeps it.
-        _library.Remove(item);
-        Osd((trash ? "Moved to the Recycle Bin: " : "Removed from the list: ") + item.Name);
+        lib.Batch(trash ? "Recycle Bin" : "Remove from the list", () => { foreach (var i in removed) lib.Remove(i); });
+        var what = removed.Count == 1 ? removed[0].Name : $"{removed.Count} files";
+        Osd(error != null && removed.Count == 0 ? "Could not move to the Recycle Bin: " + error
+            : (trash ? "Moved to the Recycle Bin: " : "Removed from the list: ") + what
+              + (error != null ? $"  ({items.Count - removed.Count} failed: {error})" : ""));
         if (playing)
         {
-            if (next != null && _library.Items.Contains(next)) Play(next);
+            // A file that could not go to the Recycle Bin is still here: keep playing it.
+            var failed = items.FirstOrDefault(i => !removed.Contains(i) && lib.Items.Contains(i));
+            if (failed != null && items.Count == 1) Play(failed);
+            else if (next != null && lib.Items.Contains(next)) Play(next);
             else { UpdateInfo(); Title = "TierViewer"; }
         }
     }

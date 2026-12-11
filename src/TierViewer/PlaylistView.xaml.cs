@@ -69,7 +69,7 @@ public partial class PlaylistView : UserControl
     /// <summary>Scope or hidden groups changed.</summary>
     public event Action? SelectionRulesChanged;
     /// <summary>A command on an item from its menu: "rate:5", "rate:clear", "tag:&lt;name&gt;", "addtag".</summary>
-    public event Action<MediaItem, string>? ItemCommand;
+    public event Action<IReadOnlyList<MediaItem>, string>? ItemCommand;
 
     public PlaylistView()
     {
@@ -252,6 +252,8 @@ public partial class PlaylistView : UserControl
     public void Rebuild()
     {
         var selected = List.SelectedItem as Row;
+        var picked = List.SelectedItems.Cast<Row>().ToList();
+        bool allPicked = picked.Count > 1 && picked.Count == List.Items.Count;
         var rows = new List<Row>();
         foreach (var g in BuildGroups())
         {
@@ -267,9 +269,9 @@ public partial class PlaylistView : UserControl
         }
         List.ItemsSource = rows;
 
-        var again = selected == null ? null :
-            rows.FirstOrDefault(r => selected.Item != null ? r.Item == selected.Item : r.IsHeader && r.GroupId == selected.GroupId);
-        if (again != null) List.SelectedItem = again;
+        if (allPicked) List.SelectAll();
+        else if (picked.Count > 1) Reselect(rows, picked);
+        else if (selected != null && rows.FirstOrDefault(r => Same(r, selected)) is { } again) List.SelectedItem = again;
 
         int count = _library?.Items.Count ?? 0;
         int matching = _filter.Length == 0 ? count : _library!.Items.Count(Matches);
@@ -281,6 +283,7 @@ public partial class PlaylistView : UserControl
     public void ShowCurrent(MediaItem item)
     {
         if (_library != null) foreach (var i in _library.Items) i.IsPlaying = ReferenceEquals(i, item);
+        if (List.SelectedItems.Count > 1) return; // keep a multi-selection the user is working on
         var row = (List.ItemsSource as List<Row>)?.FirstOrDefault(r => r.Item == item);
         if (row == null) return;
         List.SelectedItem = row;
@@ -291,6 +294,43 @@ public partial class PlaylistView : UserControl
 
     /// <summary>The selected item, but only while the list has the keyboard focus.</summary>
     public MediaItem? FocusedItem => List.IsKeyboardFocusWithin ? SelectedItem : null;
+
+    /// <summary>The selected files (not group headers), in list order.</summary>
+    public List<MediaItem> SelectedFiles()
+    {
+        var picked = List.SelectedItems.Cast<Row>().Where(r => r.Item != null).ToHashSet();
+        return ((List.ItemsSource as List<Row>) ?? new()).Where(picked.Contains).Select(r => r.Item!).Distinct().ToList();
+    }
+
+    /// <summary>Two or more selected files while the list has the keyboard focus (else empty).</summary>
+    public List<MediaItem> FocusedFiles() =>
+        List.IsKeyboardFocusWithin && SelectedFiles() is { Count: > 1 } files ? files : new();
+
+    static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId;
+
+    /// <summary>Select the new rows that match the rows selected before a rebuild.</summary>
+    void Reselect(List<Row> rows, List<Row> picked)
+    {
+        var items = picked.Where(r => r.Item != null).Select(r => r.Item!).ToHashSet();
+        var groups = picked.Where(r => r.IsHeader).Select(r => r.GroupId!).ToHashSet();
+        foreach (var r in rows)
+            if (r.Item != null ? items.Contains(r.Item) : r.IsHeader && groups.Contains(r.GroupId!))
+                List.SelectedItems.Add(r);
+    }
+
+    /// <summary>Ctrl+A: select every row and put the keyboard focus in the list.</summary>
+    public void SelectAll()
+    {
+        if (List.Items.Count == 0) return;
+        if (!List.IsKeyboardFocusWithin)
+        {
+            // Focus first: a row taking the focus can reset the selection to itself.
+            List.UpdateLayout();
+            var row = List.SelectedItem ?? List.Items[0];
+            if (List.ItemContainerGenerator.ContainerFromItem(row) is ListViewItem item) item.Focus(); else List.Focus();
+        }
+        List.SelectAll();
+    }
 
     // ---------------- scope and hidden groups ----------------
 
@@ -355,8 +395,14 @@ public partial class PlaylistView : UserControl
 
     // ---------------- mouse and keys ----------------
 
+    Row? _dragAnchor;
+    bool _dragging;
+
     void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // A plain press may start a drag selection.
+        _dragAnchor = Keyboard.Modifiers == ModifierKeys.None && e.ClickCount == 1 ? RowAt(e.OriginalSource) : null;
+        _dragging = false;
         if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
         if (e.OriginalSource is TextBlock { Tag: "fold" })
@@ -375,6 +421,42 @@ public partial class PlaylistView : UserControl
             SetScopeOnly(header);
             e.Handled = true;
         }
+    }
+
+    /// <summary>Drag over rows with the left button held: select every row from where the press began.</summary>
+    void List_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragAnchor == null) return;
+        if (e.LeftButton != MouseButtonState.Pressed) { _dragAnchor = null; return; }
+        var pos = e.GetPosition(List);
+        // Near the top or bottom edge: scroll so the drag can go on past what's visible.
+        if (FindScroller(List) is { } sv)
+        {
+            if (pos.Y < 4) sv.LineUp();
+            else if (pos.Y > List.ActualHeight - 4) sv.LineDown();
+        }
+        if (RowAt(List.InputHitTest(pos)) is not { } over) return;
+        if (!_dragging && over == _dragAnchor) return;
+        if (List.ItemsSource is not List<Row> rows) return;
+        int a = rows.IndexOf(_dragAnchor), b = rows.IndexOf(over);
+        if (a < 0 || b < 0) return;
+        _dragging = true;
+        var want = rows.GetRange(Math.Min(a, b), Math.Abs(a - b) + 1);
+        foreach (var r in List.SelectedItems.Cast<Row>().Except(want).ToList()) List.SelectedItems.Remove(r);
+        foreach (var r in want) if (!List.SelectedItems.Contains(r)) List.SelectedItems.Add(r);
+    }
+
+    void List_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _dragAnchor = null;
+
+    static ScrollViewer? FindScroller(DependencyObject d)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+            if (child is ScrollViewer sv) return sv;
+            if (FindScroller(child) is { } found) return found;
+        }
+        return null;
     }
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -403,6 +485,7 @@ public partial class PlaylistView : UserControl
     {
         if (e.Key is not (Key.Left or Key.Right) || Keyboard.Modifiers != ModifierKeys.None) return;
         e.Handled = true;
+        if (List.SelectedItems.Count > 1) { FoldSelected(fold: e.Key == Key.Left); return; }
         if (List.SelectedItem is not Row row || row.GroupId == null) return;
         var rows = (List<Row>)List.ItemsSource;
         var header = row.IsHeader ? row : rows.LastOrDefault(r => r.IsHeader && r.GroupId == row.GroupId
@@ -417,6 +500,32 @@ public partial class PlaylistView : UserControl
         Rebuild();
         if ((List.ItemsSource as List<Row>)?.FirstOrDefault(r => r.IsHeader && r.GroupId == header.GroupId) is { } again)
             SelectAndFocus(again);
+    }
+
+    /// <summary>
+    /// ← / → with several rows selected: fold or unfold every group they touch
+    /// (Ctrl+A, then ← folds them all). Those groups stay selected, so the other key undoes it.
+    /// </summary>
+    void FoldSelected(bool fold)
+    {
+        var groups = List.SelectedItems.Cast<Row>().Where(r => r.GroupId != null).Select(r => r.GroupId!).ToHashSet();
+        if (groups.Count == 0) return;
+        foreach (var g in groups) if (fold) _folded.Add(g); else _folded.Remove(g);
+        Rebuild();
+        var rows = (List<Row>)List.ItemsSource;
+        var mine = rows.Where(r => r.GroupId != null && groups.Contains(r.GroupId)).ToList();
+        if (mine.Count == 0) return;
+        // Focus first: a row taking the focus can reset the selection to itself.
+        var first = mine[0];
+        List.ScrollIntoView(first);
+        List.UpdateLayout();
+        (List.ItemContainerGenerator.ContainerFromItem(first) as ListViewItem)?.Focus();
+        if (mine.Count == rows.Count) List.SelectAll();
+        else
+        {
+            List.SelectedItems.Clear();
+            foreach (var r in mine) List.SelectedItems.Add(r);
+        }
     }
 
     void SelectAndFocus(Row row)
@@ -565,7 +674,9 @@ public partial class PlaylistView : UserControl
         menu.Items.Clear();
         var row = RowAt(e.OriginalSource);
         if (row == null || _library == null) { e.Handled = true; return; }
-        List.SelectedItem = row;
+        // Right-click inside a multi-selection acts on all of it; elsewhere it picks the row.
+        var many = row.Item != null && List.SelectedItems.Contains(row) ? SelectedFiles() : new();
+        if (many.Count < 2) { List.SelectedItem = row; many.Clear(); }
 
         if (row.IsHeader)
         {
@@ -585,6 +696,8 @@ public partial class PlaylistView : UserControl
         }
 
         var item = row.Item!;
+        IReadOnlyList<MediaItem> targets = many.Count > 1 ? many : new[] { item };
+        if (many.Count > 1) { menu.Items.Add(new MenuItem { Header = $"{many.Count} files selected", IsEnabled = false }); menu.Items.Add(new Separator()); }
         menu.Items.Add(MenuItem("Play", () => PlayRequested?.Invoke(item)));
         menu.Items.Add(new Separator());
 
@@ -592,29 +705,29 @@ public partial class PlaylistView : UserControl
         foreach (var tier in Config.Tiers)
         {
             var mi = MenuItem($"{tier.Label}   {Config.StarsText(tier.Stars)}   ({tier.Stars})",
-                () => ItemCommand?.Invoke(item, $"rate:{tier.Stars}"));
-            mi.IsChecked = item.Stars == tier.Stars;
+                () => ItemCommand?.Invoke(targets, $"rate:{tier.Stars}"));
+            mi.IsChecked = targets.All(t => t.Stars == tier.Stars);
             rate.Items.Add(mi);
         }
         rate.Items.Add(new Separator());
-        rate.Items.Add(MenuItem("Clear rating   (0)", () => ItemCommand?.Invoke(item, "rate:clear")));
+        rate.Items.Add(MenuItem("Clear rating   (0)", () => ItemCommand?.Invoke(targets, "rate:clear")));
         menu.Items.Add(rate);
 
         var tags = new MenuItem { Header = "Tags" };
         foreach (var tag in _library.Db.KnownTags())
         {
             var key = Config.TagKeys.FirstOrDefault(k => k.Tag == tag).Key;
-            var mi = MenuItem(key != null ? $"{tag}   ({key})" : tag, () => ItemCommand?.Invoke(item, "tag:" + tag));
-            mi.IsChecked = item.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag));
+            var mi = MenuItem(key != null ? $"{tag}   ({key})" : tag, () => ItemCommand?.Invoke(targets, "tag:" + tag));
+            mi.IsChecked = targets.All(x => x.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag)));
             tags.Items.Add(mi);
         }
         tags.Items.Add(new Separator());
-        tags.Items.Add(MenuItem("Add tag...   (t)", () => ItemCommand?.Invoke(item, "addtag")));
+        tags.Items.Add(MenuItem("Add tag...   (t)", () => ItemCommand?.Invoke(targets, "addtag")));
         menu.Items.Add(tags);
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Remove from the list   (Del)", () => ItemCommand?.Invoke(item, "remove")));
-        menu.Items.Add(MenuItem("Move to the Recycle Bin   (Shift+Del)", () => ItemCommand?.Invoke(item, "trash")));
+        menu.Items.Add(MenuItem("Remove from the list   (Del)", () => ItemCommand?.Invoke(targets, "remove")));
+        menu.Items.Add(MenuItem("Move to the Recycle Bin   (Shift+Del)", () => ItemCommand?.Invoke(targets, "trash")));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Show in Explorer", () =>
             Process.Start("explorer.exe", $"/select,\"{item.FullPath}\"")));

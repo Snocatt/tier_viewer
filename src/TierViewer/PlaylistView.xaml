@@ -162,10 +162,10 @@
 
         <ListView x:Name="List" Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}"
                   BorderThickness="0" Padding="8,0,0,0"
-                  SelectionMode="Single" ItemContainerStyleSelector="{StaticResource RowStyles}"
+                  SelectionMode="Extended" ItemContainerStyleSelector="{StaticResource RowStyles}"
                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   GridViewColumnHeader.Click="Header_Click"
-                  PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown"
+                  PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown" PreviewMouseMove="List_PreviewMouseMove" PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
                   MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown" PreviewKeyDown="List_PreviewKeyDown"
                   ContextMenuOpening="List_ContextMenuOpening">
             <ListView.ContextMenu>

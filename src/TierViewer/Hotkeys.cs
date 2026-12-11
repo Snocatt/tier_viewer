@@ -51,6 +51,7 @@ public static class Hotkeys
         new("trash", "Move the file to the Recycle Bin", new[] { "Shift+DEL" }),
         new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),
         new("search", "Search the list", new[] { "/" }),
+        new("selectall", "Select everything in the list", new[] { "Ctrl+a" }),
         new("filters", "Filters and clean-up menu", new[] { "F" }),
         new("dashboard", "Dashboard: tiers, favourite tags, clean-up candidates", new[] { "D" }),
         new("tagpick", "Quick tag: the 9 most used tags, then 1-9", new[] { "KP_DIVIDE" }),

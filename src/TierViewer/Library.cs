@@ -136,6 +136,48 @@ public sealed class Library
         public string What { get; init; } = "Reorganize";
     }
 
+    /// <summary>Several single-file changes made at once (multi-select), undone as one step.</summary>
+    sealed record GroupUndo(List<EntryUndo> Parts, string What)
+    {
+        public DateTime When { get; } = DateTime.Now;
+    }
+
+    int _batch;
+    bool _batchSave, _batchChanged;
+
+    void RaiseChanged()
+    {
+        if (_batch > 0) _batchChanged = true;
+        else Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Run single-file changes on many files as one step: one save, one list refresh,
+    /// one message, and one undo entry.
+    /// </summary>
+    public void Batch(string what, Action body)
+    {
+        int start = _undo.Count;
+        _batch++;
+        try { body(); }
+        finally
+        {
+            _batch--;
+            if (_batch == 0)
+            {
+                var parts = _undo.Skip(start).OfType<EntryUndo>().ToList();
+                if (parts.Count > 1)
+                {
+                    _undo.RemoveRange(start, _undo.Count - start);
+                    _undo.Add(new GroupUndo(parts, what));
+                }
+                if (_batchSave) { _batchSave = false; Save(); }
+                if (parts.Count > 0) Say($"{what}: {parts.Count} files (u undoes)");
+                if (_batchChanged) { _batchChanged = false; Changed?.Invoke(); }
+            }
+        }
+    }
+
     /// <summary>One line of the change history.</summary>
     public sealed record Change(DateTime When, string Text);
 
@@ -149,6 +191,7 @@ public sealed class Library
     {
         EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
         BatchUndo b => new Change(b.When, $"{b.What}: {Math.Max(b.Moves.Count, b.Prevs.Count)} files"),
+        GroupUndo g => new Change(g.When, $"{g.What}: {g.Parts.Count} files"),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
 
@@ -222,7 +265,7 @@ public sealed class Library
         Say($"Renamed {moves.Count - waiting - failed} files" +
             (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} failed (locked)" : ""));
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>Move files into another folder (e.g. the hold folder) as one undo step. Playing files move once you leave them.</summary>
@@ -244,7 +287,7 @@ public sealed class Library
         Say($"{what}: {moves.Count - waiting - failed} files" +
             (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} failed (locked)" : ""));
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>Where a file belongs by its rating: its tier folder, or the library folder when unrated.</summary>
@@ -291,7 +334,7 @@ public sealed class Library
         Refresh(item);
         Say(note);
         ProcessPending();
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     public void ToggleTag(MediaItem item, string tag)
@@ -308,7 +351,7 @@ public sealed class Library
         Save();
         Refresh(item);
         Say((i >= 0 ? "Tag removed: " : "Tag added: ") + tag);
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>Add free tags (comma separated).</summary>
@@ -326,7 +369,7 @@ public sealed class Library
         Save();
         Refresh(item);
         Say(added.Count > 0 ? "Tag added: " + string.Join(", ", added) : "Already tagged");
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -336,7 +379,7 @@ public sealed class Library
     {
         Items.Remove(item);
         _pending.RemoveAll(m => m.Item == item);
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>Re-read every item's rating and tags (after tier names change).</summary>
@@ -352,7 +395,7 @@ public sealed class Library
         foreach (var item in Items) Refresh(item);
         Say(Db.MoveOnRate ? "This library: rating moves the file to its tier folder"
                           : "This library: rating is recorded only (files stay put)");
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     /// <summary>A folder name that could become a tag, with the files that would get it.</summary>
@@ -408,7 +451,7 @@ public sealed class Library
         Save();
         foreach (var item in Items) Refresh(item);
         Say($"Added {added} folder-name tags (u undoes)");
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     // ---------------- undo ----------------
@@ -459,7 +502,7 @@ public sealed class Library
         Save();
         foreach (var item in Items) Refresh(item);
         Say((newTag == null ? $"Tag #{tag} removed from " : $"#{tag} → #{newTag} on ") + $"{prevs.Count} files");
-        Changed?.Invoke();
+        RaiseChanged();
         return prevs.Count;
     }
 
@@ -470,32 +513,49 @@ public sealed class Library
         var rec = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
+        if (rec is GroupUndo group) { UndoGroup(group); return null; }
 
         var r = (EntryUndo)rec;
-        if (r.Move is { Done: true } m)
+        if (UndoEntry(r) is { } error)
         {
-            if (m.Item == Playing)
-            {
-                _undo.Add(rec);
-                Say("Cannot undo a move of what's playing. Switch to another item and try again");
-                return null;
-            }
-            if (!MoveBack(m))
-            {
-                _undo.Add(rec);
-                Say("Undo failed: the file could not be moved back");
-                return null;
-            }
+            _undo.Add(rec);
+            Say(error);
+            return null;
         }
-        else if (r.Move != null) _pending.Remove(r.Move);
-
-        Db.Set(r.Key, r.Prev?.Clone());
         _redo.Add(r);
         Save();
-        Refresh(r.Item);
         Say($"Undone: {r.Item.Name}  ({Describe(r.Prev, r.After)})");
-        Changed?.Invoke();
+        RaiseChanged();
         return r.Item;
+    }
+
+    /// <summary>Put one file's entry (and file) back. Returns an error message, or null when done.</summary>
+    string? UndoEntry(EntryUndo r)
+    {
+        if (r.Move is { Done: true } m)
+        {
+            if (m.Item == Playing) return "Cannot undo a move of what's playing. Switch to another item and try again";
+            if (!MoveBack(m)) return "Undo failed: the file could not be moved back";
+        }
+        else if (r.Move != null) _pending.Remove(r.Move);
+        Db.Set(r.Key, r.Prev?.Clone());
+        Refresh(r.Item);
+        return null;
+    }
+
+    /// <summary>Undo a multi-select change. Files that can't go back yet stay on the undo stack.</summary>
+    void UndoGroup(GroupUndo group)
+    {
+        _redo.Clear(); // redo works on single files only
+        var left = new List<EntryUndo>();
+        for (int i = group.Parts.Count - 1; i >= 0; i--)
+            if (UndoEntry(group.Parts[i]) != null) left.Insert(0, group.Parts[i]);
+        if (left.Count > 0) _undo.Add(new GroupUndo(left, group.What));
+        Save();
+        int done = group.Parts.Count - left.Count;
+        Say($"Undone: {group.What}, {done} files" +
+            (left.Count > 0 ? $"  ({left.Count} could not be undone yet: playing or locked)" : ""));
+        RaiseChanged();
     }
 
     /// <summary>Undo every change down to and including the n-th newest (0 = the last one).</summary>
@@ -530,7 +590,7 @@ public sealed class Library
         Save();
         Refresh(r.Item);
         Say($"Redone: {r.Item.Name}  ({Describe(rec.Prev, rec.After)})");
-        Changed?.Invoke();
+        RaiseChanged();
         return r.Item;
     }
 
@@ -564,7 +624,7 @@ public sealed class Library
         Say(rec.Moves.Count == 0 ? $"{rec.What}: undone" : $"{rec.What} undone: {restored} files restored" +
             (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} could not be moved (locked)" : ""));
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     bool MoveBack(Move m)
@@ -595,7 +655,7 @@ public sealed class Library
             else { _pending.Remove(m); Say($"Move failed: {m.Item.Name}\n{error}"); }
         }
         if (retry) _retry.Start();
-        if (changed) { foreach (var i in Items) Refresh(i); MirrorToCentral(); Changed?.Invoke(); }
+        if (changed) { foreach (var i in Items) Refresh(i); MirrorToCentral(); RaiseChanged(); }
     }
 
     bool DoMove(Move m, out string? error)
@@ -709,7 +769,7 @@ public sealed class Library
         foreach (var item in Items) Refresh(item);
         Say($"Moved {moved} items" + (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
             (failed > 0 ? $", {failed} failed" : "") + ".  u = undo all");
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     // ---------------- play times ----------------
@@ -731,6 +791,7 @@ public sealed class Library
 
     bool Save()
     {
+        if (_batch > 0) { _batchSave = true; return true; }
         var ok = Db.Save();
         if (!ok) Say("Failed to save tag DB: " + Db.Path);
         MirrorToCentral();
@@ -793,10 +854,10 @@ public sealed class Library
             if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
             Say(restored == 1 ? "Found 1 rating for a renamed or moved file"
                               : $"Found {restored} ratings for renamed or moved files");
-            Changed?.Invoke();
+            RaiseChanged();
         }
         central.SaveIfChanged();
     }
 
-    void Say(string text) => Message?.Invoke(text);
+    void Say(string text) { if (_batch == 0) Message?.Invoke(text); }
 }

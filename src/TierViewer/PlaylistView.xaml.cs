@@ -836,6 +836,8 @@ public partial class PlaylistView : UserControl
         menu.Items.Add(MenuItem("One tier down", () => Run("rate:down"), Glyph.Down, KeyOf("rate:down")));
         menu.Items.Add(new Separator());
 
+        // Top level, so tagging a whole selection is one click away (search box with autocomplete).
+        menu.Items.Add(MenuItem(many ? $"Add tag to {items.Count} files…" : "Add tag…", () => Run("addtag"), Glyph.Add, KeyOf("addtag")));
         var tags = Sub("Tags", Glyph.Tag);
         foreach (var tag in _library!.Db.KnownTags())
         {

@@ -85,6 +85,15 @@ public sealed class TagBox : Grid
             .ThenByDescending(c => c.Count)
             .Take(30).ToList();
         _list.Items.Clear();
+        // A new name goes on top, never a long scroll away: Enter picks it when no existing tag starts
+        // with what was typed, otherwise it is one ↑ above the best match.
+        bool isNew = typed != "" && !_source().Any(c => string.Equals(c.Tag, typed, StringComparison.OrdinalIgnoreCase));
+        if (isNew)
+            _list.Items.Add(new ListBoxItem
+            {
+                Content = new TextBlock { Text = $"+ new tag  #{typed.Replace(' ', '_')}", FontStyle = FontStyles.Italic },
+                Tag = typed, Padding = new Thickness(6, 2, 6, 2), Focusable = false,
+            });
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         foreach (var (tag, count) in matches)
         {
@@ -95,14 +104,8 @@ public sealed class TagBox : Grid
             row.Children.Add(new TextBlock { Text = "#" + tag });
             _list.Items.Add(new ListBoxItem { Content = row, Tag = tag, Padding = new Thickness(6, 2, 6, 2), Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch });
         }
-        bool isNew = typed != "" && !_source().Any(c => string.Equals(c.Tag, typed, StringComparison.OrdinalIgnoreCase));
-        if (isNew)
-            _list.Items.Add(new ListBoxItem
-            {
-                Content = new TextBlock { Text = $"+ new tag  #{typed.Replace(' ', '_')}", FontStyle = FontStyles.Italic },
-                Tag = typed, Padding = new Thickness(6, 2, 6, 2), Focusable = false,
-            });
-        _list.SelectedIndex = typed != "" && _list.Items.Count > 0 ? 0 : -1;
+        bool prefix = typed != "" && matches.Count > 0 && matches[0].Tag.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+        _list.SelectedIndex = typed == "" || _list.Items.Count == 0 ? -1 : isNew && prefix ? 1 : 0;
         _popup.IsOpen = _list.Items.Count > 0 && _box.IsKeyboardFocused;
     }
 

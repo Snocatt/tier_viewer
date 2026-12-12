@@ -30,6 +30,8 @@ public sealed class PreferencesWindow : Window
         IsChecked = Settings.Current.DownloadAnySite,
     };
     readonly TextBox _downloadFolder = new() { Text = Settings.Current.DownloadFolder, Width = 380 };
+    readonly ComboBox _quality = new() { Width = 160 };
+    static readonly int[] QualityChoices = { 0, 2160, 1440, 1080, 720, 480, 360 };
     readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
     /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
@@ -89,6 +91,10 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Row("ThePornDB API key", _tpdbKey, null));
 
         body.Children.Add(Heading("Streaming"));
+        foreach (var q in QualityChoices) _quality.Items.Add(MainWindow.QualityLabel(q));
+        _quality.SelectedIndex = Math.Max(0, Array.IndexOf(QualityChoices, Settings.Current.StreamQuality));
+        body.Children.Add(Row("Streaming quality", _quality, null));
+        body.Children.Add(Note("Highest quality for online videos. While one plays, right-click the video › Quality to change it."));
         body.Children.Add(Note("Download in the Streaming Center is on for videos under a free license (Creative Commons, public domain). " +
             "Many sites, YouTube included, don't allow downloading in their terms; turning this on is your decision and responsibility."));
         body.Children.Add(Spaced(_downloadAny));
@@ -191,6 +197,7 @@ public sealed class PreferencesWindow : Window
         s.StashDbKey = _stashKey.Text.Trim();
         s.TpdbKey = _tpdbKey.Text.Trim();
         s.DownloadAnySite = _downloadAny.IsChecked == true;
+        s.StreamQuality = QualityChoices[Math.Max(0, _quality.SelectedIndex)];
         s.DownloadFolder = _downloadFolder.Text.Trim();
 
         Config.Apply(s);

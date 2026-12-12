@@ -166,6 +166,7 @@ Done and verified in the app unless marked otherwise:
   the online item: in one library via `TagDb.Touched` + `Library.SyncVideos`, across libraries via CentralDb key
   `yt:<id>` (`LinkVideos` on open fills empty entries). Playback: mpv's ytdl hook with `ytdl_hook-ytdl_path`;
   `YtDlp.Prepare` puts yt-dlp's folder (with deno.exe) first on PATH, since YouTube needs Deno now.
+  **Quality** (`MainWindow.Quality.cs`): `Settings.StreamQuality` (highest height, 0 = best; Preferences › Streaming) sets mpv `ytdl-format` before each online Play. Video right-click › Quality (online items only) lists the heights from mpv `user-data/mpv/ytdl/json-subprocess-result` (else a standard list) and reloads at the current position; that pick lasts for the run, until Preferences is saved.
   yt-dlp.exe + deno.exe live in `lib/` (gitignored, `tools/get-ytdlp.ps1`, copied to the output and installed).
   Tag search source "YouTube / Dailymotion" (`OnlineVideoProvider`): a known id is an exact match (channel, category,
   #hashtags ticked; site tags unticked); else file-name words are searched on both sites (YouTube via `ytsearch`,

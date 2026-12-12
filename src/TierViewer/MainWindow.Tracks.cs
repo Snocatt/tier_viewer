@@ -219,6 +219,7 @@ public partial class MainWindow
         var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         cm.Items.Add(Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
         cm.Items.Add(new Separator());
+        AddQualityItems(cm.Items);
         AddPictureItems(cm.Items);
         cm.Items.Add(new Separator());
         cm.Items.Add(Item("Reset video settings", () => RunCommand("reset"), key: "reset"));

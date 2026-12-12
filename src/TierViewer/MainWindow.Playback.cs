@@ -29,6 +29,7 @@ public partial class MainWindow
         _duration = item.Duration?.TotalSeconds ?? 0;
         _videoW = _videoH = _fps = null;
         _codec = _channels = null;
+        if (item.IsOnline) ApplyStreamFormat();
         _mpv.Play(item.FullPath, start);
         if (start is { } resumeAt) Osd("Resumed at " + FormatTime(resumeAt, _duration));
         Playlist.ShowCurrent(item);

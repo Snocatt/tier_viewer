@@ -54,6 +54,8 @@ public sealed class Settings
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
     /// <summary>Show Download for every site, not only free-licensed videos (off by default: the user's call and responsibility).</summary>
     public bool DownloadAnySite { get; set; }
+    /// <summary>Highest video height for online videos (0 = best available).</summary>
+    public int StreamQuality { get; set; }
     /// <summary>Where downloads go ("" = Videos\Tier Player).</summary>
     public string DownloadFolder { get; set; } = "";
     /// <summary>The account last shown in the Streaming Center ("" = none).</summary>

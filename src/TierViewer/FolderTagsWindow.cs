@@ -29,6 +29,7 @@ public sealed class FolderTagsWindow : Window
         Width = 520;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "FolderTags");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

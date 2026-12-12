@@ -23,6 +23,7 @@ public sealed class RenameWindow : Window
         Width = 760;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Rename");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

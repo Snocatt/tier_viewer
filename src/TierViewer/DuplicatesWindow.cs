@@ -25,6 +25,7 @@ public sealed class DuplicatesWindow : Window
         Width = 820;
         Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Duplicates");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

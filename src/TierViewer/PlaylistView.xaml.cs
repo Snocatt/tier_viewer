@@ -98,10 +98,12 @@ public partial class PlaylistView : UserControl
         get => _library;
         set
         {
+            if (_library != null) Settings.Current.Playlist.Folded = _folded.ToList(); // carry folds to the next library
             _library = value;
             Scope.Clear();
             Hidden.Clear();
             _folded.Clear();
+            foreach (var id in Settings.Current.Playlist.Folded) _folded.Add(id);
             Rebuild();
         }
     }
@@ -1091,11 +1093,11 @@ public partial class PlaylistView : UserControl
 
     void BuildColumnMenu()
     {
-        var all = new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
+        var all = AllColumns;
         foreach (var col in all)
         {
             if (col == ColName) continue; // always shown
-            var mi = new MenuItem { Header = col.Header, IsCheckable = true, IsChecked = true };
+            var mi = new MenuItem { Header = col.Header, IsCheckable = true, IsChecked = true , Tag = col };
             mi.Click += (_, _) =>
             {
                 if (mi.IsChecked)
@@ -1108,5 +1110,38 @@ public partial class PlaylistView : UserControl
             };
             ColumnMenu.Items.Add(mi);
         }
+    }
+
+    GridViewColumn[] AllColumns => new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
+
+    // ---------------- remembered layout ----------------
+
+    /// <summary>View, sort, folded groups and columns as they were at the last close.</summary>
+    public void LoadState(Settings.PlaylistState s)
+    {
+        if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
+        _sortKey = s.SortKey;
+        _sortDescending = s.SortDescending;
+        foreach (var col in AllColumns)
+        {
+            if (col.Header is not string h) continue;
+            if (s.ColumnWidths.TryGetValue(h, out var w) && w >= 16) col.Width = w;
+            if (col != ColName && s.HiddenColumns.Contains(h))
+            {
+                Grid.Columns.Remove(col);
+                if (ColumnMenu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Tag == col) is { } mi) mi.IsChecked = false;
+            }
+        }
+    }
+
+    public void SaveState(Settings.PlaylistState s)
+    {
+        s.View = _view;
+        s.SortKey = _sortKey;
+        s.SortDescending = _sortDescending;
+        if (_library != null) s.Folded = _folded.ToList();
+        s.ColumnWidths = AllColumns.Where(c => c.Header is string && !double.IsNaN(c.Width))
+            .ToDictionary(c => (string)c.Header, c => Math.Round(c.Width));
+        s.HiddenColumns = AllColumns.Where(c => !Grid.Columns.Contains(c)).Select(c => (string)c.Header).ToList();
     }
 }

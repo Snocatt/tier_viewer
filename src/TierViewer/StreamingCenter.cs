@@ -36,6 +36,7 @@ public sealed class StreamingCenter : Window
         Width = 1100;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "StreamingCenter");
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
         var muted = (Brush)Application.Current.FindResource("MutedBrush");

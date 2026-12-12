@@ -105,6 +105,8 @@ public partial class MainWindow
             _mpv.Observe("audio-params/hr-channels", Mpv.Kind.String);
             _uiTimer.Start();
             SetRepeat(_repeat, announce: false);
+            if (Settings.Current.Volume is { } vol) TrySet("volume", vol.ToString("0", CultureInfo.InvariantCulture));
+            if (Settings.Current.Mute) TrySet("mute", "yes");
             TrySet("cursor-autohide", ((int)OverlayIdle.TotalMilliseconds).ToString()); // hide with the controls
         }
         catch (Exception ex)
@@ -117,6 +119,8 @@ public partial class MainWindow
         var args = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToArray();
         _shellPaths.Clear();
         if (args.Length > 0) OpenArgs(args);
+        else ReopenLast();
+        RestoreDetached();
     }
 
     /// <summary>Files and folders open as a library; web addresses are added as online videos.</summary>

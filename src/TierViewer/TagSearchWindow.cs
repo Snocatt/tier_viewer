@@ -55,6 +55,7 @@ public sealed class TagSearchWindow : Window
         Width = 820;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "TagSearch");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

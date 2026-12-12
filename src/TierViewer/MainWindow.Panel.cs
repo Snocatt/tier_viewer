@@ -56,6 +56,7 @@ public partial class MainWindow
             Owner = this,
             ShowInTaskbar = false,
         };
+        _playlistWindow.SourceInitialized += (w, _) => WindowPlacement.Apply((Window)w!, Settings.Current.PlaylistWindow);
         _playlistWindow.KeyDown += Window_KeyDown;
         _playlistWindow.PreviewKeyDown += Window_PreviewKeyDown;
         _playlistWindow.Closing += (_, _) => { if (_playlistWindow != null) Attach(fromClose: true); };

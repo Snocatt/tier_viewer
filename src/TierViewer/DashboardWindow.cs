@@ -23,6 +23,7 @@ public sealed class DashboardWindow : Window
         Width = 900;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Dashboard");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("BgBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

@@ -69,6 +69,7 @@ public sealed class TournamentWindow : Window
         Width = 1280;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Tournament");
         Background = (Brush)Application.Current.FindResource("BgBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
         _progress.Background = (Brush)Application.Current.FindResource("PanelBrush");

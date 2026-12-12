@@ -81,6 +81,39 @@ public sealed class Settings
     /// <summary>Resume positions, oldest first; only the most recent are kept.</summary>
     public List<Position> Positions { get; set; } = new();
 
+    /// <summary>Main window size and place at the last close (device pixels), restored on start.</summary>
+    public WindowBounds? Window { get; set; }
+    /// <summary>Volume at the last close; null until the app has closed once.</summary>
+    public double? Volume { get; set; }
+    public bool Mute { get; set; }
+    /// <summary>Open the last library again when the app starts without files to open.</summary>
+    public bool ReopenLast { get; set; }
+    /// <summary>What was open at the last close: the paths given to the last open.</summary>
+    public List<string> LastOpened { get; set; } = new();
+    /// <summary>Playlist layout at the last close.</summary>
+    public PlaylistState Playlist { get; set; } = new();
+    /// <summary>Other windows' sizes (DIPs) by window name.</summary>
+    public Dictionary<string, Size2> WindowSizes { get; set; } = new();
+    /// <summary>The separate playlist window's place, when the playlist was detached.</summary>
+    public WindowBounds? PlaylistWindow { get; set; }
+
+    public sealed record Size2(double Width, double Height);
+
+    public sealed class PlaylistState
+    {
+        public double Width { get; set; } = 660;
+        public bool Visible { get; set; } = true;
+        public bool Detached { get; set; }
+        public string View { get; set; } = "tiers";
+        public string SortKey { get; set; } = "#";
+        public bool SortDescending { get; set; }
+        public List<string> Folded { get; set; } = new();
+        /// <summary>Column header -> width.</summary>
+        public Dictionary<string, double> ColumnWidths { get; set; } = new();
+        public List<string> HiddenColumns { get; set; } = new();
+    }
+
+    public sealed record WindowBounds(int Left, int Top, int Width, int Height, bool Maximized);
     public sealed record Position(string Key, double Seconds);
     public sealed record SavedFilter(string Name, string Query);
     /// <summary>An added tier: its folder on disk ("6_E", fixed once made) and its display name.</summary>

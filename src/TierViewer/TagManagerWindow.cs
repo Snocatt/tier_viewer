@@ -34,6 +34,7 @@ public sealed class TagManagerWindow : Window
         Width = 600;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "TagManager");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

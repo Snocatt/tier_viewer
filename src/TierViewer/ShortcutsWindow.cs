@@ -52,6 +52,7 @@ public sealed class ShortcutsWindow : Window
         Width = 760;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Shortcuts");
         ShowInTaskbar = false;
         Background = Res("PanelBrush");
         Foreground = Res("TextBrush");

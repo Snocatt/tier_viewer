@@ -50,6 +50,7 @@ public sealed class TagCleanupWindow : Window
         Width = 680;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "TagCleanup");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

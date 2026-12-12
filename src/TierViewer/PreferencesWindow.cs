@@ -17,6 +17,7 @@ public sealed class PreferencesWindow : Window
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
         _skim = Num(Settings.Current.SkimSeconds);
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
+    readonly CheckBox _reopen = new() { Content = "Open the last folder when Tier Player starts", IsChecked = Settings.Current.ReopenLast };
     /// <summary>A tier as edited here. Old is the tier before this window (null for one added here).</summary>
     sealed class TierRow
     {
@@ -58,6 +59,7 @@ public sealed class PreferencesWindow : Window
         Width = 640;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowPlacement.RememberSize(this, "Preferences");
         ShowInTaskbar = false;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
@@ -74,6 +76,7 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Row("Right Ctrl + arrow keys", _seekHuge, "seconds"));
         body.Children.Add(Row("Quick skim shows", _skim, "seconds at 5 points of each file"));
         body.Children.Add(Spaced(_resume));
+        body.Children.Add(Spaced(_reopen));
 
         body.Children.Add(Heading("Tiers and tags"));
         body.Children.Add(Note("Tier names are what the list shows; folder names on disk (1_S, 2_A, …) stay the same. " +
@@ -197,6 +200,7 @@ public sealed class PreferencesWindow : Window
         s.SeekStepHuge = seekHuge;
         s.SkimSeconds = skim;
         s.Resume = _resume.IsChecked == true;
+        s.ReopenLast = _reopen.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
 
         s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));

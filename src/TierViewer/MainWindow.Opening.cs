@@ -103,6 +103,7 @@ public partial class MainWindow
             return;
         }
 
+        Settings.Current.LastOpened = paths.ToList();
         Settings.Current.AddRecent(paths);
         UseLibrary(library, library.Root);
     }

@@ -88,7 +88,9 @@ public partial class MainWindow
 
     void Guide_Click(object sender, RoutedEventArgs e)
     {
-        var guide = System.IO.Path.Combine(AppContext.BaseDirectory, "GUIDE.html");
+        // English, or Korean on a Korean Windows.
+        var name = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? "GUIDE-ko.html" : "GUIDE.html";
+        var guide = System.IO.Path.Combine(AppContext.BaseDirectory, name);
         var target = System.IO.File.Exists(guide) ? guide : AboutWindow.RepoUrl;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
         catch (Exception ex) { Osd("Could not open the guide: " + ex.Message); }

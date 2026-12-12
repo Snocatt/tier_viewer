@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tier Player 1.0 사용 설명서</title>
+<title>Tier Player 1.0 User Guide</title>
 <style>
   :root { --bg:#16171b; --panel:#1f2127; --text:#e7e8ec; --muted:#9aa0ad; --accent:#f2b84b; --line:#2e313a; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.65 "Segoe UI","Malgun Gothic",sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.65 "Segoe UI",sans-serif; }
   main { max-width:860px; margin:0 auto; padding:32px 24px 64px; }
   h1 { font-size:28px; margin:0 0 4px; }
   h2 { font-size:21px; margin:40px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); color:var(--accent); }
@@ -28,133 +28,133 @@
 </head>
 <body>
 <main>
-<h1>Tier Player 1.0 사용 설명서</h1>
-<p class="muted">보면서 바로 등급을 매기고, 태그를 달고, 고른 것만 골라 보는 플레이어. 일반 재생(재생·탐색·볼륨)은 다른 플레이어와 같으니 생략하고, Tier Player만의 기능을 설명합니다. 모든 단축키는 <kbd>F1</kbd>에서 보고 바꿀 수 있어요.</p>
-<nav><a href="#start">시작</a><a href="#tiers">티어</a><a href="#tags">태그</a><a href="#keys">API 키 얻기</a><a href="#arena">아레나</a><a href="#stream">스트리밍</a><a href="#data">데이터</a></nav>
+<h1>Tier Player 1.0 User Guide</h1>
+<p class="muted">A player for watching and rating at the same time: rate each video into a tier, tag it, and play only what you choose. Basic playback (play, seek, volume) works like any other player, so this guide covers what makes Tier Player different. Press <kbd>F1</kbd> at any time to see and change every shortcut. <a href="GUIDE-ko.html">한국어</a></p>
+<nav><a href="#start">Start</a><a href="#tiers">Tiers</a><a href="#tags">Tags</a><a href="#keys">API keys</a><a href="#arena">Arena</a><a href="#stream">Streaming</a><a href="#data">Your data</a></nav>
 
-<h2 id="start">1. 5분 시작</h2>
+<h2 id="start">1. Five-minute start</h2>
 <ol>
-  <li><b>File → Open folder…</b> 로 영상 폴더를 엽니다 (하위 폴더 포함). 이미지만 든 폴더는 <b>만화</b> 한 권으로 취급돼요.</li>
-  <li>보면서 숫자키로 등급: <kbd>5</kbd> <span class="tier S">S</span> · <kbd>4</kbd> <span class="tier A">A</span> · <kbd>3</kbd> <span class="tier B">B</span> · <kbd>2</kbd> <span class="tier C">C</span> · <kbd>1</kbd> <span class="tier D">D</span> · <kbd>0</kbd> 지우기</li>
-  <li>태그: <kbd>t</kbd> 로 직접 입력, 빠른 태그 <kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd> <kbd>g</kbd> <kbd>h</kbd> <kbd>j</kbd>, 실수하면 <kbd>u</kbd> 되돌리기.</li>
-  <li>오른쪽 목록에서 <b>S 머리글을 더블클릭</b> → S만 재생. 끝.</li>
+  <li><b>File → Open folder…</b> and pick a folder of videos (subfolders included). A folder of images counts as one <b>comic</b>, read page by page.</li>
+  <li>Rate while you watch: <kbd>5</kbd> <span class="tier S">S</span> · <kbd>4</kbd> <span class="tier A">A</span> · <kbd>3</kbd> <span class="tier B">B</span> · <kbd>2</kbd> <span class="tier C">C</span> · <kbd>1</kbd> <span class="tier D">D</span> · <kbd>0</kbd> clears.</li>
+  <li>Tags: <kbd>t</kbd> types one, quick tags are <kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd> <kbd>g</kbd> <kbd>h</kbd> <kbd>j</kbd>, and <kbd>u</kbd> undoes.</li>
+  <li>In the list on the right, <b>double-click the S header</b> to play only your S tier. That's it.</li>
 </ol>
 
-<h2 id="tiers">2. 티어 (등급)</h2>
-<h3>목록 보기</h3>
+<h2 id="tiers">2. Tiers</h2>
+<h3>The list</h3>
 <ul>
-  <li><kbd>v</kbd> 로 <b>티어 / 폴더 / 태그</b> 보기를 바꿉니다. 기본은 티어 보기 (S가 맨 위, 등급 없는 건 맨 아래).</li>
-  <li>열 제목을 클릭하면 정렬, 한 번 더 누르면 반대로. 재생 순서는 화면에 보이는 순서를 따릅니다.</li>
-  <li>열은 고를 수 있어요: 재생 횟수, 시청 시간, 승/패, 승률, Elo, 건너뛴 횟수, 끝까지 본 비율 등.</li>
+  <li><kbd>v</kbd> switches between <b>tiers / folders / tags</b> views. Tiers is the default: S on top, unrated at the bottom.</li>
+  <li>Click a column title to sort; click again to reverse. Playback follows the order on screen.</li>
+  <li>Columns are selectable: plays, time watched, wins/losses, win %, Elo, skips, finish % and more.</li>
 </ul>
-<h3>고른 그룹만 재생</h3>
+<h3>Play only the groups you pick</h3>
 <ul>
-  <li>티어(또는 태그) 머리글 <b>더블클릭</b> → 그 그룹만 재생. <kbd>Ctrl</kbd>+클릭으로 그룹 추가.</li>
-  <li>다음/이전, 랜덤(<kbd>r</kbd>), 영상 끝난 뒤 이어보기 모두 고른 그룹 안에서만 움직입니다.</li>
-  <li>목록 위 티어 칩으로도 고를 수 있어요. <kbd>U</kbd>: 등급 없는 것만 보기.</li>
+  <li><b>Double-click</b> a tier (or tag) header to play only that group. <kbd>Ctrl</kbd>+click adds more groups.</li>
+  <li>Next/previous, random (<kbd>r</kbd>) and what plays when a video ends all stay inside your selection.</li>
+  <li>The tier chips above the list pick tiers too. <kbd>U</kbd> plays only unrated videos.</li>
 </ul>
-<h3>파일 정리</h3>
+<h3>Sorting files on disk</h3>
 <ul>
-  <li><kbd>R</kbd> (Tiers → Reorganize): 파일을 <code>1_S</code>, <code>2_A</code> … 폴더로 옮깁니다. 미리보기가 먼저 나오고, 되돌리기 가능, 비게 된 옛 폴더는 정리.</li>
-  <li><kbd>M</kbd>: 등급을 매기면 바로 그 폴더로 자동 이동 (켜고 끄기).</li>
-  <li>이미 티어 폴더에 들어 있는 파일은 폴더 이름으로 등급이 정해집니다.</li>
-  <li>여러 개 선택(<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+클릭, <kbd>Ctrl</kbd>+<kbd>A</kbd>) 후 숫자키로 한 번에 등급, 한 번에 되돌리기.</li>
+  <li><kbd>R</kbd> (Tiers → Reorganize): moves files into <code>1_S</code>, <code>2_A</code> … folders. You get a preview first, it can be undone, and emptied old folders are removed.</li>
+  <li><kbd>M</kbd>: move a file into its tier folder as soon as you rate it (toggle).</li>
+  <li>Files already sitting in a tier folder take their tier from the folder name.</li>
+  <li>Select several (<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+<kbd>A</kbd>) and press a number to rate them all at once, undone as one step.</li>
 </ul>
-<h3>정리 도구</h3>
+<h3>Clean-up tools</h3>
 <ul>
-  <li><kbd>F</kbd> (Tools → Clean-up filters): "3번 넘게 봤는데 끝까지 본 적 없음" 같은 프리셋 10개. 골라서 보류 폴더로 옮기기, 한 단계 내리기, 태그 붙이기, 휴지통.</li>
-  <li><kbd>/</kbd> 검색: <code>a|b</code> (또는), <code>-x</code> (제외), <code>#태그</code>, <code>untagged</code>, <code>plays&gt;=3</code>, <code>elo&lt;1450</code>, <code>days&gt;30</code> 같은 조건을 섞어 쓸 수 있어요.</li>
-  <li>Tiers 메뉴의 <b>티어표 이미지</b>로 결과를 그림으로 저장해 공유.</li>
+  <li><kbd>F</kbd> (Tools → Clean-up filters): 10 presets such as "played 3+ times but never finished". Then move them to a hold folder, drop them a tier, tag them, or send them to the Recycle Bin.</li>
+  <li><kbd>/</kbd> search: mix <code>a|b</code> (or), <code>-x</code> (not), <code>#tag</code>, <code>untagged</code>, <code>plays&gt;=3</code>, <code>elo&lt;1450</code>, <code>days&gt;30</code> and more.</li>
+  <li>The Tiers menu can save your tier list as an <b>image</b> to share.</li>
 </ul>
 
-<h2 id="tags">3. 태그</h2>
-<h3>기본</h3>
+<h2 id="tags">3. Tags</h2>
+<h3>Basics</h3>
 <ul>
-  <li><kbd>t</kbd>: 태그 입력 (자동 완성). 태그 칩의 ×로 삭제. <kbd>u</kbd> 되돌리기.</li>
-  <li>빠른 태그 키는 Preferences에서 바꿀 수 있어요 (<code>a:action, s:scenery</code> 형식).</li>
-  <li>태그에 색과 분류(장르, 배우, 스튜디오, 시리즈…)를 줄 수 있어요.</li>
-  <li><kbd>I</kbd> (Tags → Folder names to tags): 폴더 이름을 태그로 바꿔 줍니다.</li>
+  <li><kbd>t</kbd>: add a tag (with autocomplete). The × on a tag chip removes it. <kbd>u</kbd> undoes.</li>
+  <li>Quick-tag keys are set in Preferences (format <code>a:action, s:scenery</code>).</li>
+  <li>Tags can have colours and categories (Genre, Actor, Studio, Series…).</li>
+  <li><kbd>I</kbd> (Tags → Folder names to tags): turns folder names into tags.</li>
 </ul>
-<h3>태그 정리</h3>
+<h3>Keeping tags tidy</h3>
 <ul>
-  <li><b>Tags → Manage tags</b>: 이름 바꾸기, 합치기, 삭제. 여러 개 골라 하나로 합치기.</li>
-  <li><b>Tags → Clean up similar tags</b>: 철자만 다른 것(대소문자, 복수형, 오타, <code>samus</code>/<code>samus_aran</code>)을 묶어 보여 줘요. 체크하고 <kbd>Enter</kbd>로 한 번에 합치기, <kbd>N</kbd> "다른 거임" 기억, 되돌리기 가능.</li>
+  <li><b>Tags → Manage tags</b>: rename, merge, delete. Pick several and merge them into one.</li>
+  <li><b>Tags → Clean up similar tags</b>: groups tags that are really the same (case, plurals, typos, <code>samus</code>/<code>samus_aran</code>). Tick and press <kbd>Enter</kbd> to merge them all, <kbd>N</kbd> remembers "not the same", and it can be undone.</li>
 </ul>
-<h3>온라인 태그 검색 (<kbd>e</kbd>)</h3>
-<p>파일 이름으로 인터넷에서 정보를 찾아 태그 후보를 보여 줍니다. 원하는 것만 체크해서 추가. <b>정확히 일치</b>하는 결과(품번, 파일 해시, 같은 제목+길이)는 물어보지 않고 바로 추가돼요.</p>
+<h3>Online tag search (<kbd>e</kbd>)</h3>
+<p>Looks the file name up online and shows suggested tags; tick the ones you want. <b>Exact matches</b> (a product code, a file hash, the same title and length) are added straight away without asking.</p>
 <table>
-  <tr><th>검색처</th><th>잘 찾는 것</th><th>키 필요?</th></tr>
-  <tr><td>R18.dev</td><td>일본 품번 (예: ABP-108)</td><td>필요 없음</td></tr>
-  <tr><td>YouTube / Dailymotion</td><td>온라인 영상, 저장한 유튜브 영상</td><td>필요 없음</td></tr>
-  <tr><td>rule34video</td><td>제목이 같은 영상</td><td>필요 없음</td></tr>
-  <tr><td>TMDB</td><td>영화, TV 드라마 (제목 + 연도, S01E02)</td><td>무료 키</td></tr>
-  <tr><td>rule34.xxx</td><td>작가, 캐릭터, 시리즈 태그</td><td>무료 키 + 사용자 번호</td></tr>
-  <tr><td>ThePornDB</td><td>서양 영상 (파일 해시로 정확히)</td><td>무료 토큰</td></tr>
-  <tr><td>StashDB</td><td>서양 영상 (파일 해시로 정확히)</td><td>초대제 계정의 키</td></tr>
+  <tr><th>Source</th><th>Good for</th><th>Key needed?</th></tr>
+  <tr><td>R18.dev</td><td>Japanese product codes (e.g. ABP-108)</td><td>No</td></tr>
+  <tr><td>YouTube / Dailymotion</td><td>Online videos and saved YouTube videos</td><td>No</td></tr>
+  <tr><td>rule34video</td><td>Videos with the same title</td><td>No</td></tr>
+  <tr><td>TMDB</td><td>Movies and TV (title + year, S01E02)</td><td>Free key</td></tr>
+  <tr><td>rule34.xxx</td><td>Artist, character and series tags</td><td>Free key + user id</td></tr>
+  <tr><td>ThePornDB</td><td>Western scenes (exact by file hash)</td><td>Free token</td></tr>
+  <tr><td>StashDB</td><td>Western scenes (exact by file hash)</td><td>Key from an invite-only account</td></tr>
 </table>
-<p>키는 모두 <b>Tools → Preferences → Tag search</b> 칸에 붙여 넣습니다. 키는 내 PC에만 저장되고 다른 곳으로 보내지 않아요 (해당 사이트에 검색할 때만 씀).</p>
+<p>Paste every key into <b>Tools → Preferences → Tag search</b>. Keys are stored only on your PC and are sent only to the site they belong to, when you search it.</p>
 
-<h2 id="keys">4. API 키 얻는 방법</h2>
-<div class="box">API 키는 "이 프로그램이 내 계정으로 검색해도 된다"는 허락 번호예요. 비밀번호처럼 남에게 보여 주지 마세요. 사이트 메뉴 이름은 바뀔 수 있어요.</div>
+<h2 id="keys">4. How to get the API keys</h2>
+<div class="box">An API key is a code that lets Tier Player search a site on your behalf. Treat it like a password and don't share it. Sites rename their menus now and then, so labels may differ slightly.</div>
 
-<h3>TMDB (영화·TV) — 무료</h3>
+<h3>TMDB (movies and TV) — free</h3>
 <ol>
-  <li><a href="https://www.themoviedb.org/signup">themoviedb.org/signup</a> 에서 가입하고, 받은 메일의 인증 링크를 꼭 누릅니다 (인증 안 하면 키가 안 먹어요).</li>
-  <li>로그인 → 오른쪽 위 프로필 → <b>Settings</b> → 왼쪽 <b>API</b>.</li>
-  <li>키 신청: 종류는 <b>Developer</b> (개인용). 사용 목적은 "personal media library tagging" 정도로, 앱 주소는 비워 두거나 <code>https://github.com/Snocatt/tier_viewer</code>.</li>
-  <li>승인되면 같은 페이지에 <b>API Key</b>(짧은 것)와 <b>API Read Access Token</b>(긴 것)이 보여요. <b>둘 중 아무거나</b> 복사해서 "TMDB API key" 칸에 붙여 넣기.</li>
+  <li>Sign up at <a href="https://www.themoviedb.org/signup">themoviedb.org/signup</a> and click the link in the confirmation email (keys don't work until the email is verified).</li>
+  <li>Log in → your profile picture (top right) → <b>Settings</b> → <b>API</b> in the left sidebar.</li>
+  <li>Request a key of type <b>Developer</b> (personal use). For the purpose, something like "personal media library tagging" is fine; the app URL can be <code>https://github.com/Snocatt/tier_viewer</code>.</li>
+  <li>Once approved, the same page shows an <b>API Key</b> (short) and an <b>API Read Access Token</b> (long). Copy <b>either one</b> into the "TMDB API key" box.</li>
 </ol>
 
-<h3>rule34.xxx — 무료 (성인 사이트, 만 18세 이상)</h3>
+<h3>rule34.xxx — free (adult site, 18+)</h3>
 <ol>
-  <li><a href="https://rule34.xxx">rule34.xxx</a> 에서 계정을 만들고 로그인합니다.</li>
-  <li><b>My Account</b> → <b>Options</b> → 아래쪽 <b>API Access Credentials</b> 에서 키를 만듭니다 (Generate).</li>
-  <li>거기 나오는 줄은 <code>&amp;api_key=긴글자&amp;user_id=숫자</code> 모양이에요.
-    <ul><li><code>user_id=</code> 뒤의 <b>숫자</b> → "Rule34 user id" 칸</li>
-        <li><code>api_key=</code> 뒤의 <b>긴 글자</b> → "Rule34 API key" 칸</li></ul></li>
+  <li>Create an account at <a href="https://rule34.xxx">rule34.xxx</a> and log in.</li>
+  <li><b>My Account</b> → <b>Options</b> → <b>API Access Credentials</b> near the bottom, and generate a key.</li>
+  <li>It shows a line like <code>&amp;api_key=LONGTEXT&amp;user_id=NUMBER</code>.
+    <ul><li>The <b>number</b> after <code>user_id=</code> → "Rule34 user id"</li>
+        <li>The <b>long text</b> after <code>api_key=</code> → "Rule34 API key"</li></ul></li>
 </ol>
 
-<h3>ThePornDB — 무료 (성인 사이트)</h3>
+<h3>ThePornDB — free (adult site)</h3>
 <ol>
-  <li><a href="https://theporndb.net/register">theporndb.net/register</a> 에서 가입, 메일 인증.</li>
-  <li>로그인 → 오른쪽 위 프로필 메뉴 → <b>API Tokens</b> (또는 Profile → API).</li>
-  <li>새 토큰을 만들고(이름은 아무거나, 예: Tier Player) 나온 토큰을 복사 → "ThePornDB API key" 칸. <span class="muted">토큰은 만들 때 한 번만 보여 줄 수 있으니 바로 붙여 넣으세요.</span></li>
+  <li>Register at <a href="https://theporndb.net/register">theporndb.net/register</a> and verify your email.</li>
+  <li>Log in → profile menu (top right) → <b>API Tokens</b> (or Profile → API).</li>
+  <li>Create a new token (any name, e.g. Tier Player) and copy it into "ThePornDB API key". <span class="muted">The token may be shown only once, so paste it straight away.</span></li>
 </ol>
 
-<h3>StashDB — 초대제 (성인 사이트)</h3>
+<h3>StashDB — invite only (adult site)</h3>
 <ol>
-  <li>StashDB는 <b>초대 코드가 있어야 가입</b>할 수 있어요. Stash 커뮤니티(공식 Discord, <a href="https://discourse.stashapp.cc">discourse.stashapp.cc</a>)에서 초대를 요청합니다.</li>
-  <li>초대 코드로 <a href="https://stashdb.org">stashdb.org</a> 가입 → 로그인 → 오른쪽 위 내 이름(프로필) → <b>API key</b> 보기 → 복사.</li>
-  <li>"StashDB API key" 칸에 붙여 넣기.</li>
+  <li>StashDB accounts need an <b>invite code</b>. Ask for one in the Stash community (the official Discord, or <a href="https://discourse.stashapp.cc">discourse.stashapp.cc</a>).</li>
+  <li>Sign up at <a href="https://stashdb.org">stashdb.org</a> with the code → log in → your name (top right) → show the <b>API key</b> → copy it.</li>
+  <li>Paste it into "StashDB API key".</li>
 </ol>
-<p class="muted">키가 하나도 없어도 R18.dev, YouTube/Dailymotion, rule34video 검색은 바로 됩니다.</p>
+<p class="muted">With no keys at all, R18.dev, YouTube/Dailymotion and rule34video searches still work.</p>
 
-<h2 id="arena">5. 아레나 (토너먼트)</h2>
-<p>두 영상을 나란히 틀어 놓고 더 좋은 쪽을 고르는 대결. "A랑 B 중에 뭐가 나은지" 헷갈릴 때 씁니다.</p>
+<h2 id="arena">5. Arena (tournaments)</h2>
+<p>Two videos play side by side and you pick the better one. Handy when you can't decide which of two belongs higher.</p>
 <ul>
-  <li><b>Arena → Tournament…</b> (<kbd>T</kbd>): 종류 고르기 — 랜덤 / 승격전 / 강등전 / 태그 대 태그. 태그로 참가자 거르기, 최대 128강.</li>
-  <li>양쪽이 동시에 하이라이트를 재생해요 (즐겨찾기한 순간, 없으면 20/40/60/80% 지점). 보고 있는 쪽만 밝고 소리가 나며, 5초마다 번갈아 바뀝니다.</li>
-  <li>고르기: <kbd>1</kbd>/<kbd>2</kbd>, 또는 <kbd>Enter</kbd>. <kbd>←</kbd>/<kbd>→</kbd> 한쪽 보기, <kbd>↓</kbd> 다음 하이라이트, <kbd>Tab</kbd> 반대쪽, <kbd>Space</kbd> 일시정지, <kbd>↑</kbd> 되돌리기, <kbd>H</kbd> 보류. 마우스를 한쪽에 올리면 그쪽을 봐요.</li>
-  <li>결과로 등급이 <b>자동으로 바뀌지는 않아요</b>. 승/패와 Elo 점수만 기록하고, "높은 등급을 이겼으니 한 단계 올릴까요?" 같은 제안을 보여 줍니다. 파일별로 또는 "Apply all"로 적용 (한 번에 되돌리기 가능).</li>
-  <li>쌓인 기록은 목록의 승/패/승률/Elo 열, <b>Tools → Statistics / Dashboard</b>(<kbd>D</kbd>)에서 볼 수 있어요.</li>
+  <li><b>Arena → Tournament…</b> (<kbd>T</kbd>): choose random / promotion / relegation / tag vs tag, optionally filter entrants by tag, up to a round of 128.</li>
+  <li>Both sides play highlights at once (your favourite moments, else the 20/40/60/80% points). The side you're watching is bright and has sound; they swap every 5 seconds.</li>
+  <li>Pick with <kbd>1</kbd>/<kbd>2</kbd> or <kbd>Enter</kbd>. <kbd>←</kbd>/<kbd>→</kbd> watch one side, <kbd>↓</kbd> next highlight, <kbd>Tab</kbd> other side, <kbd>Space</kbd> pause, <kbd>↑</kbd> undo, <kbd>H</kbd> hold. Moving the mouse over a side watches it.</li>
+  <li>Results <b>never change tiers by themselves</b>. Wins, losses and Elo are recorded, and you get suggestions like "beat a higher tier: move up one?", applied per file or with "Apply all" (one undo step).</li>
+  <li>See the history in the W/L/Win %/Elo columns and in <b>Tools → Statistics / Dashboard</b> (<kbd>D</kbd>).</li>
 </ul>
 
-<h2 id="stream">6. 스트리밍 (유튜브 등)</h2>
+<h2 id="stream">6. Streaming (YouTube and more)</h2>
 <ul>
-  <li>유튜브/데일리모션 주소를 <kbd>Ctrl</kbd>+<kbd>V</kbd> 하거나 <b>File → Open address</b> (<kbd>Ctrl</kbd>+<kbd>L</kbd>). 재생목록·채널도 통째로 들어와요. 다른 사이트도 대부분 됩니다.</li>
-  <li>온라인 영상도 파일과 똑같이 등급·태그·아레나·통계가 됩니다.</li>
-  <li><b>Streaming → Streaming Center</b> (<kbd>Shift</kbd>+<kbd>V</kbd>): 계정(좋아요, 나중에 볼 동영상, 내 재생목록)과 재생목록을 모아 보고, 동기화(<kbd>F5</kbd>), 재생, 아레나로 보내기.</li>
-  <li>설치 때 "온라인 영상 지원"을 뺐다면 처음 쓸 때 내려받을지 물어봐요 (약 200MB). yt-dlp는 하루 한 번 알아서 업데이트됩니다.</li>
+  <li>Paste a YouTube or Dailymotion address with <kbd>Ctrl</kbd>+<kbd>V</kbd>, or use <b>File → Open address</b> (<kbd>Ctrl</kbd>+<kbd>L</kbd>). Whole playlists and channels come in too, and most other video sites work.</li>
+  <li>Online videos get tiers, tags, arena and stats just like files.</li>
+  <li><b>Streaming → Streaming Center</b> (<kbd>Shift</kbd>+<kbd>V</kbd>): your account (Liked, Watch later, your playlists) and saved playlists in one place. Sync (<kbd>F5</kbd>), play, or send them to the arena.</li>
+  <li>If "online video support" was left out at install, the app offers to download it (about 200 MB) the first time. yt-dlp updates itself once a day.</li>
 </ul>
 
-<h2 id="data">7. 데이터는 어디에?</h2>
+<h2 id="data">7. Where your data lives</h2>
 <ul>
-  <li>등급과 태그: 연 폴더 안의 <code>.tags.json</code>. <b>영상 파일 자체는 절대 바꾸지 않아요.</b> 파일을 다른 폴더로 옮겨도 등급이 따라갑니다.</li>
-  <li>설정, 키, 재생 기록: <code>%APPDATA%\TierPlayer</code>. 프로그램을 지워도 남아요 (다시 설치하면 그대로).</li>
-  <li>기본 플레이어로 쓰기: <b>Tools → Preferences → Default player</b>. 프로그램을 지우면 이 등록도 같이 지워져요.</li>
+  <li>Tiers and tags: <code>.tags.json</code> inside the folder you opened. <b>Your video files are never modified.</b> Ratings follow a file when you move it to another folder.</li>
+  <li>Settings, keys and play history: <code>%APPDATA%\TierPlayer</code>. They stay after uninstalling, so a reinstall picks up where you left off.</li>
+  <li>To make it your default player: <b>Tools → Preferences → Default player</b>. Uninstalling removes this registration too.</li>
 </ul>
 
-<p class="muted" style="margin-top:48px">Tier Player 1.0 · GNU GPL v3 자유 소프트웨어 · <a href="https://github.com/Snocatt/tier_viewer">github.com/Snocatt/tier_viewer</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+<p class="muted" style="margin-top:48px">Tier Player 1.0 · free software under the GNU GPL v3 · <a href="https://github.com/Snocatt/tier_viewer">github.com/Snocatt/tier_viewer</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </main>
 </body>
 </html>

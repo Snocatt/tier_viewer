@@ -160,7 +160,7 @@
                         <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Tag="key:reset" Click="ResetSettings_Click" />
                     </MenuItem>
                     <MenuItem Header="_Help">
-                        <MenuItem Header="User guide (Korean)" Click="Guide_Click" />
+                        <MenuItem Header="User guide" Click="Guide_Click" />
                         <MenuItem Header="Keyboard shortcuts…" InputGestureText="F1" Tag="key:shortcuts" Click="Shortcuts_Click" />
                         <MenuItem Header="About Tier Player" Click="About_Click" />
                     </MenuItem>

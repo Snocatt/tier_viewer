@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <None Include="..\..\installer\GUIDE.html" Link="GUIDE.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\installer\GUIDE-ko.html" Link="GUIDE-ko.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

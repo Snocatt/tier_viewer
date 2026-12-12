@@ -35,8 +35,9 @@ CloseApplications=yes
 VersionInfoVersion={#AppVersion}
 
 [Languages]
-Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
+; English first: the fallback when Windows' language is neither.
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [CustomMessages]
 ko.CompMain=Tier Player (필수)
@@ -45,6 +46,8 @@ ko.CompOnline=온라인 영상 지원 (유튜브 등: yt-dlp, Deno, ffmpeg)
 en.CompOnline=Online video support (YouTube and more: yt-dlp, Deno, ffmpeg)
 ko.Guide=Tier Player 사용 설명서
 en.Guide=Tier Player user guide
+ko.GuideFile=GUIDE-ko.html
+en.GuideFile=GUIDE.html
 
 [Types]
 Name: "full"; Description: "{code:FullType}"
@@ -68,7 +71,7 @@ Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autoprograms}\{cm:Guide}"; Filename: "{app}\GUIDE.html"
+Name: "{autoprograms}\{cm:Guide}"; Filename: "{app}\{cm:GuideFile}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
@@ -78,7 +81,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppEx
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\GUIDE.html"; Description: "{cm:Guide}"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\{cm:GuideFile}"; Description: "{cm:Guide}"; Flags: postinstall shellexec skipifsilent
 
 [UninstallRun]
 ; Takes out "Set as default player" entries, if the user made them.

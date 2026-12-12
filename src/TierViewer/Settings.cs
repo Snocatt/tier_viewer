@@ -26,6 +26,8 @@ public sealed class Settings
     public string HoldFolder { get; set; } = "_Hold";
     /// <summary>Folder names (lowercase) the user said not to offer as tags again.</summary>
     public HashSet<string> IgnoredFolderTags { get; set; } = new();
+    /// <summary>Tag pairs ("a|b", lowercase) the user said are not the same: not suggested for merging again.</summary>
+    public HashSet<string> IgnoredMerges { get; set; } = new();
 
     /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
     public double SkimSeconds { get; set; } = 4;

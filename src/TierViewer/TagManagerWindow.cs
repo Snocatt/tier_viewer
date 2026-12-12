@@ -255,12 +255,16 @@ public sealed class TagManagerWindow : Window
             foreach (var drop in tags)
             {
                 if (keep.Tag == drop.Tag || keep.Count < drop.Count || (keep.Count == drop.Count && string.CompareOrdinal(keep.Tag, drop.Tag) > 0)) continue;
-                if (!Similar(keep.Tag, drop.Tag) || !seen.Add(drop.Tag)) continue;
+                if (!Similar(keep.Tag, drop.Tag) || IsIgnored(keep.Tag, drop.Tag) || !seen.Add(drop.Tag)) continue;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
                 var go = new Button { Content = "Merge", Padding = new Thickness(10, 1, 10, 1) };
                 string from = drop.Tag, to = keep.Tag;
                 go.Click += (_, _) => Merge(from, to);
+                var skip = new Button { Content = "Not the same", Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Don't suggest this pair again" };
+                skip.Click += (_, _) => { Settings.Current.IgnoredMerges.Add(PairKey(from, to)); Settings.Current.Save(); FillSuggestions(); };
+                DockPanel.SetDock(skip, Dock.Right);
                 DockPanel.SetDock(go, Dock.Right);
+                row.Children.Add(skip);
                 row.Children.Add(go);
                 row.Children.Add(new TextBlock { Text = $"#{drop.Tag} ({drop.Count})  →  #{keep.Tag} ({keep.Count})", VerticalAlignment = VerticalAlignment.Center });
                 _suggestions.Children.Add(row);
@@ -278,10 +282,31 @@ public sealed class TagManagerWindow : Window
         return s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
     }
 
+    static string PairKey(string a, string b) =>
+        string.CompareOrdinal(TagDb.AsciiLower(a), TagDb.AsciiLower(b)) < 0 ? TagDb.AsciiLower(a) + "|" + TagDb.AsciiLower(b) : TagDb.AsciiLower(b) + "|" + TagDb.AsciiLower(a);
+
+    static bool IsIgnored(string a, string b) => Settings.Current.IgnoredMerges.Contains(PairKey(a, b));
+
+    static readonly string[] NamedCategories = { "artist", "character", "series", "actor", "director", "studio" };
+
+    static bool Named(string tag) => TagStyle.CategoryOf(tag) is { } c && NamedCategories.Contains(c.ToLowerInvariant());
+
+    /// <summary>"samus" and "samus_aran": the shorter one's words start the longer one's (names only: artists, characters…).</summary>
+    static bool Contained(string a, string b)
+    {
+        if (!Named(a) && !Named(b)) return false;
+        static string[] Words(string t) => TagDb.AsciiLower(TagCleanup.StripSeries(t)).Split(new[] { '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        var (s, l) = Words(a).Length <= Words(b).Length ? (Words(a), Words(b)) : (Words(b), Words(a));
+        return s.Length > 0 && s.Length < l.Length && string.Concat(s).Length >= 4 && s.SequenceEqual(l.Take(s.Length));
+    }
+
     static bool Similar(string a, string b)
     {
         string x = Norm(a), y = Norm(b);
         if (x == y) return true;
+        // "samus aran (metroid)" and "samus_aran"
+        if (TagCleanup.Key(TagCleanup.StripSeries(a)) == TagCleanup.Key(TagCleanup.StripSeries(b))) return true;
+        if (Contained(a, b)) return true;
         if (x.Any(char.IsDigit) || y.Any(char.IsDigit)) return false; // "part1" / "part2" are different on purpose
         return x.Length >= 5 && y.Length >= 5 && Math.Abs(x.Length - y.Length) <= 1 && Distance(x, y) == 1;
     }

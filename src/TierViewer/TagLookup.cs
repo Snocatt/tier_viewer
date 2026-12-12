@@ -8,7 +8,11 @@ using System.Text.RegularExpressions;
 namespace TierViewer;
 
 /// <summary>A tag offered by an online database, with the category it should land in.</summary>
-public sealed record TagSuggestion(string Name, string Category, bool Checked = true);
+public sealed record TagSuggestion(string Name, string Category, bool Checked = true)
+{
+    /// <summary>The name the database used, when TagCleanup changed it.</summary>
+    public string? Original { get; init; }
+}
 
 /// <summary>One search hit. <see cref="Tags"/> is filled when the provider already has the details.</summary>
 public sealed class LookupCandidate

@@ -243,7 +243,7 @@ public sealed class TagSearchWindow : Window
         try
         {
             if (c.Tags == null) _tagPanel.Children.Add(new TextBlock { Text = "Loading tags…", Foreground = _status.Foreground });
-            tags = await c.Provider.TagsAsync(c, _cts?.Token ?? default);
+            tags = TagCleanup.Clean(await c.Provider.TagsAsync(c, _cts?.Token ?? default));
         }
         catch (Exception ex)
         {
@@ -263,11 +263,11 @@ public sealed class TagSearchWindow : Window
             var wrap = new WrapPanel();
             foreach (var t in group)
             {
-                bool has = _have.Any(h => string.Equals(h, t.Name, StringComparison.OrdinalIgnoreCase));
+                bool has = _have.Any(h => TagCleanup.Key(h) == TagCleanup.Key(t.Name));
                 var box = new CheckBox
                 {
                     Content = t.Name.Replace('_', ' ') + (has ? "  (has it)" : ""), IsChecked = has || t.Checked, IsEnabled = !has,
-                    Foreground = Foreground, Margin = new Thickness(0, 2, 14, 2),
+                    Foreground = Foreground, Margin = new Thickness(0, 2, 14, 2), ToolTip = t.Original != null ? "The site calls it: " + t.Original : null,
                 };
                 box.Checked += (_, _) => CountChosen();
                 box.Unchecked += (_, _) => CountChosen();
@@ -292,10 +292,10 @@ public sealed class TagSearchWindow : Window
     {
         try
         {
-            var tags = await c.Provider.TagsAsync(c, ct);
+            var tags = TagCleanup.Clean(await c.Provider.TagsAsync(c, ct));
             if (ct.IsCancellationRequested || !IsVisible) return;
             Chosen.Clear();
-            Chosen.AddRange(tags.Where(t => t.Checked && !_have.Any(h => string.Equals(h, t.Name, StringComparison.OrdinalIgnoreCase))));
+            Chosen.AddRange(tags.Where(t => t.Checked && !_have.Any(h => TagCleanup.Key(h) == TagCleanup.Key(t.Name))));
             if (Chosen.Count == 0) { Status("Exact match, but it has no new tags for this file."); return; }
             AddedWithoutAsking = true;
             DialogResult = true;

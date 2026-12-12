@@ -273,14 +273,18 @@ public partial class MainWindow
             {
                 try { lib.UpdateOnline(item, await YtDlp.Info(item.Video!, CancellationToken.None)); } catch { }
             }
-            if (!Downloads.Allowed(rec)) { refused++; continue; }
+            if (!Downloads.Allowed(rec) && !AskDownloadAnySite()) { refused++; continue; }
             try
             {
-                last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() => status($"Saving {n}/{items.Count}: {item.Name}  {pct}")), CancellationToken.None);
+                var account = rec.Account != "" ? StreamingAccount.Find(rec.Account) : null;
+                if (account != null) await YouTubeSignIn.Refresh(account);
+                status($"Saving {n}/{items.Count}: {item.Name}…");
+                last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() => status($"Saving {n}/{items.Count}: {item.Name}  {pct}")), CancellationToken.None, account);
                 saved++;
             }
             catch (Exception ex) { error = ex.Message; }
         }
+        _askedAnySite = false;
         var parts = new List<string>();
         if (saved > 0) parts.Add($"Saved {saved} to {Downloads.Folder}. Opened as a library, the files keep their tiers and tags.");
         if (refused > 0) parts.Add($"{refused} not saved: no free license stated (Preferences › Streaming can allow every site).");
@@ -297,6 +301,24 @@ public partial class MainWindow
             $"Take {n} videos out of the Streaming Center?\nSyncing the list brings them back. u undoes.",
             AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
     }
+
+    /// <summary>
+    /// A video without a free license: ask once whether to allow downloads from any site (Preferences › Streaming).
+    /// </summary>
+    bool AskDownloadAnySite()
+    {
+        if (Settings.Current.DownloadAnySite) return true;
+        if (_askedAnySite) return false;
+        _askedAnySite = true;
+        var ok = MessageBox.Show(_center is { IsVisible: true } c ? c : this,
+            "This video's site doesn't state a free license, so Tier Player doesn't download it by itself.\n\n" +
+            "Download videos from any site from now on? Check that you may save them (the site's terms and the " +
+            "owner's rights); that is your call. You can turn this off in Preferences › Streaming.",
+            "Download", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        if (ok) { Settings.Current.DownloadAnySite = true; Settings.Current.Save(); }
+        return ok;
+    }
+    bool _askedAnySite;
 
     /// <summary>The Center took videos out of the library.</summary>
     public void RemoveStreaming(IReadOnlyList<MediaItem> items)

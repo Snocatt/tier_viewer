@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -91,7 +92,20 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Note("Download in the Streaming Center is on for videos under a free license (Creative Commons, public domain). " +
             "Many sites, YouTube included, don't allow downloading in their terms; turning this on is your decision and responsibility."));
         body.Children.Add(Spaced(_downloadAny));
-        body.Children.Add(Row("Download folder", _downloadFolder, null));
+        var browse = new Button { Content = "Browse…", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        browse.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = "Folder for downloaded videos",
+                InitialDirectory = Directory.Exists(_downloadFolder.Text.Trim()) ? _downloadFolder.Text.Trim() : Downloads.DefaultFolder,
+            };
+            if (dlg.ShowDialog(this) == true) _downloadFolder.Text = dlg.FolderName;
+        };
+        _downloadFolder.Width = 300;
+        var folderRow = Row("Download folder", _downloadFolder, null);
+        folderRow.Children.Add(browse);
+        body.Children.Add(folderRow);
         body.Children.Add(Note("Empty = " + Downloads.DefaultFolder));
 
         body.Children.Add(Heading("Default player"));

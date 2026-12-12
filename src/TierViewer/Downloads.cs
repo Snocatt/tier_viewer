@@ -37,7 +37,7 @@ public static class Downloads
     static readonly Regex PercentRx = new(@"(\d+(?:\.\d+)?)%", RegexOptions.Compiled);
 
     /// <summary>Save one video into the download folder. Reports "45%" style progress; returns the saved file.</summary>
-    public static async Task<string> Save(VideoRef v, Action<string> progress, CancellationToken ct)
+    public static async Task<string> Save(VideoRef v, Action<string> progress, CancellationToken ct, StreamingAccount? account = null)
     {
         var exe = YtDlp.Prepare() ?? throw new InvalidOperationException(YtDlp.Missing);
         Directory.CreateDirectory(Folder);
@@ -54,8 +54,9 @@ public static class Downloads
             "--ignore-config", "--no-warnings", "--encoding", "utf-8", "--newline", "--no-playlist",
             "-P", Folder, "-o", "%(title).150B [%(id)s].%(ext)s", "--write-info-json", "--no-mtime",
             "-f", ffmpeg != null ? "bv*+ba/b" : "b/bv*+ba",
-            "--print", "after_move:filepath",
+            "--print", "after_move:filepath", "--progress", // --print is quiet: --progress keeps the percentages
         }) psi.ArgumentList.Add(a);
+        foreach (var a in account?.Args() ?? Array.Empty<string>()) psi.ArgumentList.Add(a);
         if (ffmpeg != null) { psi.ArgumentList.Add("--ffmpeg-location"); psi.ArgumentList.Add(ffmpeg); }
         psi.ArgumentList.Add(v.Url);
 
@@ -65,7 +66,11 @@ public static class Downloads
         var errors = new StringBuilder();
         var errTask = Task.Run(async () =>
         {
-            while (await p.StandardError.ReadLineAsync() is { } line) if (line.StartsWith("ERROR")) errors.AppendLine(line);
+            while (await p.StandardError.ReadLineAsync() is { } line)
+            {
+                if (line.StartsWith("ERROR")) errors.AppendLine(line);
+                else if (line.Contains("[download]") && PercentRx.Match(line) is { Success: true } m) progress(m.Groups[1].Value + "%");
+            }
         });
         while (await p.StandardOutput.ReadLineAsync(ct) is { } line)
         {

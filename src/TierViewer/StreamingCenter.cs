@@ -323,10 +323,10 @@ public sealed class StreamingCenter : Window
         bool any = Settings.Current.DownloadAnySite;
         bool free = picked.Any(i => i.Online is { } r && Downloads.IsFree(r.License));
         bool unknown = picked.Any(i => i.Online is { License: "" });
-        _download.Visibility = any || free || unknown ? Visibility.Visible : Visibility.Collapsed;
+        _download.Visibility = Visibility.Visible;
         _download.IsEnabled = picked.Count > 0 && !_downloading;
         _download.ToolTip = any ? "Save the selected videos as files (allowed for every site in Preferences)"
-            : "Save the selected videos as files: only videos whose license allows it (Creative Commons, public domain). The license is checked first.";
+            : "Save the selected videos as files. Free-licensed videos (Creative Commons, public domain) save right away; for others you are asked first.";
     }
 
     bool _downloading;

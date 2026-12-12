@@ -201,14 +201,7 @@ public partial class MainWindow
     {
         if (_library == null) return;
         var lib = _library;
-        // Online videos only leave the player's list; they stay in the Streaming Center.
-        var online = items.Where(i => i.IsOnline).ToList();
-        if (online.Count > 0)
-        {
-            lib.SetListed(online, false);
-            items = items.Where(i => !i.IsOnline).ToList();
-            if (items.Count == 0) { Playlist.Rebuild(); return; }
-        }
+        // Online videos count too: taking out the one playing stops it, like a local file.
         bool playing = _current != null && items.Contains(_current);
         MediaItem? next = null;
         if (playing)
@@ -216,11 +209,26 @@ public partial class MainWindow
             // The next file in the list order that isn't being removed.
             var order = Playlist.PlayOrder();
             int at = order.IndexOf(_current!);
-            next = order.Skip(at + 1).Concat(order.Take(Math.Max(at, 0))).FirstOrDefault(i => !items.Contains(i));
+            var gone = items;
+            next = order.Skip(at + 1).Concat(order.Take(Math.Max(at, 0))).FirstOrDefault(i => !gone.Contains(i));
             // Let go of the file before it moves.
             try { _mpv?.Command("stop"); } catch { }
             _current = null;
             lib.Playing = null;
+        }
+        // Online videos only leave the player's list; they stay in the Streaming Center.
+        var online = items.Where(i => i.IsOnline).ToList();
+        if (online.Count > 0)
+        {
+            lib.SetListed(online, false);
+            items = items.Where(i => !i.IsOnline).ToList();
+            if (items.Count == 0)
+            {
+                Playlist.Rebuild();
+                if (playing && next != null && lib.Items.Contains(next)) Play(next);
+                else if (playing) { UpdateInfo(); Title = AppInfo.Name; }
+                return;
+            }
         }
 
         var removed = new List<MediaItem>();

@@ -16,10 +16,44 @@ public partial class MainWindow
 {
     // ---------------- playback order ----------------
 
+    /// <summary>Stopped: nothing loaded, the screen is clear; play / pause starts the same item again.</summary>
+    bool _stopped;
+
+    void Stop()
+    {
+        if (_mpv == null || _current == null || _stopped) return;
+        RememberPosition();
+        FlushWatch();
+        try { _mpv.Command("stop"); } catch { }
+        _stopped = true;
+        _timePos = 0;
+        PlayPauseButton.Content = ""; // play
+        UpdateTime();
+        StatusText.Text = "Stopped";
+        if (_library != null)
+        {
+            // The file is free now: moves waiting for it can run.
+            _library.Playing = null;
+            _library.ProcessPending();
+        }
+    }
+
+    void ResumeAfterStop()
+    {
+        if (_current is { } item && _library != null && _library.Items.Contains(item))
+        {
+            TrySet("pause", "no"); // start playing even if it was paused before the stop
+            Play(item);
+            PlayPauseButton.Content = "\uE769"; // pause
+        }
+        else _stopped = false;
+    }
+
     void Play(MediaItem item)
     {
         if (_mpv == null || _library == null) return;
-        RememberPosition();
+        if (!_stopped) RememberPosition(); // after Stop it was saved already
+        _stopped = false;
         double? start = Settings.Current.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
@@ -122,7 +156,7 @@ public partial class MainWindow
         RepeatIcon.Text = icon;
         RepeatBadge.Text = mode == RepeatMode.Group ? "G" : "";
         RepeatToggle.IsChecked = mode != RepeatMode.Off;
-        RepeatToggle.ToolTip = text + "  (click or l: off → list → group → file)";
+        RepeatToggle.ToolTip = $"{text}  (click{(Hotkeys.FirstKey("repeat") is { Length: > 0 } k ? " or " + k : "")}: off → list → group → file)";
         RepeatMenu.Header = text;
         if (!announce) return;
         if (mode == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } g) text += $" ({g.Label})";

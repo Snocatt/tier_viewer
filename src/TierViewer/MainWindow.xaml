@@ -88,6 +88,7 @@
                     </MenuItem>
                     <MenuItem Header="_Playback">
                         <MenuItem Header="Play / Pause" InputGestureText="Space" Tag="key:pause" Click="PlayPause_Click" />
+                        <MenuItem Header="Stop" InputGestureText="q" Tag="key:stop" Click="Stop_Click" />
                         <MenuItem Header="Next" InputGestureText="n" Tag="key:next" Click="Next_Click" />
                         <MenuItem Header="Previous" InputGestureText="p" Tag="key:prev" Click="Prev_Click" />
                         <Separator />
@@ -197,31 +198,37 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- Each transport button shows its current key underneath (set in UpdateBadges). -->
                             <StackPanel VerticalAlignment="Center">
-                                <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Previous (p)" Click="Prev_Click" />
+                                <Button x:Name="PrevButton" Style="{StaticResource IconButton}" Content="&#xE892;" Click="Prev_Click" />
                                 <TextBlock x:Name="HintPrev" Style="{StaticResource KeyHint}" />
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center" Margin="4,0">
                                 <Button x:Name="PlayPauseButton" Style="{StaticResource PlayButton}" Content="&#xE769;"
-                                        ToolTip="Play / pause (Space)" Click="PlayPause_Click" />
+                                        Click="PlayPause_Click" />
                                 <TextBlock x:Name="HintPlay" Style="{StaticResource KeyHint}" />
                             </StackPanel>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Button x:Name="StopButton" Style="{StaticResource IconButton}" Content="&#xE71A;" Click="Stop_Click" />
+                                <TextBlock x:Name="HintStop" Style="{StaticResource KeyHint}" />
+                            </StackPanel>
                             <StackPanel VerticalAlignment="Center">
-                                <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Next (n)" Click="Next_Click" />
+                                <Button x:Name="NextButton" Style="{StaticResource IconButton}" Content="&#xE893;" Click="Next_Click" />
                                 <TextBlock x:Name="HintNext" Style="{StaticResource KeyHint}" />
                             </StackPanel>
-                            <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="14" />
+                            <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="14" Background="Transparent" Cursor="Hand"
+                                       ToolTip="Click: remaining time / total time" MouseLeftButtonUp="TimeText_Click" />
                             <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Visibility="Collapsed" Margin="8,0,0,0"
                                     Padding="6,1" FontSize="12" ToolTip="Playback speed. [ slower, ] faster. Click: normal speed (Backspace)"
                                     Click="SpeedButton_Click" />
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="VolumeIcon" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="16"
+                            <TextBlock x:Name="VolumeIcon" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="16" Background="Transparent" Cursor="Hand"
+                                       MouseLeftButtonUp="VolumeIcon_Click"
                                        VerticalAlignment="Center" Margin="0,0,8,0" />
                             <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="100" Value="100"
                                     VerticalAlignment="Center" ToolTip="Volume" />
                             <ToggleButton x:Name="RandomToggle" Style="{StaticResource IconButton}" Content="&#xE8B1;"
-                                          Margin="10,0,0,0" ToolTip="Random: n and the end of a video jump to a random unplayed item (r)"
+                                          Margin="10,0,0,0"
                                           Click="RandomToggle_Click" />
                             <ToggleButton x:Name="RepeatToggle" Style="{StaticResource IconButton}" Margin="4,0,0,0"
                                           Click="Repeat_Click">
@@ -238,10 +245,10 @@
                                 <StackPanel x:Name="TierSegments" Orientation="Horizontal" />
                             </Border>
                             <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
-                            <Button Style="{StaticResource IconButton}" Content="&#xE740;" ToolTip="Fullscreen (f)"
+                            <Button x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;"
                                     Click="Fullscreen_Click" />
                             <ToggleButton x:Name="PlaylistToggle" Style="{StaticResource IconButton}" Content="&#xE8FD;"
-                                          IsChecked="True" ToolTip="Show / hide the playlist" Click="PlaylistToggle_Click" />
+                                          IsChecked="True" Click="PlaylistToggle_Click" />
                         </StackPanel>
                     </DockPanel>
                 </StackPanel>

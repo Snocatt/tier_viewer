@@ -70,7 +70,10 @@ public partial class MainWindow
             case "streaming": OpenCenter(); return;
             case "paste": PasteAddress(); return;
             case "shortcuts": ShowShortcuts(); return;
-            case "pause": _mpv?.Command("cycle", "pause"); return;
+            case "pause": if (_stopped) ResumeAfterStop(); else _mpv?.Command("cycle", "pause"); return;
+            case "stop": Stop(); return;
+            case "panic": Panic(); return;
+            case "mute": TryCycle("mute"); return;
             case "speed:up": StepSpeed(+1); return;
             case "speed:down": StepSpeed(-1); return;
             case "speed:reset": TrySet("speed", "1"); Osd("Speed: 1\u00D7"); return;

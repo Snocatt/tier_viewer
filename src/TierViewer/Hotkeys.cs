@@ -14,6 +14,9 @@ public static class Hotkeys
     static readonly Command[] Fixed =
     {
         new("pause", "Play / pause", new[] { "SPACE", "KP0" }),
+        new("stop", "Stop (clear the screen)", new[] { "q" }),
+        new("panic", "Emergency: stop, mute and minimize", new[] { "b" }),
+        new("mute", "Mute on / off", new[] { "m" }),
         new("seek:back", "Seek back (short)", new[] { "LEFT" }),
         new("seek:fwd", "Seek forward (short)", new[] { "RIGHT" }),
         new("seek:back-long", "Seek back (long)", new[] { "Shift+LEFT" }),

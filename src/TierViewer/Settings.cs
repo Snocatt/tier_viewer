@@ -86,6 +86,8 @@ public sealed class Settings
     /// <summary>Volume at the last close; null until the app has closed once.</summary>
     public double? Volume { get; set; }
     public bool Mute { get; set; }
+    /// <summary>The control bar shows the time left instead of the time played.</summary>
+    public bool ShowRemaining { get; set; }
     /// <summary>Open the last library again when the app starts without files to open.</summary>
     public bool ReopenLast { get; set; }
     /// <summary>What was open at the last close: the paths given to the last open.</summary>

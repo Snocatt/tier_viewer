@@ -75,7 +75,9 @@ public partial class MainWindow
             SeekSlider.Value = Math.Clamp(pos, 0, SeekSlider.Maximum);
         }
         TimeText.Text = _current == null ? "" :
-            $"{FormatTime(_seeking ? SeekSlider.Value : pos, duration)} / {FormatTime(duration, duration)}";
+            Settings.Current.ShowRemaining && duration > 0
+                ? $"-{FormatTime(duration - (_seeking ? SeekSlider.Value : pos), duration)} / {FormatTime(duration, duration)}"
+                : $"{FormatTime(_seeking ? SeekSlider.Value : pos, duration)} / {FormatTime(duration, duration)}";
     }
 
     static string FormatTime(double seconds, double total)

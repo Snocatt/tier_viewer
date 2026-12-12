@@ -223,7 +223,8 @@ Done and verified in the app unless marked otherwise:
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 
 ## Hotkeys (defaults, rebindable in Preferences)
-- **Playback**: Space/Num0 play-pause · ←/→, Shift+←/→, RightCtrl+←/→ three seek steps ·
+- **Playback**: Space/Num0 play-pause · q stop (clears the screen; play starts it again) · b emergency (stop, mute, minimize) · m mute ·
+  ←/→, Shift+←/→, RightCtrl+←/→ three seek steps ·
   ↑/↓, Num+/Num- volume · [ ] Backspace speed · , . frame step · f fullscreen · Shift+PgUp/PgDn chapter ·
   y audio track · N even out loudness (dynaudnorm) · x subtitle track · X subtitles on/off · A aspect ratio ·
   Ctrl+= / Ctrl+- / Ctrl+0 zoom · Ctrl+t rotate · Ctrl+1/2 contrast · Ctrl+3/4 brightness · Ctrl+5 picture reset.

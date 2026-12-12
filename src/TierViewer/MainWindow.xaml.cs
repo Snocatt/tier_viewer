@@ -84,6 +84,7 @@ public partial class MainWindow : Window
             if (!_volumeFromMpv) TrySet("volume", e.NewValue.ToString("0", CultureInfo.InvariantCulture));
         };
         BuildTierSegments();
+        SetupSeekHover();
 
         // The video area is a native (WinForms) window, so WPF drag events never reach it.
         VideoPanel.DragEnter += (_, e) =>
@@ -175,7 +176,18 @@ public partial class MainWindow : Window
         // Key hints follow the user's current shortcuts.
         HintPrev.Text = Hotkeys.FirstKey("prev");
         HintPlay.Text = Hotkeys.FirstKey("pause");
+        HintStop.Text = Hotkeys.FirstKey("stop");
         HintNext.Text = Hotkeys.FirstKey("next");
+        PrevButton.ToolTip = WithKey("Previous", "prev");
+        PlayPauseButton.ToolTip = WithKey("Play / pause", "pause");
+        StopButton.ToolTip = WithKey("Stop: clear the screen", "stop");
+        NextButton.ToolTip = WithKey("Next", "next");
+        VolumeIcon.ToolTip = WithKey("Mute on / off", "mute");
+        RandomToggle.ToolTip = WithKey("Random: n and the end of a video jump to a random unplayed item", "random");
+        FullscreenButton.ToolTip = WithKey("Fullscreen", "fullscreen");
+        PlaylistToggle.ToolTip = "Show / hide the playlist";
+        SpeedButton.ToolTip = $"Playback speed. {Hotkeys.FirstKey("speed:down")} slower, {Hotkeys.FirstKey("speed:up")} faster. Click: normal speed ({Hotkeys.FirstKey("speed:reset")})";
+        SetRepeat(_repeat, announce: false);
         foreach (var (_, hint, stars) in _segments)
             hint.Text = Hotkeys.FirstKey(stars is { } s ? $"rate:{s}" : "rate:clear");
         UpdateTierSegments();

@@ -17,7 +17,8 @@ public partial class MainWindow
     // ---------------- menu and control bar ----------------
 
     void Exit_Click(object sender, RoutedEventArgs e) => Close();
-    void PlayPause_Click(object sender, RoutedEventArgs e) => TryCycle("pause");
+    void PlayPause_Click(object sender, RoutedEventArgs e) { if (_stopped) ResumeAfterStop(); else TryCycle("pause"); }
+    void Stop_Click(object sender, RoutedEventArgs e) => Stop();
     void Next_Click(object sender, RoutedEventArgs e) => RunCommand("next");
     void Prev_Click(object sender, RoutedEventArgs e) => RunCommand("prev");
     void RandomMenu_Click(object sender, RoutedEventArgs e) => SetRandom(!_random);

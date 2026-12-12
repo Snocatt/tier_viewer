@@ -25,6 +25,7 @@ public partial class MainWindow
     Library Streaming => _streaming ??= Library.OpenOnline();
 
     void OnlineLibrary_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
+    void Accounts_Click(object sender, RoutedEventArgs e) => OpenAccounts();
 
     /// <summary>Switch the list to the streaming library (or back to the last folder library). What plays keeps playing.</summary>
     void ShowStreaming(bool on)
@@ -61,7 +62,7 @@ public partial class MainWindow
     int _addressBusy;
 
     /// <summary>Add one video (and play it) or every video of a playlist / channel to the library.</summary>
-    async void OpenAddress(string text)
+    async void OpenAddress(string text, StreamingAccount? account = null, string label = "")
     {
         if (_mpv == null) return;
         var url = AddressIn(text) ?? text.Trim();
@@ -92,10 +93,12 @@ public partial class MainWindow
         {
             Osd("Reading the playlist…");
             StatusText.Text = "Reading " + url;
-            var (title, videos) = await YtDlp.Playlist(url, CancellationToken.None);
+            var (title, videos) = await YtDlp.Playlist(url, CancellationToken.None, account);
+            if (label != "") title = label;
+            else if (account != null) title = $"{title} · {account.Name}";
             if (videos.Count == 0) { Osd("No YouTube or Dailymotion videos found at that address"); return; }
             int before = lib.Items.Count(i => i.IsOnline);
-            var items = lib.AddOnline(videos, title, url);
+            var items = lib.AddOnline(videos, title, url, account: account?.Name ?? "");
             int added = lib.Items.Count(i => i.IsOnline) - before;
             int skipped = videos.Count - items.Count;
             Osd((added == items.Count ? $"Added {added} videos{(title != "" ? " from " + title : "")} to Streaming"
@@ -116,6 +119,30 @@ public partial class MainWindow
     void RefreshSource(MediaItem sample)
     {
         if (sample.Online is not { Source.Length: > 0 } rec) return;
-        OpenAddress(rec.Source);
+        var account = rec.Account != "" ? StreamingAccount.Find(rec.Account) : null;
+        if (rec.Account != "" && account == null) { Osd($"The account \"{rec.Account}\" was removed (File › Streaming accounts)"); return; }
+        OpenAddress(rec.Source, account, rec.Account != "" ? rec.Playlist : "");
+    }
+
+    /// <summary>File › Streaming accounts: manage accounts and load their liked videos, Watch later or playlists.</summary>
+    async void OpenAccounts()
+    {
+        var win = new AccountsWindow { Owner = this };
+        if (win.ShowDialog() != true || win.Request is not { } req) return;
+        if (YtDlp.Missing is { } missing) { Osd(missing); return; }
+        if (req.Url != "") { OpenAddress(req.Url, req.Account, $"{req.Label} · {req.Account.Name}"); return; }
+        try
+        {
+            Osd($"Reading {req.Account.Name}'s playlists…");
+            var lists = await YtDlp.Playlists(req.Account, CancellationToken.None);
+            if (lists.Count == 0) { Osd("No playlists found (is the account signed in?)"); return; }
+            foreach (var (title, url) in lists)
+            {
+                while (_addressBusy == 1) await Task.Delay(300); // one playlist at a time
+                OpenAddress(url, req.Account, $"{title} · {req.Account.Name}");
+                await Task.Delay(100);
+            }
+        }
+        catch (Exception ex) { Osd("Could not read the playlists: " + ex.Message); }
     }
 }

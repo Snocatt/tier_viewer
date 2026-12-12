@@ -50,6 +50,8 @@ public sealed class Settings
     public string TpdbKey { get; set; } = "";
     /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 ThePornDB.</summary>
     public int TagSearchSource { get; set; }
+    /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
+    public List<StreamingAccount> StreamingAccounts { get; set; } = new();
     /// <summary>Recently opened folders and files, newest first.</summary>
     public List<string> Recent { get; set; } = new();
 

@@ -215,7 +215,7 @@ public static class YtDlp
         await p.WaitForExitAsync(ct);
         var output = await outTask;
         var err = await errTask;
-        if (p.ExitCode != 0 && output.Trim() == "")
+        if (p.ExitCode != 0 && output.Trim() is "" or "null")
         {
             var line = err.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.StartsWith("ERROR")) ?? err.Trim();
             line = Regex.Replace(line, @"^ERROR:\s*(\[[^\]]+\]\s*)?", "");
@@ -243,15 +243,26 @@ public static class YtDlp
     }
 
     /// <summary>The videos of a playlist or channel address, without opening each one (fast).</summary>
-    public static async Task<(string Title, List<VideoInfo> Videos)> Playlist(string url, CancellationToken ct)
+    public static async Task<(string Title, List<VideoInfo> Videos)> Playlist(string url, CancellationToken ct, StreamingAccount? account = null)
     {
-        var json = await Run(new[] { "-J", "--flat-playlist", url }, ct);
+        var json = await Run((account?.Args() ?? Array.Empty<string>()).Concat(new[] { "-J", "--flat-playlist", url }), ct);
         using var doc = JsonDocument.Parse(json);
         var r = doc.RootElement;
         var list = new List<VideoInfo>();
         Collect(r, list);
         if (list.Count == 0 && r.Str("id") != "" && !r.TryGetProperty("entries", out _)) list.Add(VideoInfo.FromYtDlp(r));
         return (r.Str("title"), list);
+    }
+
+    /// <summary>An account's own playlists (title, address).</summary>
+    public static async Task<List<(string Title, string Url)>> Playlists(StreamingAccount account, CancellationToken ct)
+    {
+        var json = await Run(account.Args().Concat(new[] { "-J", "--flat-playlist", StreamingAccount.PlaylistsFeed }), ct);
+        using var doc = JsonDocument.Parse(json);
+        var list = new List<(string, string)>();
+        foreach (var e in doc.RootElement.Arr("entries"))
+            if (e.Str("url") is { Length: > 0 } u && u.Contains("list=")) list.Add((e.Str("title"), u));
+        return list;
     }
 
     static void Collect(JsonElement r, List<VideoInfo> list)

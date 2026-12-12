@@ -61,7 +61,7 @@ public sealed class Library
     /// Add online videos (already-added ones are kept, with their title / length filled in if missing).
     /// Returns the items in the given order.
     /// </summary>
-    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "", string source = "", bool explicitly = false)
+    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "", string source = "", bool explicitly = false, string account = "")
     {
         var result = new List<MediaItem>();
         var added = new List<MediaItem>();
@@ -78,7 +78,7 @@ public sealed class Library
             var item = Items.FirstOrDefault(i => i.IsOnline && i.Key == key);
             if (item == null)
             {
-                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source };
+                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account };
                 Db.Online[key] = rec;
                 if (v.Duration > 0) Db.Meta[key] = v.Duration;
                 item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };

@@ -201,6 +201,23 @@ public sealed class CentralDb
         _dirty = true;
     }
 
+    /// <summary>A copy of the tag registry, pending renames and every record's tags, to undo a tag clean-up.</summary>
+    public sealed record TagState(Dictionary<string, string> Registry, Dictionary<string, string> Renames, Dictionary<string, List<string>> RecordTags);
+
+    public TagState SaveTagState() => new(
+        new Dictionary<string, string>(Registry, StringComparer.Ordinal),
+        new Dictionary<string, string>(TagRenames, StringComparer.Ordinal),
+        Items.ToDictionary(p => p.Key, p => new List<string>(p.Value.Tags), StringComparer.Ordinal));
+
+    public void RestoreTagState(TagState s)
+    {
+        Tags = new Dictionary<string, string>(s.Registry, StringComparer.Ordinal);
+        TagRenames = new Dictionary<string, string>(s.Renames, StringComparer.Ordinal);
+        foreach (var (key, tags) in s.RecordTags)
+            if (Items.TryGetValue(key, out var r)) r.Tags = new List<string>(tags);
+        _dirty = true;
+    }
+
     /// <summary>The tags after pending renames and deletes (sorted like .tags.json), and whether any changed.</summary>
     public List<string> ApplyRenames(List<string> tags, out bool changed)
     {

@@ -130,6 +130,13 @@ Done and verified in the app unless marked otherwise:
   "a_b" made of two existing tags becomes both. Manage Tags suggestions also pair "x (series)"/"x" and, for named
   categories (artist, character, series, actor, director, studio), "samus"/"samus_aran"; "Not the same" remembers
   the pair (`Settings.IgnoredMerges`).
+  **Clean-up wizard** (Tags → Clean up similar tags, or the button in Manage Tags; `TagCleanupWindow` + `TagClusters`, rules only, no AI):
+  groups tags linked by spelling (case, _ - spaces, plural incl. -ies, "(series)"), one typo, a name inside a name (named
+  categories; other tags need a 5+ letter whole word at the start or end), or 80 %+ shared files (3+ each). Loose links
+  may not grow a group past 6. Spelling/typo are ticked, looser ones not. Keys: ↑↓ group, Space tick group, 1–9 tick a tag,
+  Shift+1–9 or double-click keep that name, F2 type a name, N not the same, A tick all, Enter merge all ticked, Ctrl+Z/u undo.
+  Merges go through `ReplaceTags` (aliases in TagRenames); unticked tags of a merged group are remembered as different.
+  Undo restores the library entries, `CentralDb.SaveTagState/RestoreTagState`, IgnoredMerges and tag colours/categories.
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`) and ThePornDB (`ThePornDbProvider`, Bearer key): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`, `scenes/hash/{hash}`) and counts as exact; then text
   (`searchScenes{scenes}`, `scenes?parse=` file name). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.

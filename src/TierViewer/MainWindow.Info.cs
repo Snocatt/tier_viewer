@@ -219,4 +219,12 @@ public partial class MainWindow
         UpdateInfo();
         Playlist.Rebuild();
     }
+
+    void TagCleanup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new TagCleanupWindow(_library) { Owner = this }.ShowDialog();
+        UpdateInfo();
+        Playlist.Rebuild();
+    }
 }

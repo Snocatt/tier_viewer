@@ -59,7 +59,7 @@ public static class Hotkeys
         new("fullscreen", "Fullscreen on / off", new[] { "f" }),
         new("exitfs", "Leave fullscreen", new[] { "ESC" }),
         new("rate:clear", "Clear rating", new[] { "0", "`" }),
-        new("moment", "Mark a favourite moment", new[] { "c", "KP_MULTIPLY" }),
+        new("moment", "Mark a favourite moment (again within 2 s of one: remove it)", new[] { "c", "KP_MULTIPLY" }),
         new("moment:remove", "Remove the nearest favourite moment", new[] { "C" }),
         new("addtag", "Add a tag…", new[] { "t" }),
         new("tagsearch", "Tag search (online database)…", new[] { "e" }),

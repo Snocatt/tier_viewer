@@ -37,7 +37,12 @@ public partial class MainWindow
         if (_mpv == null || _current is not { } item) { Osd("Play something first"); return; }
         var t = Math.Round(_timePos, 2);
         var list = CentralDb.Current.MomentsOf(item).ToList();
-        if (list.Any(m => Math.Abs(m - t) < 0.5)) { Osd("Already marked here"); return; }
+        // c again near a mark (within 2 s) takes it off.
+        if (list.Where(m => Math.Abs(m - t) <= 2).OrderBy(m => Math.Abs(m - t)).Cast<double?>().FirstOrDefault() is { } near)
+        {
+            RemoveMoment(item, near);
+            return;
+        }
         list.Add(t);
         CentralDb.Current.SetMoments(item, list);
         CentralDb.Current.SaveIfChanged();
@@ -114,13 +119,14 @@ public partial class MainWindow
         if (width <= 0) return;
         foreach (var t in CentralDb.Current.MomentsOf(item))
         {
-            var mark = new Rectangle
+            // A 4 px mark inside a wider see-through box, so it is easy to hit (right-click removes it).
+            var mark = new Border
             {
-                Width = 4, Height = 14, RadiusX = 2, RadiusY = 2, Fill = MomentBrush, Cursor = Cursors.Hand,
-                ToolTip = null,
+                Width = 12, Height = 18, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                Child = new Rectangle { Width = 4, Height = 14, RadiusX = 2, RadiusY = 2, Fill = MomentBrush },
             };
-            Canvas.SetLeft(mark, ThumbInset + width * Math.Clamp(t / _duration, 0, 1) - 2);
-            Canvas.SetTop(mark, mid - 7);
+            Canvas.SetLeft(mark, ThumbInset + width * Math.Clamp(t / _duration, 0, 1) - 6);
+            Canvas.SetTop(mark, mid - 9);
             double at = t;
             mark.MouseEnter += (_, _) => ShowMomentPreview(mark, item, at);
             mark.MouseLeave += (_, _) => _momentPopup.IsOpen = false;

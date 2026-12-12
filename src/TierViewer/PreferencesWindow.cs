@@ -19,6 +19,8 @@ public sealed class PreferencesWindow : Window
     readonly Dictionary<int, TextBox> _tierNames = new();
     readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
     readonly TextBox _tmdbKey = new() { Text = Settings.Current.TmdbKey, Width = 380 };
+    readonly TextBox _r34User = new() { Text = Settings.Current.Rule34UserId, Width = 120 };
+    readonly TextBox _r34Key = new() { Text = Settings.Current.Rule34ApiKey, Width = 380 };
     readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
     /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
@@ -70,6 +72,9 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
             "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
         body.Children.Add(Row("TMDB API key", _tmdbKey, null));
+        body.Children.Add(Note("Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials."));
+        body.Children.Add(Row("Rule34 user id", _r34User, null));
+        body.Children.Add(Row("Rule34 API key", _r34Key, null));
 
         body.Children.Add(Heading("Default player"));
         body.Children.Add(Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
@@ -149,6 +154,8 @@ public sealed class PreferencesWindow : Window
         }
         s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));
         s.TmdbKey = _tmdbKey.Text.Trim();
+        s.Rule34UserId = _r34User.Text.Trim();
+        s.Rule34ApiKey = _r34Key.Text.Trim();
 
         Config.Apply(s);
         s.Save();

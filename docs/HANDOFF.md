@@ -113,7 +113,10 @@ Done and verified in the app unless marked otherwise:
   `r18.dev/videos/vod/movies/detail/-/dvd_id=CODE/json`, no key; it blocks browser-like user agents, so keep the honest
   `TierPlayer/1.0` one) and falls back to TMDB (`/search/multi`, then `/{movie|tv}/{id}?append_to_response=credits,keywords`;
   key in Preferences → Tag search, v3 key or v4 token). Ticked tags get a category (Genre, Actor, Studio, Series, Director,
-  Label, Keyword) unless they have one. TMDB has not been tried with a real key yet. Batch lookup is planned later.
+  Label, Keyword) unless they have one. Rule34 (`Rule34Provider`, rule34.xxx dapi, needs user id + API key):
+  tags-only search; an md5 file name searches `md5:hash`, else Artist-category tags and the file's folder (not root/tier/hold)
+  plus `video`; same-resolution posts rank first (the API has no duration). Tag types come from the tag API (`names=`), untested.
+  The last picked source is remembered (`TagSearchSource`). TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

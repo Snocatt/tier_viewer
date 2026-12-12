@@ -191,7 +191,18 @@ public partial class MainWindow
     void OpenTagSearch()
     {
         if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
-        var win = new TagSearchWindow(item, item.Tags) { Owner = this };
+        // Context for Rule34: the folder the file sits in (unless it is the library root, a tier or hold folder)
+        // and tags already filed as Artist; the video size ranks same-size posts first.
+        var hints = item.Tags.Where(t => string.Equals(TagStyle.CategoryOf(t), "Artist", StringComparison.OrdinalIgnoreCase)).ToList();
+        var folder = System.IO.Path.GetDirectoryName(item.FullPath);
+        var folderName = System.IO.Path.GetFileName(folder) ?? "";
+        if (folder != null && !string.Equals(folder.TrimEnd('\\'), _library.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            && !Config.Tiers.Any(t => string.Equals(t.Folder, folderName, StringComparison.OrdinalIgnoreCase))
+            && !string.Equals(folderName, Settings.Current.HoldFolder, StringComparison.OrdinalIgnoreCase))
+            hints.Add(folderName);
+        int.TryParse(_mpv?.GetString("width"), out var w);
+        int.TryParse(_mpv?.GetString("height"), out var h);
+        var win = new TagSearchWindow(item, item.Tags, hints, w, h) { Owner = this };
         if (win.ShowDialog() != true || win.Chosen.Count == 0) return;
         // Categories only for tags that don't have one yet (the user's own choice wins).
         foreach (var t in win.Chosen)

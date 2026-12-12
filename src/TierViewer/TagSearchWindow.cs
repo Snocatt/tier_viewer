@@ -16,6 +16,8 @@ public sealed class TagSearchWindow : Window
     readonly IReadOnlyCollection<string> _have;
     readonly TmdbProvider _tmdb = new();
     readonly R18DevProvider _r18 = new();
+    readonly Rule34Provider _r34 = new();
+    readonly string _r34Query;
     readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
     readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
     readonly ListBox _hits = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
@@ -29,7 +31,7 @@ public sealed class TagSearchWindow : Window
     /// <summary>The tags to add, with their categories (set when the window closes with Add).</summary>
     public List<TagSuggestion> Chosen { get; } = new();
 
-    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags)
+    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height)
     {
         _parsed = ParsedName.From(item.Name);
         _have = currentTags;
@@ -49,8 +51,12 @@ public sealed class TagSearchWindow : Window
         _source.Items.Add("Auto");
         _source.Items.Add(_tmdb.Name);
         _source.Items.Add(_r18.Name);
-        _source.SelectedIndex = 0;
-        _query.Text = _parsed.Code ?? _parsed.Title;
+        _source.Items.Add(_r34.Name);
+        _r34.Width = width;
+        _r34.Height = height;
+        _r34Query = Rule34Provider.QueryFor(item.Name, artistHints);
+        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 3);
+        _query.Text = _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
         _tmdb.Year = _parsed.Year;
         _tmdb.TvHint = _parsed.Tv;
 
@@ -65,8 +71,11 @@ public sealed class TagSearchWindow : Window
         {
             if (!IsLoaded) return;
             // Switching source swaps the query to what that source wants.
-            if (_source.SelectedIndex == 1 && _query.Text == _parsed.Code) _query.Text = _parsed.Title;
+            Settings.Current.TagSearchSource = _source.SelectedIndex;
+            Settings.Current.Save();
+            if (_source.SelectedIndex == 3) _query.Text = _r34Query;
             else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
+            else if (_query.Text == _r34Query || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
             Search();
         };
         _hits.SelectionChanged += (_, _) => ShowHit();
@@ -146,6 +155,8 @@ public sealed class TagSearchWindow : Window
         {
             1 => new ITagProvider[] { _tmdb },
             2 => new ITagProvider[] { _r18 },
+            3 => new ITagProvider[] { _r34 },
+            _ when query.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) => new ITagProvider[] { _r34 },
             _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
         };
         var notes = new List<string>();

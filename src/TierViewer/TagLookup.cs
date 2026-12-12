@@ -238,3 +238,91 @@ public sealed class R18DevProvider : ITagProvider
 
     public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
 }
+
+/// <summary>
+/// rule34.xxx (Gelbooru-style API, needs a free account's user id + API key). Boorus search by tags only,
+/// so the query is tags: an md5 file name finds the exact post; otherwise artist / folder hints plus "video",
+/// and hits with the playing video's resolution come first.
+/// </summary>
+public sealed class Rule34Provider : ITagProvider
+{
+    const string Base = "https://api.rule34.xxx/index.php?page=dapi&q=index&json=1";
+    public string Name => "Rule34 videos (rule34.xxx)";
+    static string User => Settings.Current.Rule34UserId?.Trim() ?? "";
+    static string Key => Settings.Current.Rule34ApiKey?.Trim() ?? "";
+    public string? Unavailable => User == "" || Key == ""
+        ? "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search." : null;
+    /// <summary>The playing video's size, to rank exact matches first.</summary>
+    public int Width { get; set; }
+    public int Height { get; set; }
+    static readonly Regex Md5Rx = new(@"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    static string Auth => "&user_id=" + Uri.EscapeDataString(User) + "&api_key=" + Uri.EscapeDataString(Key);
+
+    /// <summary>Default query for a file: md5:hash when the name is a hash, else hints as tags plus "video".</summary>
+    public static string QueryFor(string fileName, IEnumerable<string> hints)
+    {
+        if (Md5Rx.Match(Path.GetFileNameWithoutExtension(fileName)) is { Success: true } m) return "md5:" + m.Value.ToLowerInvariant();
+        var tags = hints.Select(h => TagText.Clean(h, lower: true)).Where(h => h.Length > 1).Distinct().Take(2).ToList();
+        tags.Add("video");
+        return string.Join(" ", tags);
+    }
+
+    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
+    {
+        var url = Base + "&s=post&limit=40&tags=" + Uri.EscapeDataString(query.Trim()) + Auth;
+        using var doc = await Http.GetJson(new HttpRequestMessage(HttpMethod.Get, url), ct);
+        var list = new List<(LookupCandidate C, int Rank)>();
+        if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            // Errors come back as a JSON string ("Missing authentication…").
+            if (doc?.RootElement.ValueKind == JsonValueKind.String) throw new InvalidOperationException(doc.RootElement.GetString());
+            return new();
+        }
+        int i = 0;
+        foreach (var p in doc.RootElement.EnumerateArray())
+        {
+            int w = Int(p, "width"), h = Int(p, "height");
+            var tags = p.Str("tags").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            int rank = i++;
+            if (Width > 0 && w == Width && h == Height) rank -= 1000;
+            var file = p.Str("image");
+            list.Add((new LookupCandidate
+            {
+                Provider = this, Id = Int(p, "id").ToString(), Kind = "r34",
+                Title = $"#{Int(p, "id")}  {string.Join(" ", tags.Take(6))}",
+                Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", w == Width && h == Height && w > 0 ? "same size" : "",
+                    $"score {Int(p, "score")}", Path.GetExtension(file) }.Where(s => s != "")),
+                Tags = tags.Select(t => new TagSuggestion(t, "Tag", false)).ToList(),
+            }, rank));
+        }
+        return list.OrderBy(x => x.Rank).Select(x => x.C).ToList();
+    }
+
+    static int Int(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.Number ? v.GetInt32() : int.TryParse(v.GetString(), out var n) ? n : 0 : 0;
+
+    /// <summary>Sort the post's tags into artist / series / character / general (tag API; falls back to "Tag").</summary>
+    public async Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct)
+    {
+        if (c.Tags is not { } raw || raw.Count == 0 || raw[0].Category != "Tag") return c.Tags ?? new();
+        var types = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var url = Base.Replace("&json=1", "") + "&s=tag&limit=100&names=" + Uri.EscapeDataString(string.Join(" ", raw.Select(t => t.Name))) + Auth;
+            using var res = await Http.Client.GetAsync(url, ct);
+            var xml = System.Xml.Linq.XDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            foreach (var t in xml.Descendants("tag"))
+                if ((string?)t.Attribute("name") is { } n && int.TryParse((string?)t.Attribute("type"), out var ty)) types[n] = ty;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { /* keep them uncategorised */ }
+        var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "video", "animated", "sound", "tagme", "webm", "mp4", "has_audio", "high_resolution", "highres", "absurdres" };
+        var tags = new List<TagSuggestion>();
+        foreach (var (cat, type, on) in new[] { ("Artist", 1, true), ("Series", 3, true), ("Character", 4, true), ("Genre", 0, false), ("Meta", 5, false) })
+            foreach (var t in raw.Where(t => types.TryGetValue(t.Name, out var ty) && ty == type && !skip.Contains(t.Name)))
+                tags.Add(new TagSuggestion(t.Name, cat, on));
+        foreach (var t in raw.Where(t => !types.ContainsKey(t.Name) && !skip.Contains(t.Name))) tags.Add(new TagSuggestion(t.Name, "Tag", false));
+        c.Tags = tags;
+        return tags;
+    }
+}

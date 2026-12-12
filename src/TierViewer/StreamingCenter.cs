@@ -20,7 +20,7 @@ public sealed class StreamingCenter : Window
     readonly ListView _videos = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, SelectionMode = SelectionMode.Extended };
     readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
-    readonly Button _sync, _resync, _addToList, _play, _arena, _remove, _findLists, _download;
+    readonly Button _sync, _addToList, _play, _arena, _remove, _findLists, _download;
     const string Manage = "Manage accounts…";
     const string SignIn = "Sign in to YouTube…";
     const string NoAccount = "No account (public videos)";
@@ -59,18 +59,16 @@ public sealed class StreamingCenter : Window
 
         // ---- right: the section's videos ----
         _sync = Btn("Sync", () => SyncSelected());
-        _sync.ToolTip = "Read this list from the site again (new videos are added; removed ones stay out)";
-        _resync = Btn("Re-sync", () => SyncSelected(restore: true));
-        _resync.ToolTip = "Read this list again and bring back the videos taken out of the Streaming Center";
+        _sync.ToolTip = "Read this list from the site again (F5): new videos come in, and videos removed here come back";
         _addToList = Btn("Add to list", AddToList);
         _addToList.ToolTip = "Put the selected videos (none selected: the whole section) in the player's list";
         _play = Btn("Play", () => Play(null));
         _arena = Btn("Arena", Arena);
         _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
         _remove = Btn("Remove", RemoveSelected);
-        _remove.ToolTip = "Take the selected videos out of the Streaming Center (Del). Sync leaves them out; Re-sync brings them back.";
+        _remove.ToolTip = "Take the selected videos out of the Streaming Center (Del). Sync brings them back.";
         _download = Btn("Download", Download);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _resync, _addToList, _play, _arena, _download, _remove } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _addToList, _play, _arena, _download, _remove } };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(buttons, Dock.Right);
         head.Children.Add(buttons);
@@ -142,6 +140,17 @@ public sealed class StreamingCenter : Window
         {
             if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _main.RunCommand("openurl"); }
             else if (e.Key == Key.Escape) Close();
+            else if (Keyboard.FocusedElement is TextBox) { }
+            else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _videos.Focus(); _videos.SelectAll(); }
+            else if (e.Key == Key.F5) { e.Handled = true; SyncSelected(); }
+            else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && Picked() is { Count: > 0 } c)
+            { e.Handled = true; try { Clipboard.SetText(string.Join(Environment.NewLine, c.Select(i => i.FullPath))); _status.Text = $"Copied {c.Count} address(es)."; } catch { } }
+            else if (Keyboard.Modifiers == ModifierKeys.None && RatingKey(e.Key) is var stars && stars >= 0 && Picked() is { Count: > 0 } r)
+            {
+                // 1-5 rate, 0 / ` clear: like the player.
+                e.Handled = true;
+                _lib.Batch("Rate", () => { foreach (var i in r) _lib.Rate(i, stars == 0 ? null : stars); });
+            }
             else if (Keyboard.FocusedElement is not TextBox && (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.None
                      || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
             { e.Handled = true; _lib.Undo(); _status.Text = _lib.LastMessage ?? ""; }
@@ -261,24 +270,25 @@ public sealed class StreamingCenter : Window
         var s = Current;
         _videos.ItemsSource = s == null ? null : ItemsOf(s);
         _title.Text = s?.Label ?? "";
-        _sync.IsEnabled = _resync.IsEnabled = s?.List != null;
+        _sync.IsEnabled = s?.List != null;
         _addToList.IsEnabled = s != null;
         _remove.IsEnabled = _play.IsEnabled = _arena.IsEnabled = s != null;
         if (s?.List is { Synced: null } l && !_syncing && _tried.Add(l.Id)) SyncSelected(); // first look at a list reads it
-        else _status.Text = s?.List?.Synced is { } when ? $"Synced {when:g}. Double-click or Enter plays, Del removes." : "Double-click or Enter plays, Del removes.";
+        else _status.Text = s?.List?.Synced is { } when ? $"Synced {when:g}. Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs." : "Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs.";
     }
 
     bool _syncing;
     readonly HashSet<string> _tried = new();
 
-    async void SyncSelected(bool restore = false)
+    /// <summary>Read the list from the site: new videos come in and videos removed from the Center come back.</summary>
+    async void SyncSelected()
     {
         if (Current?.List is not { } list || _syncing) return;
         _syncing = true;
-        _sync.IsEnabled = _resync.IsEnabled = false;
+        _sync.IsEnabled = false;
         _status.Text = $"Reading {list.Title} from the site…";
-        try { _status.Text = await _main.SyncList(list, restore: restore); }
-        finally { _syncing = false; _sync.IsEnabled = _resync.IsEnabled = true; }
+        try { _status.Text = await _main.SyncList(list, restore: true); }
+        finally { _syncing = false; _sync.IsEnabled = true; }
         FillSections(list.Id);
     }
 
@@ -359,6 +369,17 @@ public sealed class StreamingCenter : Window
   </Setter>
 </Style>");
 
+    List<MediaItem> Picked() => _videos.SelectedItems.OfType<MediaItem>().ToList();
+
+    /// <summary>The stars a key gives (0 = clear), or -1.</summary>
+    static int RatingKey(Key k) => k switch
+    {
+        >= Key.D1 and <= Key.D9 when k - Key.D0 <= Config.MaxStars => k - Key.D0,
+        >= Key.NumPad1 and <= Key.NumPad9 when k - Key.NumPad0 <= Config.MaxStars => k - Key.NumPad0,
+        Key.D0 or Key.NumPad0 or Key.Oem3 => 0,
+        _ => -1,
+    };
+
     /// <summary>The selected videos (none selected: the whole section) go into the player's list.</summary>
     void AddToList()
     {
@@ -427,8 +448,7 @@ public sealed class StreamingCenter : Window
         if (Current is not { } s) return false;
         if (s.List != null)
         {
-            menu.Items.Add(Mi("Sync (check for new videos)", () => SyncSelected(), !_syncing));
-            menu.Items.Add(Mi("Re-sync (bring back removed videos)", () => SyncSelected(restore: true), !_syncing));
+            menu.Items.Add(Mi("Sync", () => SyncSelected(), !_syncing, "F5"));
         }
         menu.Items.Add(Mi("Add all to the player's list", () => _lib.SetListed(ItemsOf(s), true)));
         menu.Items.Add(Mi("Play all", () => Play(ItemsOf(s).FirstOrDefault())));

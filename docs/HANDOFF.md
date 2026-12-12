@@ -170,8 +170,8 @@ Done and verified in the app unless marked otherwise:
   **Center vs player list** (Sean): the Center keeps every video it read; `OnlineRecord.Listed` ("listed": false in
   .tags.json) says whether it shows in the player's list (`PlaylistView.Shown`). Synced account lists come in unlisted;
   an address opened on purpose, Play from the Center and "Add to list" list them. Del in the player's list only unlists
-  (`Library.SetListed`); Del in the Center removes (settings.removed). Sync leaves removed ones out, **Re-sync**
-  (`SyncList(restore: true)`) brings them back. Column "In list" (✓).
+  (`Library.SetListed`); Del in the Center removes (settings.removed). Sync (F5) also
+  brings removed ones back (`SyncList(restore: true)`; Sean wanted one button). Center keys: Ctrl+A, Enter, 1-5/0, Del, Ctrl+C, F5, u/Ctrl+Z. Column "In list" (✓).
   **In-app sign-in** (`YouTubeSignIn.cs`, WebView2 package): Google let the embedded window sign in (Sean tested).
   One profile per account in `%APPDATA%\TierPlayer\Accounts\<id>\web`; the youtube.com cookies are written to
   `cookies.txt` there (Netscape) for yt-dlp, again before each read (`Refresh`, hidden window, every 5 min at most).

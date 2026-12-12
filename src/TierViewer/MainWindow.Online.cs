@@ -144,7 +144,7 @@ public partial class MainWindow
     /// note for the screen. Removed videos stay out.
     /// </summary>
     /// <param name="listed">Also put the videos in the player's list (an address opened on purpose).</param>
-    /// <param name="restore">Re-sync: videos taken out of the Streaming Center before come back.</param>
+    /// <param name="restore">From the Center: videos taken out of the Streaming Center before come back.</param>
     public async Task<string> SyncList(StreamList list, bool listed = false, bool restore = false)
     {
         if (YtDlp.Missing is { } missing) return missing;
@@ -161,7 +161,7 @@ public partial class MainWindow
             var lib = Streaming;
             int added = lib.SyncList(list, videos, listed, restore);
             int skipped = videos.Count - list.Keys.Count;
-            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out (Re-sync brings them back)" : "");
+            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out (Sync brings them back)" : "");
         }
         catch (Exception ex) { return $"Could not read {(list.Title != "" ? list.Title : "that address")}: {ex.Message}"; }
         finally
@@ -294,7 +294,7 @@ public partial class MainWindow
         int n = items.Count(i => i.IsOnline);
         if (n < 2) return true;
         return MessageBox.Show(_center is { IsActive: true } c ? c : this,
-            $"Take {n} videos out of the Streaming Center?\nSync leaves them out; Re-sync brings them back. u undoes.",
+            $"Take {n} videos out of the Streaming Center?\nSyncing the list brings them back. u undoes.",
             AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
     }
 

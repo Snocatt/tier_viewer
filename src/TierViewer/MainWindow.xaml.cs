@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;
+        Playlist.OpenMenuRequested += AddOpenItems;
         Playlist.ItemCommand += (items, cmd) =>
         {
             if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);
@@ -119,7 +120,10 @@ public partial class MainWindow : Window
         VideoPanel.MouseClick += (_, e) =>
         {
             if (e.Button == WinForms.MouseButtons.Middle) RunCommand("pause");
-            else if (e.Button == WinForms.MouseButtons.Right) ShowVideoContextMenu();
+            else if (e.Button == WinForms.MouseButtons.Right)
+            {
+                if (_current == null) ShowEmptyVideoMenu(); else ShowVideoContextMenu();
+            }
         };
     }
 

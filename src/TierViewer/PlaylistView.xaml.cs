@@ -75,6 +75,8 @@ public partial class PlaylistView : UserControl
     public event Action? SelectionRulesChanged;
     /// <summary>A command on an item from its menu: "rate:5", "rate:clear", "tag:&lt;name&gt;", "addtag".</summary>
     public event Action<IReadOnlyList<MediaItem>, string>? ItemCommand;
+    /// <summary>The window adds its open items (files, folder, address, recent) to an empty-area menu.</summary>
+    public event Action<ItemCollection>? OpenMenuRequested;
 
     public PlaylistView()
     {
@@ -807,7 +809,7 @@ public partial class PlaylistView : UserControl
     {
         var menu = List.ContextMenu!;
         menu.Items.Clear();
-        if (_library == null) { e.Handled = true; return; }
+        if (_library == null) { OpenMenuRequested?.Invoke(menu.Items); return; }
         var row = RowAt(e.OriginalSource);
         if (row == null) { BuildListMenu(menu); return; }
         // Right-click inside a multi-selection acts on all of it; elsewhere it picks the row.
@@ -912,12 +914,70 @@ public partial class PlaylistView : UserControl
     /// <summary>Menu for the empty part of the list.</summary>
     void BuildListMenu(ContextMenu menu)
     {
+        OpenMenuRequested?.Invoke(menu.Items); // open files / folder / address / recent
+        menu.Items.Add(new Separator());
+        var playing = _library?.Items.FirstOrDefault(i => i.IsPlaying);
+        var jump = MenuItem("Go to the playing video", () => { if (playing != null) RevealItem(playing); }, Glyph.Play);
+        jump.IsEnabled = playing != null;
+        menu.Items.Add(jump);
         menu.Items.Add(MenuItem("Select all", SelectAll, Glyph.SelectAll, KeyOf("selectall")));
+        var none = MenuItem("Clear the selection", () => List.SelectedItems.Clear(), Glyph.Clear);
+        none.IsEnabled = List.SelectedItems.Count > 0;
+        menu.Items.Add(none);
         AddFoldAll(menu);
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Switch view (tiers / folders / tags)", CycleView, Glyph.List, KeyOf("view")));
+
+        var view = Sub("View", Glyph.List);
+        foreach (var tab in Tabs.Children.OfType<RadioButton>())
+        {
+            var t = tab;
+            var mi = MenuItem(t.Content?.ToString() ?? "", () => t.IsChecked = true);
+            mi.IsChecked = t.IsChecked == true;
+            view.Items.Add(mi);
+        }
+        view.Items.Add(new Separator());
+        view.Items.Add(MenuItem("Next view", CycleView, null, KeyOf("view")));
+        menu.Items.Add(view);
+
+        var sort = Sub("Sort by", Glyph.Up);
+        foreach (var key in SortKeys)
+        {
+            var k = key;
+            var mi = MenuItem(k == "#" ? "List order (#)" : k, () => { _sortDescending = false; _sortKey = k; Rebuild(); });
+            mi.IsChecked = _sortKey == k;
+            sort.Items.Add(mi);
+        }
+        sort.Items.Add(new Separator());
+        var rev = MenuItem("Reverse order", () => { _sortDescending = !_sortDescending; Rebuild(); });
+        rev.IsChecked = _sortDescending;
+        sort.Items.Add(rev);
+        menu.Items.Add(sort);
+
+        menu.Items.Add(MenuItem("Filters and presets…", OpenFilterMenu, Glyph.Search, KeyOf("filters")));
         menu.Items.Add(MenuItem("Search the list", FocusSearch, Glyph.Search, KeyOf("search")));
         AddHiddenMenu(menu);
+        menu.Items.Add(new Separator());
+        var all = Shown.ToList();
+        var clear = MenuItem("Clear the list…", () =>
+        {
+            if (MessageBox.Show(Window.GetWindow(this), $"Take all {all.Count} videos out of the list? Files stay on disk (u undoes it).",
+                    AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                ItemCommand?.Invoke(all, "remove");
+        }, Glyph.Remove);
+        clear.IsEnabled = all.Count > 0;
+        menu.Items.Add(clear);
+    }
+
+    static readonly string[] SortKeys =
+        { "#", "Rating", "Name", "Tags", "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Skips", "Finish %", "Elo" };
+
+    /// <summary>Unfold the item's group if needed, then select and scroll to it.</summary>
+    void RevealItem(MediaItem item)
+    {
+        var row = (List.ItemsSource as List<Row>)?.FirstOrDefault(r => r.Item == item);
+        if (row == null && _folded.Count > 0) { _folded.Clear(); Rebuild(); }
+        List.SelectedItems.Clear();
+        ShowCurrent(item);
     }
 
     MenuItem RateMenu(string header, List<MediaItem> items, Action<string> run)

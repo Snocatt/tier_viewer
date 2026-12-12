@@ -22,6 +22,43 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
     }
 
+    void OpenFiles()
+    {
+        var dialog = new OpenFileDialog { Title = "Choose videos", Multiselect = true,
+            Filter = "Videos|*.mp4;*.mkv;*.webm;*.avi;*.mov;*.wmv;*.flv;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts|All files|*.*" };
+        if (dialog.ShowDialog(this) == true) OpenPaths(dialog.FileNames);
+    }
+
+    /// <summary>Open items shared by the empty-area menus of the video and the list.</summary>
+    void AddOpenItems(ItemCollection items)
+    {
+        items.Add(Item("Open files…", OpenFiles));
+        items.Add(Item("Open folder…", () => OpenFolder_Click(this, new RoutedEventArgs())));
+        items.Add(Item("Open address…", AskAddress, key: "openurl"));
+        var recent = new MenuItem { Header = "Open recent" };
+        foreach (var path in Settings.Current.Recent)
+        {
+            var p = path;
+            recent.Items.Add(Item(p, () => OpenPaths([p]), enabled: Directory.Exists(p) || File.Exists(p)));
+        }
+        recent.IsEnabled = recent.Items.Count > 0;
+        items.Add(recent);
+    }
+
+    /// <summary>Right-click on the video area when nothing is playing.</summary>
+    void ShowEmptyVideoMenu()
+    {
+        var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        AddOpenItems(cm.Items);
+        cm.Items.Add(new Separator());
+        cm.Items.Add(Item("Streaming Center…", () => RunCommand("streaming"), key: "streaming"));
+        cm.Items.Add(Item("Start a tournament…", () => RunCommand("tournament"), enabled: _library != null, key: "tournament"));
+        cm.Items.Add(new Separator());
+        cm.Items.Add(Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
+        cm.Items.Add(Item("Preferences…", () => RunCommand("prefs"), key: "prefs"));
+        cm.IsOpen = true;
+    }
+
     void FileMenu_Opened(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource != sender) return; // ignore the recent submenu opening

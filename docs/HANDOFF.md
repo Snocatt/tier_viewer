@@ -149,6 +149,17 @@ Done and verified in the app unless marked otherwise:
   Tag search source "YouTube / Dailymotion" (`OnlineVideoProvider`): a known id is an exact match (channel, category,
   #hashtags ticked; site tags unticked); else file-name words are searched on both sites (YouTube via `ytsearch`,
   Dailymotion public API, no key), same length first. Covers not shown yet.
+  **Streaming library** (Sean: a library, not a YouTube tab): every online video goes to `%APPDATA%\TierPlayer\Online`
+  (`Library.StreamingRoot`, `IsStreaming`). The "Streaming" tab after Tiers/Folders/Tags (Shift+V, File menu) switches to it
+  and back to the last folder library (`_streaming` / `_local` in MainWindow.Online; playback continues). There, Folders
+  is labelled Sources (record `Playlist`); a source group's menu has "Check for new videos" (record `Source` url +
+  `Account`). Del / "Remove from the library" puts the key in `settings.removed` (`TagDb.Removed`): re-reading a
+  playlist skips it; opening its own address brings it back.
+  **Accounts** (`StreamingAccounts.cs`, File › Streaming accounts, `Settings.StreamingAccounts`): Sean chose Firefox
+  profiles (`--cookies-from-browser firefox:<folder>`, profiles.ini); fallback cookies.txt (`--cookies`), with a hint when
+  Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Loads Liked (list=LL), Watch later
+  (WL) and own playlists (feed/playlists), named "<list> · <account>". Not tried with a real sign-in yet; in-app
+  sign-in window (WebView2) not tried. No in-app downloading (still being discussed).
   Queued next (Sean approved): YouTube tab in the list (my playlists, Watch Later, liked, via browser cookies),
   several accounts (one per browser profile), arena entrant filters from YouTube data. Installer: ask about
   yt-dlp/Deno ("online video support", on by default); yt-dlp should update itself.

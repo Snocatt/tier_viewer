@@ -2,7 +2,9 @@
 ; into dist\app first. Per-user install: no admin rights needed.
 
 #define AppName "Tier Player"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.0-beta.2"
+; Numeric part only: Windows file version fields take no pre-release label.
+#define AppNumVersion "1.0.0"
 #define AppExe "tierp.exe"
 #define Root ".."
 #define AppDir Root + "\dist\app"
@@ -32,7 +34,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppNumVersion}
 
 [Languages]
 ; English first: the fallback when Windows' language is neither.

@@ -145,11 +145,11 @@ public sealed class StreamingCenter : Window
             else if (e.Key == Key.F5) { e.Handled = true; SyncSelected(); }
             else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && Picked() is { Count: > 0 } c)
             { e.Handled = true; try { Clipboard.SetText(string.Join(Environment.NewLine, c.Select(i => i.FullPath))); _status.Text = $"Copied {c.Count} address(es)."; } catch { } }
-            else if (Keyboard.Modifiers == ModifierKeys.None && RatingKey(e.Key) is var stars && stars >= 0 && Picked() is { Count: > 0 } r)
+            else if (Keyboard.Modifiers == ModifierKeys.None && RatingKey(e.Key) is (true, var stars) && Picked() is { Count: > 0 } r)
             {
                 // 1-5 rate, 0 / ` clear: like the player.
                 e.Handled = true;
-                _lib.Batch("Rate", () => { foreach (var i in r) _lib.Rate(i, stars == 0 ? null : stars); });
+                _lib.Batch("Rate", () => { foreach (var i in r) _lib.Rate(i, stars); });
             }
             else if (Keyboard.FocusedElement is not TextBox && (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.None
                      || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
@@ -371,14 +371,13 @@ public sealed class StreamingCenter : Window
 
     List<MediaItem> Picked() => _videos.SelectedItems.OfType<MediaItem>().ToList();
 
-    /// <summary>The stars a key gives (0 = clear), or -1.</summary>
-    static int RatingKey(Key k) => k switch
+    /// <summary>What a number key does: (true, stars) rates, (true, null) clears, (false, _) is not a rating key.</summary>
+    static (bool Rate, int? Stars) RatingKey(Key k)
     {
-        >= Key.D1 and <= Key.D9 when k - Key.D0 <= Config.MaxStars => k - Key.D0,
-        >= Key.NumPad1 and <= Key.NumPad9 when k - Key.NumPad0 <= Config.MaxStars => k - Key.NumPad0,
-        Key.D0 or Key.NumPad0 or Key.Oem3 => 0,
-        _ => -1,
-    };
+        int digit = k is >= Key.D0 and <= Key.D9 ? k - Key.D0 : k is >= Key.NumPad0 and <= Key.NumPad9 ? k - Key.NumPad0 : -1;
+        if (digit == 0 || k == Key.Oem3) return (true, null);
+        return Config.ByKey(digit) is { } t ? (true, t.Stars) : (false, null);
+    }
 
     /// <summary>The selected videos (none selected: the whole section) go into the player's list.</summary>
     void AddToList()

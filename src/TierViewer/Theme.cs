@@ -10,16 +10,45 @@ namespace TierViewer;
 /// <summary>Colors and window chrome shared by the whole app (brushes live in App.xaml).</summary>
 public static class Theme
 {
-    static readonly string[] DefaultOrder = { "S", "A", "B", "C", "D" };
+    /// <summary>Colours for added tiers (after D), in order.</summary>
+    public static readonly string[] ExtraTierColors = { "#3A9EAE", "#4A78C8", "#C85A8C", "#8A6A4A" };
 
     /// <summary>Color for a tier (by stars), or the "unrated" gray for null.</summary>
     public static Brush TierBrush(int? stars)
     {
         if (stars is not { } s || Config.ByStars(s) is not { } tier) return Find("TierUnrated");
-        // Labels S..D have their own color; other labels borrow one by position (best tier first).
-        if (Application.Current?.TryFindResource("Tier" + tier.Label) is Brush own) return own;
-        int index = Config.Tiers.ToList().IndexOf(tier);
-        return Find("Tier" + DefaultOrder[Math.Clamp(index, 0, DefaultOrder.Length - 1)]);
+        return Brush(TierColor(tier));
+    }
+
+    /// <summary>The tier's colour as #RRGGBB: the user's pick, else S..D's own colour, else one of the added-tier colours.</summary>
+    public static string TierColor(Config.Tier tier)
+    {
+        if (Settings.Current.TierColors.TryGetValue(tier.Folder, out var hex) && Parse(hex) != null) return hex;
+        return DefaultTierColor(tier);
+    }
+
+    public static string DefaultTierColor(Config.Tier tier)
+    {
+        if (!tier.Extra && Find("Tier" + Config.DefaultLabel(tier.Stars)) is SolidColorBrush own) return own.Color.ToString().Remove(1, 2);
+        int index = Config.Tiers.Where(t => t.Extra).ToList().IndexOf(tier);
+        return ExtraTierColors[Math.Clamp(index, 0, ExtraTierColors.Length - 1)];
+    }
+
+    static readonly Dictionary<string, Brush> Brushes_ = new(StringComparer.OrdinalIgnoreCase);
+
+    static Brush Brush(string hex)
+    {
+        if (Brushes_.TryGetValue(hex, out var b)) return b;
+        b = Parse(hex) is { } c ? new SolidColorBrush(c) : Brushes.Gray;
+        b.Freeze();
+        return Brushes_[hex] = b;
+    }
+
+    /// <summary>"#RRGGBB" as a colour, or null.</summary>
+    public static Color? Parse(string? hex)
+    {
+        try { return hex != null && hex.StartsWith('#') ? (Color)ColorConverter.ConvertFromString(hex) : null; }
+        catch { return null; }
     }
 
     static Brush Find(string key) => Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;

@@ -155,7 +155,7 @@ public sealed class StatsWindow : Window
     static string AvgTierText(double stars)
     {
         int near = (int)Math.Round(stars);
-        var label = Config.ByStars(Math.Clamp(near, 1, 5))?.Label ?? near.ToString();
+        var label = Config.ByStars(Math.Clamp(near, Config.Tiers.Min(t => t.Stars), Config.MaxStars))?.Label ?? near.ToString();
         double diff = stars - near;
         return label + (diff > 0.2 ? "+" : diff < -0.2 ? "-" : "") + $"  ({stars:0.0}★)";
     }

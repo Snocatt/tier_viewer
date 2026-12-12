@@ -37,6 +37,10 @@ public sealed class Settings
     public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>
     public Dictionary<int, string> TierNames { get; set; } = new();
+    /// <summary>Tiers the user added below the five fixed ones (worst last). Ratings store the folder name.</summary>
+    public List<ExtraTier> ExtraTiers { get; set; } = new();
+    /// <summary>Tier colours chosen by the user: tier folder name -> #RRGGBB.</summary>
+    public Dictionary<string, string> TierColors { get; set; } = new();
     public string TagKeys { get; set; } = Config.TagSpec;
     /// <summary>Command -> keys, only where the user changed the default.</summary>
     public Dictionary<string, List<string>> Hotkeys { get; set; } = new();
@@ -79,6 +83,8 @@ public sealed class Settings
 
     public sealed record Position(string Key, double Seconds);
     public sealed record SavedFilter(string Name, string Query);
+    /// <summary>An added tier: its folder on disk ("6_E", fixed once made) and its display name.</summary>
+    public sealed record ExtraTier(string Folder, string Name);
 
     const int MaxPositions = 500;
 

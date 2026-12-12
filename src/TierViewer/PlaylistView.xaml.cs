@@ -131,7 +131,7 @@ public partial class PlaylistView : UserControl
         var items = Shown;
         IOrderedEnumerable<MediaItem> sorted = _sortKey switch
         {
-            "Rating" => Order(items, i => -(i.Stars ?? 0)),
+            "Rating" => Order(items, i => -(i.Stars ?? Config.UnratedRank)),
             "Name" => Order(items, i => i.NameSortKey),
             "Tags" => Order(items, i => i.TagsText),
             "Time" => Order(items, i => i.Duration ?? TimeSpan.Zero),

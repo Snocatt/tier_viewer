@@ -139,7 +139,7 @@ public partial class MainWindow : Window
             var tierColor = Theme.TierBrush(item.Stars);
             TierBadge.Background = new SolidColorBrush(((SolidColorBrush)tierColor).Color) { Opacity = 0.16 };
             TierBadge.BorderBrush = tierColor;
-            TierBadge.ToolTip = item.Stars != null ? item.RatingText : "Not rated yet (1–5)";
+            TierBadge.ToolTip = item.Stars != null ? item.RatingText : $"Not rated yet (1–{Config.Tiers.Max(t => t.Key)})";
             TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
             TierBadgeText.Foreground = item.Stars != null ? tierColor : (Brush)FindResource("TextBrush");
         }
@@ -194,6 +194,8 @@ public partial class MainWindow : Window
     void BuildTierSegments()
     {
         var style = (Style)FindResource("SegmentButton");
+        _segments.Clear();
+        TierSegments.Children.Clear();
         foreach (var stars in Config.Tiers.Select(t => (int?)t.Stars).Append(null))
         {
             var hint = new TextBlock { Style = (Style)FindResource("KeyHint") };

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,7 +31,9 @@ public sealed class AboutWindow : Window
         };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
 
-        var version = typeof(AboutWindow).Assembly.GetName().Version;
+        // "1.0.0-beta.2": the informational version keeps the pre-release label.
+        var version = typeof(AboutWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                      ?? typeof(AboutWindow).Assembly.GetName().Version?.ToString(3);
         var link = new Hyperlink(new Run(RepoUrl)) { NavigateUri = new Uri(RepoUrl), Foreground = (Brush)Application.Current.FindResource("AccentBrush") };
         link.RequestNavigate += (_, e) => Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
 
@@ -45,7 +48,7 @@ public sealed class AboutWindow : Window
             {
                 logo,
                 new TextBlock { Text = "Watch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = $"{AppInfo.Name} {version?.ToString(3)} · playback by mpv (libmpv)", Foreground = muted, Margin = new Thickness(0, 10, 0, 0) },
+                new TextBlock { Text = $"{AppInfo.Name} {version} · playback by mpv (libmpv)", Foreground = muted, Margin = new Thickness(0, 10, 0, 0) },
                 new TextBlock(link) { Margin = new Thickness(0, 4, 0, 0) },
                 new TextBlock
                 {

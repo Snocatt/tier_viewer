@@ -546,7 +546,7 @@ public static class TournamentSetup
             foreach (var (tag, _) in tagCounts.OrderBy(_ => Random.Shared.Next()))
             {
                 var best = pool.Where(i => !used.Contains(i) && i.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-                    .OrderByDescending(i => i.Stars ?? 0).ThenByDescending(i => CentralDb.Current.UsageOf(i)?.Rating ?? 1500)
+                    .OrderByDescending(i => i.Stars ?? Config.UnratedRank).ThenByDescending(i => CentralDb.Current.UsageOf(i)?.Rating ?? 1500)
                     .ThenBy(_ => Random.Shared.Next()).FirstOrDefault();
                 if (best == null) continue;
                 used.Add(best);

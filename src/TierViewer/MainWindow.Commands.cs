@@ -29,7 +29,7 @@ public partial class MainWindow
         // Picking a tag (Num /): a digit picks, anything else cancels.
         if (_tagPick != null && cmd != "tagpick")
         {
-            int? digit = cmd.StartsWith("digit:") ? int.Parse(cmd[6..]) : cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var r) ? r : null;
+            int? digit = cmd.StartsWith("digit:") ? int.Parse(cmd[6..]) : cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var r) ? Config.ByStars(r)?.Key : null;
             if (digit != null && TagPickDigit(digit.Value)) return;
             _tagPick = null;
         }

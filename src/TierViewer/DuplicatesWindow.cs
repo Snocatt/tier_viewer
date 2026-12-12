@@ -54,7 +54,7 @@ public sealed class DuplicatesWindow : Window
         return _library.Items.Where(i => i.Fingerprint != null)
             .GroupBy(i => i.Fingerprint!)
             .Where(g => g.Count() > 1)
-            .Select(g => g.OrderByDescending(i => i.Stars ?? 0).ThenBy(i => i.FullPath, StringComparer.OrdinalIgnoreCase).ToList())
+            .Select(g => g.OrderByDescending(i => i.Stars ?? Config.UnratedRank).ThenBy(i => i.FullPath, StringComparer.OrdinalIgnoreCase).ToList())
             .OrderByDescending(g => g[0].Size)
             .ToList();
     }

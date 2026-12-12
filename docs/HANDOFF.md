@@ -32,6 +32,12 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 - Test library (scratchpad, may be gone): `...\Temp\claude\s\294714368084\scratchpad\lib`.
 - Computer-use can't send right Ctrl, number pad keys, or injected key events.
 
+## Versions
+Sean (2026-12-12): first installer = 1.0.0-alpha (GitHub release/tag v1.0), the build he had installed = 1.0.0-beta,
+the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the image/comic viewer works.
+`<Version>` in the .csproj carries the label (About shows the informational version); the .iss has `AppVersion`
+(label) and `AppNumVersion` (numeric, for Windows file version fields).
+
 ## Release (v1.0.0, tagged v1.0 on 2026-12-12)
 - Version is `<Version>` in the .csproj (About shows it). `tools/build-installer.ps1` publishes self-contained to `dist\app`
   and runs Inno Setup 6 (installed via winget) on `installer/TierPlayer.iss` → `dist\TierPlayer-<ver>-Setup.exe` (~180 MB).
@@ -92,6 +98,13 @@ Done and verified in the app unless marked otherwise:
 - **Multi-select** in the list: Ctrl/Shift+click, drag, Ctrl+A. Rating, tier step, tags, Del and
   Shift+Del (asks first) act on all selected files, undone as one step (`Library.Batch`, `GroupUndo`).
   ←/→ with several rows selected fold/unfold their groups (Ctrl+A, ← folds all).
+- **Tiers** (`Config.BuildTiers`, Preferences › Tiers and tags): S..D (folders 1_S..5_D, stars 5..1, keys 5..1) are fixed but
+  renamable (`Settings.TierNames`). Up to 4 tiers can be added after D (`Settings.ExtraTiers`: folder fixed when made, e.g.
+  6_E, plus a name); they get stars 0, -1, … (order only; `StarsText` shows none) and keys 6-9 (`Tier.Key`, `Config.ByKey`).
+  No inserting between tiers (Sean). Ratings stay stored as folder names, so existing data is untouched. Colours:
+  `Settings.TierColors` (folder → hex), else S..D's App.xaml colours, else `Theme.ExtraTierColors`. Deleting an added tier
+  moves the open library's files in it to a picked tier (one undo step); other libraries keep the old folder name and show
+  those files unrated. Unrated sorts below every tier (`Config.UnratedRank`).
 - **Views**: tiers / folders / tags (v). Columns are selectable and sortable: Plays, Watched, Marks,
   W, L, Win %, Elo, Skips, Finish %, and more. Double-click a group header to play only that group.
 - **Control bar**: S..Unrated segments light the playing video's tier and rate it on click; small key hints under

@@ -64,6 +64,7 @@ public partial class MainWindow
         _streamHeight = null; // the new default wins over a quality picked from the video menu
         Config.Apply(Settings.Current);
         ApplyHotkeys();
+        BuildTierSegments(); // tier names, colours and added tiers may have changed
         _library?.RefreshAll();
         OnLibraryChanged();
         UpdateBadges();

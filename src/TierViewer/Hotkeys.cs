@@ -89,7 +89,8 @@ public static class Hotkeys
         var list = new List<Command>(Fixed);
         int at = Array.FindIndex(Fixed, c => c.Id == "rate:clear");
         list.InsertRange(at, Config.Tiers.Select(t =>
-            new Command($"rate:{t.Stars}", $"Rate {t.Label} ({t.Stars} stars)", new[] { t.Stars.ToString(), "KP" + t.Stars })));
+            new Command($"rate:{t.Stars}", t.Extra ? $"Rate {t.Label}" : $"Rate {t.Label} ({t.Stars} stars)",
+                t.Key is >= 1 and <= 9 ? new[] { t.Key.ToString(), "KP" + t.Key } : Array.Empty<string>())));
         list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, $"Tag \"{k.Tag}\" on / off", new[] { k.Key })));
         return list;
     }

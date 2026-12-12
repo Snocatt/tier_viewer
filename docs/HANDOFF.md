@@ -62,7 +62,10 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   Opens, Skips, Finished, Elo (K=32, starts at 1500). Moments are stored here too.
 - `%APPDATA%\TierPlayer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
-  and recent files.
+  and recent files. It also keeps the "as last closed" state: main window placement (Win32 placement, device pixels;
+  Windows moves it back on screen if a monitor is gone), Volume, Mute, ShowRemaining, Playlist (width, visible,
+  detached, view, sort, folded groups, column widths, hidden columns), PlaylistWindow, WindowSizes (other windows,
+  via `WindowPlacement.RememberSize(this, name)`), ReopenLast + LastOpened (Preferences option). See `MainWindow.State.cs`.
 - `%APPDATA%\TierPlayer\moments\` holds the hover pictures for favourite moments.
 - The first run after the rename copies `%APPDATA%\TierViewer` to `%APPDATA%\TierPlayer` (`AppInfo.MigrateData`); the old folder stays as a fallback.
 
@@ -77,6 +80,8 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   - `Info`: info area, tag chips (fold at 3 lines).
   - `Modes`: random, repeat, group jumps, tier steps, right Ctrl bridge, quick tag pick.
   - `Moments`, `Stats` (watch time, skip/finish), `Tracks`.
+  - `State` (save/restore the last-closed layout), `Controls` (tooltips with keys, speaker-icon mute, time click,
+    seek-bar hover time, emergency key).
 - `Library.cs`: items, rating, moves (pending while a file plays), undo/redo (`EntryUndo`,
   `BatchUndo`), reorganize, tag ops, folder→tag candidates, tier from folder (`FolderStars`;
   nested tier folders count).

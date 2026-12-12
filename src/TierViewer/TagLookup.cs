@@ -270,7 +270,7 @@ public sealed class Rule34Provider : ITagProvider
 
     public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
     {
-        var url = Base + "&s=post&limit=40&tags=" + Uri.EscapeDataString(query.Trim()) + Auth;
+        var url = Base + "&s=post&limit=40&fields=tag_info&tags=" + Uri.EscapeDataString(query.Trim()) + Auth;
         using var doc = await Http.GetJson(new HttpRequestMessage(HttpMethod.Get, url), ct);
         var list = new List<(LookupCandidate C, int Rank)>();
         if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Array)
@@ -283,17 +283,19 @@ public sealed class Rule34Provider : ITagProvider
         foreach (var p in doc.RootElement.EnumerateArray())
         {
             int w = Int(p, "width"), h = Int(p, "height");
-            var tags = p.Str("tags").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            int rank = i++;
-            if (Width > 0 && w == Width && h == Height) rank -= 1000;
             var file = p.Str("image");
+            var ext = Path.GetExtension(file).ToLowerInvariant();
+            bool video = ext is ".mp4" or ".webm" or ".mkv" or ".mov";
+            bool sameSize = Width > 0 && w == Width && h == Height;
+            int rank = i++ + (sameSize ? -1000 : 0) + (video ? 0 : 500); // same size first, pictures last
+            var tags = PostTags(p);
             list.Add((new LookupCandidate
             {
                 Provider = this, Id = Int(p, "id").ToString(), Kind = "r34",
-                Title = $"#{Int(p, "id")}  {string.Join(" ", tags.Take(6))}",
-                Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", w == Width && h == Height && w > 0 ? "same size" : "",
-                    $"score {Int(p, "score")}", Path.GetExtension(file) }.Where(s => s != "")),
-                Tags = tags.Select(t => new TagSuggestion(t, "Tag", false)).ToList(),
+                Title = $"#{Int(p, "id")}  " + string.Join(" ", tags.Where(t => t.Checked).Select(t => t.Name).DefaultIfEmpty(p.Str("tags")).Take(5)),
+                Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", sameSize ? "same size" : "",
+                    $"score {Int(p, "score")}", ext.TrimStart('.') }.Where(s => s != "")),
+                Tags = tags,
             }, rank));
         }
         return list.OrderBy(x => x.Rank).Select(x => x.C).ToList();
@@ -302,27 +304,20 @@ public sealed class Rule34Provider : ITagProvider
     static int Int(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.Number ? v.GetInt32() : int.TryParse(v.GetString(), out var n) ? n : 0 : 0;
 
-    /// <summary>Sort the post's tags into artist / series / character / general (tag API; falls back to "Tag").</summary>
-    public async Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct)
+    /// <summary>
+    /// Tags by type from "fields=tag_info": artist, copyright (→ Series) and character are ticked; general tags
+    /// are offered unticked; metadata (video, sound, highres…) is left out.
+    /// </summary>
+    static List<TagSuggestion> PostTags(JsonElement p)
     {
-        if (c.Tags is not { } raw || raw.Count == 0 || raw[0].Category != "Tag") return c.Tags ?? new();
-        var types = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            var url = Base.Replace("&json=1", "") + "&s=tag&limit=100&names=" + Uri.EscapeDataString(string.Join(" ", raw.Select(t => t.Name))) + Auth;
-            using var res = await Http.Client.GetAsync(url, ct);
-            var xml = System.Xml.Linq.XDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-            foreach (var t in xml.Descendants("tag"))
-                if ((string?)t.Attribute("name") is { } n && int.TryParse((string?)t.Attribute("type"), out var ty)) types[n] = ty;
-        }
-        catch (Exception) when (!ct.IsCancellationRequested) { /* keep them uncategorised */ }
-        var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "video", "animated", "sound", "tagme", "webm", "mp4", "has_audio", "high_resolution", "highres", "absurdres" };
+        var info = p.Arr("tag_info").Select(t => (Tag: t.Str("tag"), Type: t.Str("type"))).Where(t => t.Tag != "").ToList();
+        if (info.Count == 0) info = p.Str("tags").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => (t, "tag")).ToList();
         var tags = new List<TagSuggestion>();
-        foreach (var (cat, type, on) in new[] { ("Artist", 1, true), ("Series", 3, true), ("Character", 4, true), ("Genre", 0, false), ("Meta", 5, false) })
-            foreach (var t in raw.Where(t => types.TryGetValue(t.Name, out var ty) && ty == type && !skip.Contains(t.Name)))
-                tags.Add(new TagSuggestion(t.Name, cat, on));
-        foreach (var t in raw.Where(t => !types.ContainsKey(t.Name) && !skip.Contains(t.Name))) tags.Add(new TagSuggestion(t.Name, "Tag", false));
-        c.Tags = tags;
+        foreach (var (type, cat, on) in new[] { ("artist", "Artist", true), ("copyright", "Series", true), ("character", "Character", true), ("tag", "Genre", false) })
+            foreach (var t in info.Where(t => t.Type == type || (type == "tag" && t.Type is not ("artist" or "copyright" or "character" or "metadata"))))
+                if (t.Tag != "tagme") tags.Add(new TagSuggestion(t.Tag, cat, on));
         return tags;
     }
+
+    public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
 }

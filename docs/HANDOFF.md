@@ -115,7 +115,7 @@ Done and verified in the app unless marked otherwise:
   key in Preferences → Tag search, v3 key or v4 token). Ticked tags get a category (Genre, Actor, Studio, Series, Director,
   Label, Keyword) unless they have one. Rule34 (`Rule34Provider`, rule34.xxx dapi, needs user id + API key):
   tags-only search; an md5 file name searches `md5:hash`, else Artist-category tags and the file's folder (not root/tier/hold)
-  plus `video`; same-resolution posts rank first (the API has no duration). Tag types come from the tag API (`names=`), untested.
+  plus `video`; same-resolution posts rank first (the API has no duration). Tag types come from `fields=tag_info` in the same search (artist, copyright → Series, character ticked; general unticked; metadata dropped); videos rank above pictures. Checked with a real key via curl.
   The last picked source is remembered (`TagSearchSource`). TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).

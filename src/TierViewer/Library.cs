@@ -288,6 +288,30 @@ public sealed class Library
     sealed record OnlineUndo(List<(MediaItem Item, OnlineRecord Rec, List<(StreamList List, int At)> Places)> Parts, string What)
     {
         public DateTime When { get; } = DateTime.Now;
+        /// <summary>A whole list that was taken away (put back with its videos).</summary>
+        public StreamList? List { get; init; }
+    }
+
+    /// <summary>
+    /// Take a list away. Its videos that no other list holds go too, but are not marked removed:
+    /// adding the list again brings them back. Undoable.
+    /// </summary>
+    public void RemoveList(StreamList list)
+    {
+        Db.Lists.Remove(list.Id);
+        var kept = Db.Lists.Values.SelectMany(l => l.Keys).ToHashSet(StringComparer.Ordinal);
+        var parts = new List<(MediaItem, OnlineRecord, List<(StreamList, int)>)>();
+        foreach (var key in list.Keys.Where(k => !kept.Contains(k)))
+        {
+            if (Items.FirstOrDefault(i => i.IsOnline && i.Key == key) is not { } item || !Db.Online.Remove(key, out var rec)) continue;
+            Items.Remove(item);
+            _pending.RemoveAll(m => m.Item == item);
+            parts.Add((item, rec, new()));
+        }
+        _undo.Add(new OnlineUndo(parts, $"Removed the list {list.Title}") { List = list });
+        Save();
+        Say($"Removed the list {list.Title} ({parts.Count} videos; u undoes)");
+        RaiseChanged();
     }
 
     /// <summary>Several single-file changes made at once (multi-select), undone as one step.</summary>
@@ -823,9 +847,11 @@ public sealed class Library
                 if (!l.Keys.Contains(item.Key)) l.Keys.Insert(Math.Min(at, l.Keys.Count), item.Key);
             if (!Items.Contains(item)) Items.Add(item);
         }
+        if (rec.List != null) Db.Lists[rec.List.Id] = rec.List;
         Db.StoreRemoved();
         Save();
-        Say(rec.Parts.Count == 1 ? $"Undone: {rec.Parts[0].Item.Name} is back" : $"Undone: {rec.Parts.Count} videos are back");
+        if (rec.List != null) Say($"Undone: the list {rec.List.Title} is back");
+        else Say(rec.Parts.Count == 1 ? $"Undone: {rec.Parts[0].Item.Name} is back" : $"Undone: {rec.Parts.Count} videos are back");
         RaiseChanged();
         return rec.Parts.Count == 1 ? rec.Parts[0].Item : null;
     }
@@ -1108,5 +1134,8 @@ public sealed class Library
         central.SaveIfChanged();
     }
 
-    void Say(string text) { if (_batch == 0) Message?.Invoke(text); }
+    void Say(string text) { if (_batch == 0) { LastMessage = text; Message?.Invoke(text); } }
+
+    /// <summary>The last message this library gave (for a window that shows its own status line).</summary>
+    public string? LastMessage { get; private set; }
 }

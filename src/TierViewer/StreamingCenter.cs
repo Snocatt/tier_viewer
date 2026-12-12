@@ -79,6 +79,20 @@ public sealed class StreamingCenter : Window
         grid.Columns.Add(Col("Tags", nameof(MediaItem.TagsText), 180));
         _videos.View = grid;
         _videos.ItemContainerStyle = RowStyle();
+        _videos.ContextMenu = new ContextMenu();
+        _videos.ContextMenuOpening += (_, e) => { if (!FillVideoMenu(_videos.ContextMenu)) e.Handled = true; };
+        _sections.ContextMenu = new ContextMenu();
+        _sections.ContextMenuOpening += (_, e) => { if (!FillSectionMenu(_sections.ContextMenu)) e.Handled = true; };
+        _sections.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            // Right-click picks the list under the mouse first.
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = VisualTreeHelper.GetParent(d))
+                if (d is ListBoxItem { IsEnabled: true } li) { li.IsSelected = true; break; }
+        };
+        _sections.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete) { e.Handled = true; RemoveList(); }
+        };
         _videos.MouseDoubleClick += (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is MediaItem m) Play(m);
@@ -124,7 +138,7 @@ public sealed class StreamingCenter : Window
             else if (e.Key == Key.Escape) Close();
             else if (Keyboard.FocusedElement is not TextBox && (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.None
                      || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
-            { e.Handled = true; _lib.Undo(); }
+            { e.Handled = true; _lib.Undo(); _status.Text = _lib.LastMessage ?? ""; }
         };
         FillAccounts(Settings.Current.StreamingAccount);
     }
@@ -320,6 +334,90 @@ public sealed class StreamingCenter : Window
     </Setter.Value>
   </Setter>
 </Style>");
+
+    // ---------------- right-click menus ----------------
+
+    static MenuItem Mi(string header, Action click, bool enabled = true, string? key = null)
+    {
+        var mi = new MenuItem { Header = header, IsEnabled = enabled, InputGestureText = key ?? "" };
+        mi.Click += (_, _) => click();
+        return mi;
+    }
+
+    bool FillVideoMenu(ContextMenu menu)
+    {
+        menu.Items.Clear();
+        var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
+        if (picked.Count == 0) return false;
+        var one = picked.Count == 1 ? picked[0] : null;
+        menu.Items.Add(Mi(one != null ? "Play from here" : $"Play these {picked.Count}", () =>
+        {
+            if (one != null) Play(one);
+            else _main.PlayStreaming(picked, picked[0], $"{picked.Count} picked");
+        }, key: "Enter"));
+        if (picked.Count >= 2) menu.Items.Add(Mi($"Arena with these {picked.Count}", () => _main.ArenaStreaming(picked, $"{picked.Count} picked")));
+        var rate = new MenuItem { Header = "Rate" };
+        foreach (var t in Config.Tiers)
+            rate.Items.Add(Mi(t.Label, () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, t.Stars); }), key: t.Stars.ToString()));
+        rate.Items.Add(new Separator());
+        rate.Items.Add(Mi("Clear the rating", () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, null); }), key: "0"));
+        menu.Items.Add(rate);
+        menu.Items.Add(Mi("Add a tag…", () =>
+        {
+            var text = Dialogs.AskTag(this, one?.Name ?? $"{picked.Count} videos", _lib.TagCounts(), Array.Empty<string>());
+            if (!string.IsNullOrWhiteSpace(text)) _lib.Batch("Add tag", () => { foreach (var i in picked) _lib.AddTags(i, text); });
+        }));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Mi(picked.Count == 1 ? "Download" : $"Download {picked.Count}", Download, !_downloading));
+        if (one?.Video is { } v)
+            menu.Items.Add(Mi("Open on " + v.SiteName, () =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(one.FullPath) { UseShellExecute = true }); } catch { }
+            }));
+        menu.Items.Add(Mi(picked.Count == 1 ? "Copy address" : "Copy addresses", () =>
+        {
+            try { Clipboard.SetText(string.Join(Environment.NewLine, picked.Select(i => i.FullPath))); } catch { }
+        }));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Mi("Remove from the library", RemoveSelected, key: "Del"));
+        return true;
+    }
+
+    bool FillSectionMenu(ContextMenu menu)
+    {
+        menu.Items.Clear();
+        if (Current is not { } s) return false;
+        if (s.List != null) menu.Items.Add(Mi("Sync (check for new videos)", SyncSelected, !_syncing));
+        menu.Items.Add(Mi("Play all", () => Play(ItemsOf(s).FirstOrDefault())));
+        menu.Items.Add(Mi("Arena", Arena));
+        if (s.List is { } l)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Mi("Open on the site", () =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(l.Url) { UseShellExecute = true }); } catch { }
+            }));
+            menu.Items.Add(Mi("Copy address", () => { try { Clipboard.SetText(l.Url); } catch { } }));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Mi("Remove this list", RemoveList, key: "Del"));
+        }
+        return true;
+    }
+
+    /// <summary>Take the selected list away (its videos too, unless another list holds them). u undoes.</summary>
+    void RemoveList()
+    {
+        if (Current?.List is not { } list) return;
+        int n = ItemsOf(Current).Count;
+        if (MessageBox.Show(this, $"Remove the list \"{Current.Label}\" and its {n} videos from the library?\n" +
+                "Videos another list also holds stay. Ratings and tags are kept, so adding the list again brings them back. u undoes.",
+                "Streaming Center", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _lib.RemoveList(list);
+        _tried.Remove(list.Id);
+        FillSections(null);
+        var note = $"Removed the list {list.Title}. u undoes.";
+        Dispatcher.BeginInvoke(() => _status.Text = note, System.Windows.Threading.DispatcherPriority.Background);
+    }
 
     void LibraryChanged() => Dispatcher.BeginInvoke(() => Refresh(null));
 

@@ -43,7 +43,7 @@ public sealed class Settings
     /// <summary>rule34.xxx account user id and API key for tag search.</summary>
     public string Rule34UserId { get; set; } = "";
     public string Rule34ApiKey { get; set; } = "";
-    /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34.</summary>
+    /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video.</summary>
     public int TagSearchSource { get; set; }
     /// <summary>Recently opened folders and files, newest first.</summary>
     public List<string> Recent { get; set; } = new();

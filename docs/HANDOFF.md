@@ -118,7 +118,13 @@ Done and verified in the app unless marked otherwise:
   plus `video`; same-resolution posts rank first (the API has no duration). Tag types come from `fields=tag_info` in the same search (artist, copyright → Series, character ticked; general unticked; metadata dropped); videos rank above pictures. Checked with a real key via curl.
   Plain words are matched to real tags via `autocomplete.php` (exact names only), then searched rarest first, dropping
   the commonest until something is found; hits sharing more words rank first. Posts have no titles, so file-name words only
-  help when they are tags. The last picked source is remembered (`TagSearchSource`). TMDB has not been tried with a real key yet. Batch lookup is planned later.
+  help when they are tags. The last picked source is remembered (`TagSearchSource`).
+  Rule34video (`Rule34VideoProvider`): no API, reads public pages with the honest user agent (a browser-like one gets 403
+  from its DDoS-Guard). `/search/word-word/` (+`?from_videos=2`) matches titles; cards give id, time, title. Tags come from
+  the video page's player settings `video_tags` / `video_models` (Artist) / `video_categories`; "name (series)" tags
+  become Character + Series. Ranked by same title + length (±3 s), same length, shared words.
+  **Exact matches** (`LookupCandidate.Exact`: R18 code from the file name, Rule34 md5, Rule34video same title and length)
+  found by the search on opening add their default-ticked tags and close without asking (Sean: the user cleans up later). TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

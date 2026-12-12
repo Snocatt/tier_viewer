@@ -18,6 +18,8 @@ public sealed class TagSearchWindow : Window
     readonly R18DevProvider _r18 = new();
     readonly Rule34Provider _r34 = new();
     readonly string _r34Query;
+    readonly Rule34VideoProvider _r34v = new();
+    readonly string _r34vQuery;
     readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
     readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
     readonly ListBox _hits = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
@@ -30,6 +32,9 @@ public sealed class TagSearchWindow : Window
 
     /// <summary>The tags to add, with their categories (set when the window closes with Add).</summary>
     public List<TagSuggestion> Chosen { get; } = new();
+    /// <summary>Closed by itself after an exact match.</summary>
+    public bool AddedWithoutAsking { get; private set; }
+    bool _firstSearch = true;
 
     public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height)
     {
@@ -55,8 +60,13 @@ public sealed class TagSearchWindow : Window
         _r34.Width = width;
         _r34.Height = height;
         _r34Query = Rule34Provider.QueryFor(item.Name, artistHints);
-        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 3);
-        _query.Text = _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
+        _source.Items.Add(_r34v.Name);
+        _r34v.Length = item.Duration;
+        _r34vQuery = Rule34VideoProvider.QueryFor(item.Name);
+        _r34v.FileKey = Rule34VideoProvider.Norm(_r34vQuery);
+        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 4);
+        _query.Text = _source.SelectedIndex == 4 ? _r34vQuery
+            : _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
         _tmdb.Year = _parsed.Year;
         _tmdb.TvHint = _parsed.Tv;
 
@@ -74,8 +84,9 @@ public sealed class TagSearchWindow : Window
             Settings.Current.TagSearchSource = _source.SelectedIndex;
             Settings.Current.Save();
             if (_source.SelectedIndex == 3) _query.Text = _r34Query;
+            else if (_source.SelectedIndex == 4) _query.Text = _r34vQuery;
             else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
-            else if (_query.Text == _r34Query || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
+            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
             Search();
         };
         _hits.SelectionChanged += (_, _) => ShowHit();
@@ -145,6 +156,8 @@ public sealed class TagSearchWindow : Window
     {
         _cts?.Cancel();
         var cts = _cts = new CancellationTokenSource();
+        bool first = _firstSearch;
+        _firstSearch = false;
         var query = _query.Text.Trim();
         _hits.Items.Clear();
         ShowHit();
@@ -156,6 +169,7 @@ public sealed class TagSearchWindow : Window
             1 => new ITagProvider[] { _tmdb },
             2 => new ITagProvider[] { _r18 },
             3 => new ITagProvider[] { _r34 },
+            4 => new ITagProvider[] { _r34v },
             _ when query.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) => new ITagProvider[] { _r34 },
             _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
         };
@@ -179,6 +193,7 @@ public sealed class TagSearchWindow : Window
                        (notes.Count > 0 ? "  (" + string.Join(" ", notes) + ")" : ""));
                 _hits.SelectedIndex = 0;
                 if (_query.IsKeyboardFocused) FocusHits();
+                if (first && found[0].Exact) await AddExact(found[0], cts.Token);
                 return;
             }
             catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
@@ -253,6 +268,23 @@ public sealed class TagSearchWindow : Window
         int n = _boxes.Count(b => b.Box.IsChecked == true);
         _add.Content = n == 0 ? "Add tags  (Ctrl+Enter)" : $"Add {n} tag{(n == 1 ? "" : "s")}  (Ctrl+Enter)";
         _add.IsEnabled = n > 0;
+    }
+
+    /// <summary>The search on opening found this very file: add its default-ticked tags and close, no questions.</summary>
+    async Task AddExact(LookupCandidate c, CancellationToken ct)
+    {
+        try
+        {
+            var tags = await c.Provider.TagsAsync(c, ct);
+            if (ct.IsCancellationRequested || !IsVisible) return;
+            Chosen.Clear();
+            Chosen.AddRange(tags.Where(t => t.Checked && !_have.Any(h => string.Equals(h, t.Name, StringComparison.OrdinalIgnoreCase))));
+            if (Chosen.Count == 0) { Status("Exact match, but it has no new tags for this file."); return; }
+            AddedWithoutAsking = true;
+            DialogResult = true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* the list stays open to pick by hand */ }
+        catch (OperationCanceledException) { }
     }
 
     void Apply()

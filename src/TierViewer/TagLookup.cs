@@ -19,6 +19,8 @@ public sealed class LookupCandidate
     public string Subtitle { get; init; } = "";
     public string Kind { get; init; } = "";
     public List<TagSuggestion>? Tags { get; set; }
+    /// <summary>Certainly this file (hash, product code, or same title and length): tags are added without asking.</summary>
+    public bool Exact { get; init; }
     public override string ToString() => Subtitle == "" ? Title : $"{Title}  ·  {Subtitle}";
 }
 
@@ -230,7 +232,7 @@ public sealed class R18DevProvider : ITagProvider
         {
             new LookupCandidate
             {
-                Provider = this, Id = code, Kind = "jav", Tags = tags,
+                Provider = this, Id = code, Kind = "jav", Tags = tags, Exact = true,
                 Title = title == "" ? code : $"{code}  {title}",
                 Subtitle = string.Join(" · ", new[] { date.Length >= 4 ? date[..4] : "", maker }.Where(s => s != "")),
             },
@@ -351,7 +353,7 @@ public sealed class Rule34Provider : ITagProvider
             var tags = PostTags(p);
             list.Add((new LookupCandidate
             {
-                Provider = this, Id = Int(p, "id").ToString(), Kind = "r34",
+                Provider = this, Id = Int(p, "id").ToString(), Kind = "r34", Exact = tagQuery.StartsWith("md5:", StringComparison.OrdinalIgnoreCase),
                 Title = $"#{Int(p, "id")}  " + string.Join(" ", tags.Where(t => t.Checked).Select(t => t.Name).DefaultIfEmpty(p.Str("tags")).Take(5)),
                 Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", sameSize ? "same size" : "",
                     $"score {Int(p, "score")}", ext.TrimStart('.') }.Where(s => s != "")),
@@ -380,4 +382,105 @@ public sealed class Rule34Provider : ITagProvider
     }
 
     public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
+}
+
+/// <summary>
+/// rule34video.com: no API, so this reads its public pages (kept in this one class so a site change is a
+/// one-place fix). The search matches video titles, which often carry the file name; hits whose length is
+/// within a few seconds of the playing file, and that share more words with the query, come first.
+/// Tags come from the video page's player settings (video_tags / video_models / video_categories).
+/// </summary>
+public sealed class Rule34VideoProvider : ITagProvider
+{
+    const string Site = "https://rule34video.com/";
+    public string Name => "Rule34video (title + length)";
+    public string? Unavailable => null;
+    /// <summary>The playing file's length, to rank hits of the same length first.</summary>
+    public TimeSpan? Length { get; set; }
+    /// <summary>The file name as letters and digits (see <see cref="Norm"/>), to spot a video with the same title.</summary>
+    public string FileKey { get; set; } = "";
+    public static string Norm(string s) => Regex.Replace(s.ToLowerInvariant(), @"[^\p{L}\p{N}]+", "");
+
+    static readonly Regex Card = new(
+        @"data-video-card-id=""(?<id>\d+)"".*?href=""(?<url>https://rule34video\.com/video/[^""]+)"".*?<div class=""time"">(?<time>[\d:]+)</div>.*?<div class=""thumb_title"">(?<title>[^<]*)",
+        RegexOptions.Singleline | RegexOptions.Compiled);
+
+    /// <summary>Default query: the file name's words, without resolution and similar noise.</summary>
+    public static string QueryFor(string fileName) =>
+        string.Join(" ", Regex.Split(Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant(), @"[\s\-_.\[\]\(\)]+")
+            .Where(w => w.Length > 0 && !Regex.IsMatch(w, @"^(\d{3,4}p|4k|\d+fps|hd|uhd|fhd|sound|mp4|webm)$")).Take(10));
+
+    static async Task<string> Get(string url, CancellationToken ct)
+    {
+        using var res = await Http.Client.GetAsync(url, ct);
+        if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"the site answered {(int)res.StatusCode} {res.ReasonPhrase}");
+        return await res.Content.ReadAsStringAsync(ct);
+    }
+
+    static TimeSpan? ParseTime(string s)
+    {
+        var parts = s.Split(':').Select(p => int.TryParse(p, out var n) ? n : 0).ToArray();
+        int secs = parts.Aggregate(0, (acc, n) => acc * 60 + n);
+        return parts.Length > 0 ? TimeSpan.FromSeconds(secs) : null;
+    }
+
+    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
+    {
+        var words = query.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => Regex.Replace(w, @"[^\p{L}\p{N}]+", "")).Where(w => w != "").ToList();
+        if (words.Count == 0) return new();
+        var slug = Uri.EscapeDataString(string.Join("-", words));
+        var hits = new Dictionary<string, (LookupCandidate C, double Rank)>();
+        for (int page = 1; page <= 2; page++)
+        {
+            var html = await Get(Site + "search/" + slug + "/" + (page > 1 ? "?from_videos=" + page : ""), ct);
+            int before = hits.Count;
+            foreach (Match m in Card.Matches(html))
+            {
+                var id = m.Groups["id"].Value;
+                if (hits.ContainsKey(id)) continue;
+                var title = WebUtility.HtmlDecode(m.Groups["title"].Value).Trim();
+                var time = ParseTime(m.Groups["time"].Value);
+                int shared = words.Count(w => title.Contains(w, StringComparison.OrdinalIgnoreCase));
+                double diff = Length is { } len && time is { } t ? Math.Abs((len - t).TotalSeconds) : double.MaxValue;
+                bool sameLength = diff <= 3;
+                bool sameTitle = FileKey != "" && (Norm(title) == FileKey || Norm(Regex.Replace(title, @"\[[^\]]*\]", "")) == FileKey);
+                bool exact = sameTitle && (Length == null || sameLength);
+                // Same title and length first, then same length, then shared words, then the site's own order.
+                double rank = hits.Count - shared * 100 - (sameLength ? 10000 : diff <= 15 ? 2000 : 0) - (sameTitle ? 20000 : 0) - (exact ? 50000 : 0);
+                hits[id] = (new LookupCandidate
+                {
+                    Provider = this, Id = m.Groups["url"].Value, Kind = "r34v", Title = title, Exact = exact,
+                    Subtitle = string.Join(" · ", new[] { m.Groups["time"].Value, sameTitle ? "same title" : "", sameLength ? "same length" : "" }.Where(s => s != "")),
+                }, rank);
+            }
+            if (hits.Count - before < 24) break; // last page
+        }
+        return hits.Values.OrderBy(h => h.Rank).Select(h => h.C).ToList();
+    }
+
+    public async Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct)
+    {
+        if (c.Tags != null) return c.Tags;
+        var html = await Get(c.Id, ct);
+        string Field(string name) => Regex.Match(html, name + @":\s*'([^']*)'") is { Success: true } m ? WebUtility.HtmlDecode(m.Groups[1].Value) : "";
+        IEnumerable<string> List(string name) => Field(name).Split(',').Select(s => s.Trim()).Where(s => s != "");
+        var tags = new List<TagSuggestion>();
+        foreach (var a in List("video_models")) TagText.Add(tags, a, "Artist");
+        foreach (var t in List("video_tags"))
+        {
+            // "samus aran (metroid)" is a character from a series.
+            if (Regex.Match(t, @"^(.+?)\s*\(([^)]+)\)$") is { Success: true } ch)
+            {
+                TagText.Add(tags, t, "Character", lower: true);
+                TagText.Add(tags, ch.Groups[2].Value, "Series", lower: true);
+            }
+        }
+        foreach (var cat in List("video_categories")) TagText.Add(tags, cat, "Category", lower: true);
+        foreach (var t in List("video_tags"))
+            if (!t.EndsWith(')') && t is not ("sound" or "music" or "no sound"))
+                TagText.Add(tags, t, "Genre", lower: true, on: false);
+        c.Tags = tags;
+        return tags;
+    }
 }

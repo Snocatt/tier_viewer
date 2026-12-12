@@ -1,0 +1,256 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace TierViewer;
+
+/// <summary>
+/// Tag search: look the playing file up in an online database (TMDB for movies and TV, R18.dev for
+/// JAV codes), pick the right hit, tick the tags to keep. Enter searches, ↑/↓ pick a hit,
+/// Tab reaches the tags (Space ticks), Ctrl+Enter adds them.
+/// </summary>
+public sealed class TagSearchWindow : Window
+{
+    readonly ParsedName _parsed;
+    readonly IReadOnlyCollection<string> _have;
+    readonly TmdbProvider _tmdb = new();
+    readonly R18DevProvider _r18 = new();
+    readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
+    readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
+    readonly ListBox _hits = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    readonly StackPanel _tagPanel = new();
+    readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    readonly TextBlock _hitTitle = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+    readonly Button _add = new() { Content = "Add tags  (Ctrl+Enter)", MinWidth = 150, Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
+    readonly List<(CheckBox Box, TagSuggestion Tag)> _boxes = new();
+    CancellationTokenSource? _cts;
+
+    /// <summary>The tags to add, with their categories (set when the window closes with Add).</summary>
+    public List<TagSuggestion> Chosen { get; } = new();
+
+    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags)
+    {
+        _parsed = ParsedName.From(item.Name);
+        _have = currentTags;
+        Title = "Tag search · " + item.Name;
+        Width = 820;
+        Height = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        Background = (Brush)Application.Current.FindResource("PanelBrush");
+        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        var muted = (Brush)Application.Current.FindResource("MutedBrush");
+        _hits.Foreground = Foreground;
+        ScrollViewer.SetHorizontalScrollBarVisibility(_hits, ScrollBarVisibility.Disabled);
+        _status.Foreground = muted;
+        SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
+
+        _source.Items.Add("Auto");
+        _source.Items.Add(_tmdb.Name);
+        _source.Items.Add(_r18.Name);
+        _source.SelectedIndex = 0;
+        _query.Text = _parsed.Code ?? _parsed.Title;
+        _tmdb.Year = _parsed.Year;
+        _tmdb.TvHint = _parsed.Tv;
+
+        var search = new Button { Content = "Search", MinWidth = 80 };
+        search.Click += (_, _) => Search();
+        _query.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; Search(); }
+            else if (e.Key == Key.Down && _hits.Items.Count > 0) { e.Handled = true; FocusHits(); }
+        };
+        _source.SelectionChanged += (_, _) =>
+        {
+            if (!IsLoaded) return;
+            // Switching source swaps the query to what that source wants.
+            if (_source.SelectedIndex == 1 && _query.Text == _parsed.Code) _query.Text = _parsed.Title;
+            else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
+            Search();
+        };
+        _hits.SelectionChanged += (_, _) => ShowHit();
+        _hits.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _add.IsEnabled) { e.Handled = true; Apply(); }
+        };
+        _add.Click += (_, _) => Apply();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && _add.IsEnabled) { e.Handled = true; Apply(); }
+        };
+
+        var top = new DockPanel { Margin = new Thickness(14, 12, 14, 0), LastChildFill = true };
+        DockPanel.SetDock(search, Dock.Right);
+        DockPanel.SetDock(_source, Dock.Right);
+        top.Children.Add(search);
+        top.Children.Add(_source);
+        top.Children.Add(_query);
+        var header = new StackPanel();
+        header.Children.Add(top);
+        _status.Margin = new Thickness(14, 6, 14, 6);
+        header.Children.Add(_status);
+
+        var left = new Border
+        {
+            Child = _hits, BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"), BorderThickness = new Thickness(0, 0, 1, 0),
+            Padding = new Thickness(0, 0, 8, 0),
+        };
+        var right = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 0, 0, 0),
+            Content = new StackPanel { Children = { _hitTitle, _tagPanel } },
+        };
+        var middle = new Grid { Margin = new Thickness(14, 0, 14, 0) };
+        middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        Grid.SetColumn(right, 1);
+        middle.Children.Add(left);
+        middle.Children.Add(right);
+
+        var cancel = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var note = new TextBlock
+        {
+            Text = "Tags go into categories (genre, actor, studio, series…). Nothing is written into the file.",
+            Foreground = muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+        };
+        var footer = new DockPanel { Margin = new Thickness(14, 8, 14, 14) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _add, cancel } };
+        DockPanel.SetDock(buttons, Dock.Right);
+        footer.Children.Add(buttons);
+        footer.Children.Add(note);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(header);
+        root.Children.Add(footer);
+        root.Children.Add(middle);
+        Content = root;
+
+        Loaded += (_, _) => { _query.Focus(); _query.SelectAll(); Search(); };
+        Closed += (_, _) => _cts?.Cancel();
+    }
+
+    async void Search()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        var query = _query.Text.Trim();
+        _hits.Items.Clear();
+        ShowHit();
+        if (query == "") { Status("Type a title or a product code."); return; }
+
+        // Auto: a product code goes to R18.dev first; nothing found (or no code) falls back to TMDB.
+        var order = _source.SelectedIndex switch
+        {
+            1 => new ITagProvider[] { _tmdb },
+            2 => new ITagProvider[] { _r18 },
+            _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
+        };
+        var notes = new List<string>();
+        foreach (var p in order)
+        {
+            // A code typed alone falls back to the file's title; typed text keeps its words minus the code.
+            var q = p == _tmdb && order.Length > 1
+                ? (query == _parsed.Code ? _parsed.Title : System.Text.RegularExpressions.Regex.Replace(query, @"[A-Za-z]{2,6}[-_]?\d{2,5}", " ").Trim())
+                : query;
+            if (q == "") { notes.Add($"{p.Name}: no title to search."); continue; }
+            if (p.Unavailable is { } why) { notes.Add(why); continue; }
+            Status($"Searching {p.Name} for \"{q}\"…");
+            try
+            {
+                var found = await p.SearchAsync(q, cts.Token);
+                if (cts.IsCancellationRequested) return;
+                if (found.Count == 0) { notes.Add($"{p.Name}: nothing found for \"{q}\"."); continue; }
+                foreach (var c in found) _hits.Items.Add(c);
+                Status($"{p.Name}: {found.Count} found. ↑/↓ pick, Tab to the tags, Ctrl+Enter adds them." +
+                       (notes.Count > 0 ? "  (" + string.Join(" ", notes) + ")" : ""));
+                _hits.SelectedIndex = 0;
+                if (_query.IsKeyboardFocused) FocusHits();
+                return;
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
+            catch (Exception ex) { notes.Add($"{p.Name}: {Short(ex)}."); }
+        }
+        if (!cts.IsCancellationRequested) Status(string.Join(" ", notes));
+    }
+
+    static string Short(Exception ex) => ex switch
+    {
+        TaskCanceledException => "no answer (timed out)",
+        System.Net.Http.HttpRequestException h => "could not connect" + (h.Message != "" ? $" ({h.Message})" : ""),
+        _ => ex.Message,
+    };
+
+    void FocusHits()
+    {
+        _hits.UpdateLayout();
+        if (_hits.ItemContainerGenerator.ContainerFromIndex(Math.Max(0, _hits.SelectedIndex)) is ListBoxItem li) li.Focus();
+        else _hits.Focus();
+    }
+
+    async void ShowHit()
+    {
+        _tagPanel.Children.Clear();
+        _boxes.Clear();
+        _add.IsEnabled = false;
+        if (_hits.SelectedItem is not LookupCandidate c) { _hitTitle.Text = ""; return; }
+        _hitTitle.Text = c.ToString();
+        List<TagSuggestion> tags;
+        try
+        {
+            if (c.Tags == null) _tagPanel.Children.Add(new TextBlock { Text = "Loading tags…", Foreground = _status.Foreground });
+            tags = await c.Provider.TagsAsync(c, _cts?.Token ?? default);
+        }
+        catch (Exception ex)
+        {
+            if (_hits.SelectedItem != c) return;
+            _tagPanel.Children.Clear();
+            _tagPanel.Children.Add(new TextBlock { Text = "Could not load tags: " + Short(ex), Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        if (_hits.SelectedItem != c) return; // another hit was picked meanwhile
+        _tagPanel.Children.Clear();
+        if (tags.Count == 0) { _tagPanel.Children.Add(new TextBlock { Text = "No tags listed for this one.", Foreground = _status.Foreground }); return; }
+
+        var muted = (Brush)Application.Current.FindResource("MutedBrush");
+        foreach (var group in tags.GroupBy(t => t.Category))
+        {
+            _tagPanel.Children.Add(new TextBlock { Text = group.Key, Foreground = muted, Margin = new Thickness(0, 6, 0, 2) });
+            var wrap = new WrapPanel();
+            foreach (var t in group)
+            {
+                bool has = _have.Any(h => string.Equals(h, t.Name, StringComparison.OrdinalIgnoreCase));
+                var box = new CheckBox
+                {
+                    Content = t.Name.Replace('_', ' ') + (has ? "  (has it)" : ""), IsChecked = has || t.Checked, IsEnabled = !has,
+                    Foreground = Foreground, Margin = new Thickness(0, 2, 14, 2),
+                };
+                box.Checked += (_, _) => CountChosen();
+                box.Unchecked += (_, _) => CountChosen();
+                if (!has) _boxes.Add((box, t));
+                wrap.Children.Add(box);
+            }
+            _tagPanel.Children.Add(wrap);
+        }
+        CountChosen();
+    }
+
+    void CountChosen()
+    {
+        int n = _boxes.Count(b => b.Box.IsChecked == true);
+        _add.Content = n == 0 ? "Add tags  (Ctrl+Enter)" : $"Add {n} tag{(n == 1 ? "" : "s")}  (Ctrl+Enter)";
+        _add.IsEnabled = n > 0;
+    }
+
+    void Apply()
+    {
+        Chosen.Clear();
+        Chosen.AddRange(_boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Tag));
+        if (Chosen.Count == 0) return;
+        DialogResult = true;
+    }
+
+    void Status(string text) => _status.Text = text;
+}

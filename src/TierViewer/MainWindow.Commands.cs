@@ -52,6 +52,7 @@ public partial class MainWindow
                 if (_library?.Redo() is { } redone) Playlist.ShowCurrent(_current ?? redone);
                 return;
             case "history": ShowHistory(); return;
+            case "tagsearch": OpenTagSearch(); return;
             case "moment": AddMoment(); return;
             case "moment:remove": RemoveNearestMoment(); return;
             case "tournament": StartTournament(); return;

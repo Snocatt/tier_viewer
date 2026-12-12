@@ -18,6 +18,7 @@ public sealed class PreferencesWindow : Window
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
     readonly Dictionary<int, TextBox> _tierNames = new();
     readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
+    readonly TextBox _tmdbKey = new() { Text = Settings.Current.TmdbKey, Width = 380 };
     readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
     /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
@@ -64,6 +65,11 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Muted("Quick-tag keys (key:tag, separated by commas)", top: 8));
         body.Children.Add(_tagKeys);
         body.Children.Add(Spaced(_move));
+
+        body.Children.Add(Heading("Tag search"));
+        body.Children.Add(Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
+            "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
+        body.Children.Add(Row("TMDB API key", _tmdbKey, null));
 
         body.Children.Add(Heading("Default player"));
         body.Children.Add(Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
@@ -142,6 +148,7 @@ public sealed class PreferencesWindow : Window
             if (name != "" && name != Config.DefaultLabel(stars)) s.TierNames[stars] = name;
         }
         s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));
+        s.TmdbKey = _tmdbKey.Text.Trim();
 
         Config.Apply(s);
         s.Save();

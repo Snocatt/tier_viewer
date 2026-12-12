@@ -108,6 +108,12 @@ Done and verified in the app unless marked otherwise:
   ProgIDs TierPlayer.Video/Audio, Open with, Capabilities + RegisteredApplications, folder right-click
   "Open in Tier Player") and opens Settings → Default apps; "Remove from Windows" undoes it. One window
   per exe (`SingleInstance.cs`, named pipe): later launches hand their paths to it, batched 400 ms.
+- **Tag search** (e, or "Tag search" next to "+ Tag"): `TagSearchWindow` + `TagLookup.cs` (`ITagProvider`). The file name is parsed
+  (`ParsedName`: JAV code like ABP-108, else title + year + SxxEyy). Auto sends a code to R18.dev (unofficial JSON
+  `r18.dev/videos/vod/movies/detail/-/dvd_id=CODE/json`, no key; it blocks browser-like user agents, so keep the honest
+  `TierPlayer/1.0` one) and falls back to TMDB (`/search/multi`, then `/{movie|tv}/{id}?append_to_response=credits,keywords`;
+  key in Preferences → Tag search, v3 key or v4 token). Ticked tags get a category (Genre, Actor, Studio, Series, Director,
+  Label, Keyword) unless they have one. TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

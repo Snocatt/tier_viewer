@@ -38,6 +38,8 @@ public sealed class Settings
     public string TagKeys { get; set; } = Config.TagSpec;
     /// <summary>Command -> keys, only where the user changed the default.</summary>
     public Dictionary<string, List<string>> Hotkeys { get; set; } = new();
+    /// <summary>TMDB API key (v3 key or v4 read access token) for tag search. Empty = TMDB off.</summary>
+    public string TmdbKey { get; set; } = "";
     /// <summary>Recently opened folders and files, newest first.</summary>
     public List<string> Recent { get; set; } = new();
 

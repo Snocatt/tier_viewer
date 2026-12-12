@@ -126,6 +126,7 @@
                     </MenuItem>
                     <MenuItem Header="Ta_gs">
                         <MenuItem Header="Add tag…" InputGestureText="t" Tag="key:addtag" Click="Command_Click" />
+                        <MenuItem Header="Tag search (online)…" InputGestureText="e" Tag="key:tagsearch" Click="Command_Click" />
                         <MenuItem Header="Quick tag (most used)" InputGestureText="Num /" Tag="key:tagpick" Click="Command_Click" />
                         <Separator />
                         <MenuItem Header="Manage tags…" Click="TagManager_Click" />
@@ -275,6 +276,14 @@
                             <Grid>
                                 <Rectangle Stroke="{StaticResource MutedBrush}" StrokeDashArray="3 2" RadiusX="4" RadiusY="4" />
                                 <TextBlock Text="+ Tag" Margin="10,3" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="TagSearchButton" Style="{StaticResource FlatButton}" Padding="0" Margin="8,0,0,4"
+                                ToolTip="Tag search: find this title in an online database (e)" Click="TagSearch_Click"
+                                Visibility="{Binding Visibility, ElementName=AddTagButton}">
+                            <Grid>
+                                <Rectangle Stroke="{StaticResource MutedBrush}" StrokeDashArray="3 2" RadiusX="4" RadiusY="4" />
+                                <TextBlock Text="🔍 Tag search" Margin="10,3" />
                             </Grid>
                         </Button>
                     </WrapPanel>

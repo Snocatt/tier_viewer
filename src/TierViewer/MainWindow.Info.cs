@@ -185,6 +185,22 @@ public partial class MainWindow
         return false;
     }
 
+    void TagSearch_Click(object sender, RoutedEventArgs e) => RunCommand("tagsearch");
+
+    /// <summary>e or "Tag search": look the playing file up online and add the ticked tags with their categories.</summary>
+    void OpenTagSearch()
+    {
+        if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
+        var win = new TagSearchWindow(item, item.Tags) { Owner = this };
+        if (win.ShowDialog() != true || win.Chosen.Count == 0) return;
+        // Categories only for tags that don't have one yet (the user's own choice wins).
+        foreach (var t in win.Chosen)
+            if (TagStyle.CategoryOf(t.Name) == null) Settings.Current.TagCategories[TagDb.AsciiLower(t.Name)] = t.Category;
+        Settings.Current.Save();
+        _library.AddTags(item, string.Join(",", win.Chosen.Select(t => t.Name)));
+        UpdateInfo();
+    }
+
     void TagManager_Click(object sender, RoutedEventArgs e)
     {
         if (_library == null) { Osd("Open a folder first"); return; }

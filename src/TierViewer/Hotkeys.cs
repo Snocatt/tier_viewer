@@ -59,6 +59,7 @@ public static class Hotkeys
         new("moment", "Mark a favourite moment", new[] { "c", "KP_MULTIPLY" }),
         new("moment:remove", "Remove the nearest favourite moment", new[] { "C" }),
         new("addtag", "Add a tag…", new[] { "t" }),
+        new("tagsearch", "Tag search (online database)…", new[] { "e" }),
         new("undo", "Undo", new[] { "u" }),
         new("redo", "Redo", new[] { "Ctrl+y" }),
         new("tournament", "Tournament (pick the better of two)…", new[] { "T" }),

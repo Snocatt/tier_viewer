@@ -108,7 +108,11 @@ public partial class MainWindow
         if (_mpv == null) return;
         var url = AddressIn(text) ?? text.Trim();
         var single = IsCollection(url) ? null : VideoRef.FromUrl(url);
-        if (single == null && YtDlp.Missing is { } missing) { Osd(missing); return; }
+        if (YtDlp.Missing is { } missing)
+        {
+            if (!await OnlineTools.Offer(this)) { Osd(missing); return; }
+            if (YtDlp.Prepare() is { } ytdl) _mpv.SetString("script-opts", "ytdl_hook-ytdl_path=" + ytdl);
+        }
         // Online videos all live in the Streaming library.
         var lib = Streaming;
 
@@ -147,7 +151,7 @@ public partial class MainWindow
     /// <param name="restore">From the Center: videos taken out of the Streaming Center before come back.</param>
     public async Task<string> SyncList(StreamList list, bool listed = false, bool restore = false)
     {
-        if (YtDlp.Missing is { } missing) return missing;
+        if (YtDlp.Missing is { } missing && !await OnlineTools.Offer(this)) return missing;
         var account = list.Account != "" ? StreamingAccount.Find(list.Account) : null;
         if (list.Account != "" && account == null) return $"The account \"{list.Account}\" is gone (Streaming › Accounts)";
         if (account != null && !await YouTubeSignIn.Refresh(account)) return SignedOut(account);

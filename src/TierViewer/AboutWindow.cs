@@ -10,7 +10,7 @@ namespace TierViewer;
 /// <summary>Help → About: the wide logo, one line on what the app does, version and the project link.</summary>
 public sealed class AboutWindow : Window
 {
-    const string RepoUrl = "https://github.com/Snocatt/tier_viewer";
+    public const string RepoUrl = "https://github.com/Snocatt/tier_viewer";
 
     public AboutWindow()
     {
@@ -47,6 +47,12 @@ public sealed class AboutWindow : Window
                 new TextBlock { Text = "Watch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.", TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = $"{AppInfo.Name} {version?.ToString(3)} · playback by mpv (libmpv)", Foreground = muted, Margin = new Thickness(0, 10, 0, 0) },
                 new TextBlock(link) { Margin = new Thickness(0, 4, 0, 0) },
+                new TextBlock
+                {
+                    Text = "Free software under the GNU GPL v3 (see LICENSE.txt and THIRD-PARTY-NOTICES.txt in the program folder). " +
+                           "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                    TextWrapping = TextWrapping.Wrap, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 10, 0, 0),
+                },
                 ok,
             },
         };

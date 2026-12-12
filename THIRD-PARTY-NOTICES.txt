@@ -1,0 +1,44 @@
+Tier Player - third-party notices
+=================================
+
+Tier Player is free software under the GNU General Public License, version 3
+(see LICENSE.txt). Source code: https://github.com/Snocatt/tier_viewer
+
+It ships with, or can download, the following programs. Each keeps its own
+license; their source code is available at the addresses below.
+
+mpv / libmpv (libmpv-2.dll)
+  Video playback engine. https://mpv.io  Source: https://github.com/mpv-player/mpv
+  This build (shinchiro, https://github.com/shinchiro/mpv-winbuild-cmake) is
+  licensed under the GNU GPL, version 2 or later, because it includes GPL parts
+  (FFmpeg and others). Using it is why Tier Player itself is GPL.
+
+FFmpeg (ffmpeg.exe, "online video support" component)
+  https://ffmpeg.org  Build: https://github.com/yt-dlp/FFmpeg-Builds
+  GNU GPL, version 3 (GPL build). Source: https://git.ffmpeg.org/ffmpeg.git
+
+yt-dlp (yt-dlp.exe, "online video support" component)
+  https://github.com/yt-dlp/yt-dlp
+  The Unlicense (public domain). The Windows build bundles Python and other
+  components under their own licenses, listed in yt-dlp's repository.
+
+Deno (deno.exe, "online video support" component)
+  https://deno.com  Source: https://github.com/denoland/deno
+  MIT License, Copyright 2018-2026 the Deno authors.
+
+.NET runtime and WPF
+  https://github.com/dotnet  MIT License, Copyright (c) .NET Foundation and Contributors.
+
+Microsoft Edge WebView2 SDK (Microsoft.Web.WebView2.*.dll)
+  https://aka.ms/webview2  Copyright (C) Microsoft Corporation.
+  Licensed under the Microsoft WebView2 SDK license (BSD-style), which allows
+  redistribution of these files with applications.
+
+The Movie Database (TMDB)
+  Optional tag search. This product uses the TMDB API but is not endorsed or
+  certified by TMDB. https://www.themoviedb.org
+
+Other optional tag-search sources (R18.dev, rule34.xxx, rule34video, StashDB,
+ThePornDB, YouTube, Dailymotion) are separate services with their own terms.
+Tier Player is not affiliated with any of them. Keys for services that need one
+are entered by each user in Preferences; none are included.

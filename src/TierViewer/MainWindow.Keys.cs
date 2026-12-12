@@ -79,6 +79,7 @@ public partial class MainWindow
         try
         {
             _mpv = new Mpv(VideoPanel.Handle);
+            OnlineTools.UpdateInBackground();
             _mpv.FileEnded += () => Dispatcher.BeginInvoke(Advance);
             _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() =>
             {

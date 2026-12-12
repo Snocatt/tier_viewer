@@ -32,6 +32,19 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 - Test library (scratchpad, may be gone): `...\Temp\claude\s\294714368084\scratchpad\lib`.
 - Computer-use can't send right Ctrl, number pad keys, or injected key events.
 
+## Release (v1.0.0, tagged v1.0 on 2026-12-12)
+- Version is `<Version>` in the .csproj (About shows it). `tools/build-installer.ps1` publishes self-contained to `dist\app`
+  and runs Inno Setup 6 (installed via winget) on `installer/TierPlayer.iss` → `dist\TierPlayer-<ver>-Setup.exe` (~180 MB).
+  It refuses to build if user-data-looking files are in the output. `dist/` is gitignored.
+- Installer: per-user (`{localappdata}\Programs\TierPlayer`, no admin), Korean/English, GPL license page, Start menu
+  shortcuts (app + GUIDE.html), optional desktop icon, App Paths `tierp`. Component "online video support"
+  (yt-dlp, Deno, ffmpeg), on by default. Uninstall runs `tierp --unregister` (default-player entries) and keeps %APPDATA%\TierPlayer.
+- `OnlineTools.cs`: if yt-dlp is missing, opening an address offers to download the three tools (beside the exe, else
+  `%LOCALAPPDATA%\TierPlayer\tools`); `yt-dlp -U` runs in the background at most once a day.
+- `installer/GUIDE.html` (Korean user guide: tiers, tags, API keys, arena, streaming) is copied to the output; Help → User guide opens it.
+  `LICENSE.txt` (GPL-3.0), `THIRD-PARTY-NOTICES.txt` at the repo root. The uninstall step was not tested on Sean's PC
+  (it would have removed his default-player registration).
+
 ## Data
 - `<library root>/.tags.json` is the primary DB. Keys are `lowercased name|size`. Writes are atomic
   (.tmp, then .bak, then rename). Never write tags into the media files.

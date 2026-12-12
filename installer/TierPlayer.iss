@@ -1,0 +1,105 @@
+﻿; Tier Player installer (Inno Setup 6). Built by tools/build-installer.ps1, which publishes the app
+; into dist\app first. Per-user install: no admin rights needed.
+
+#define AppName "Tier Player"
+#define AppVersion "1.0.0"
+#define AppExe "tierp.exe"
+#define Root ".."
+#define AppDir Root + "\dist\app"
+
+[Setup]
+AppId={{6E0B7C3A-2F5D-4B8E-9C1A-7D4F2E9B3A61}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=Snocatt
+AppPublisherURL=https://github.com/Snocatt/tier_viewer
+AppSupportURL=https://github.com/Snocatt/tier_viewer/issues
+DefaultDirName={localappdata}\Programs\TierPlayer
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+LicenseFile={#Root}\LICENSE.txt
+OutputDir={#Root}\dist
+OutputBaseFilename=TierPlayer-{#AppVersion}-Setup
+SetupIconFile={#Root}\assets\brand\tierp.ico
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName}
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=yes
+VersionInfoVersion={#AppVersion}
+
+[Languages]
+Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+ko.CompMain=Tier Player (필수)
+en.CompMain=Tier Player (required)
+ko.CompOnline=온라인 영상 지원 (유튜브 등: yt-dlp, Deno, ffmpeg)
+en.CompOnline=Online video support (YouTube and more: yt-dlp, Deno, ffmpeg)
+ko.Guide=Tier Player 사용 설명서
+en.Guide=Tier Player user guide
+
+[Types]
+Name: "full"; Description: "{code:FullType}"
+Name: "custom"; Description: "{code:CustomType}"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "{cm:CompMain}"; Types: full custom; Flags: fixed
+Name: "online"; Description: "{cm:CompOnline}"; Types: full
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "{#AppDir}\*"; DestDir: "{app}"; Excludes: "yt-dlp.exe,deno.exe,ffmpeg.exe,*.pdb,*.xml"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: main
+Source: "{#AppDir}\yt-dlp.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: online
+Source: "{#AppDir}\deno.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: online
+Source: "{#AppDir}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: online
+Source: "{#Root}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autoprograms}\{cm:Guide}"; Filename: "{app}\GUIDE.html"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Registry]
+; Win+R "tierp"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExe}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExe}"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\GUIDE.html"; Description: "{cm:Guide}"; Flags: postinstall shellexec skipifsilent unchecked
+
+[UninstallRun]
+; Takes out "Set as default player" entries, if the user made them.
+Filename: "{app}\{#AppExe}"; Parameters: "--unregister"; Flags: runhidden waituntilterminated; RunOnceId: "Unregister"
+
+[UninstallDelete]
+; Online tools the app downloaded later (when the component was skipped), and yt-dlp's self-update leftovers.
+Type: files; Name: "{app}\yt-dlp.exe"
+Type: files; Name: "{app}\yt-dlp.exe.old"
+Type: files; Name: "{app}\deno.exe"
+Type: files; Name: "{app}\ffmpeg.exe"
+Type: filesandordirs; Name: "{localappdata}\TierPlayer\tools"
+Type: filesandordirs; Name: "{app}\tierp.exe.WebView2"
+
+[Code]
+function FullType(Param: String): String;
+begin
+  if ActiveLanguage = 'ko' then Result := '전체 설치 (권장)' else Result := 'Full installation (recommended)';
+end;
+
+function CustomType(Param: String): String;
+begin
+  if ActiveLanguage = 'ko' then Result := '직접 선택' else Result := 'Custom installation';
+end;

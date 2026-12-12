@@ -190,7 +190,7 @@ public static class YtDlp
 {
     static string? Beside(string exe)
     {
-        foreach (var dir in new[] { AppContext.BaseDirectory, Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "lib") })
+        foreach (var dir in new[] { AppContext.BaseDirectory, OnlineTools.UserDir, Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "lib") })
         {
             var p = Path.GetFullPath(Path.Combine(dir, exe));
             if (File.Exists(p)) return p;
@@ -207,6 +207,9 @@ public static class YtDlp
     public static string? Deno => _deno ??= Beside("deno.exe");
     static string? _path, _deno;
 
+    /// <summary>Look again (after the tools were downloaded).</summary>
+    public static void Reset() { _path = _deno = null; _prepared = false; }
+
     /// <summary>Put yt-dlp's folder (and Deno's) first on this process's PATH, so mpv's yt-dlp finds Deno. Returns yt-dlp's path.</summary>
     public static string? Prepare()
     {
@@ -221,7 +224,7 @@ public static class YtDlp
     }
     static bool _prepared;
 
-    public static string? Missing => Path_ == null ? "yt-dlp.exe was not found next to tierp.exe (tools/get-ytdlp.ps1 fetches it)." : null;
+    public static string? Missing => Path_ == null ? "Online video support is not installed (yt-dlp is missing)." : null;
 
     /// <summary>Run yt-dlp and return its standard output (JSON lines for -J / -j).</summary>
     public static async Task<string> Run(IEnumerable<string> args, CancellationToken ct)

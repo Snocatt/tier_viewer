@@ -6,6 +6,13 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        // The uninstaller runs "tierp --unregister" to take the default-player entries out of Windows.
+        if (e.Args.Length == 1 && e.Args[0] == "--unregister")
+        {
+            try { FileAssociations.Unregister(); } catch { }
+            Environment.Exit(0);
+            return;
+        }
         // A second launch (e.g. a file double-clicked in Explorer) opens in the window already running.
         if (!SingleInstance.Claim(e.Args)) { Environment.Exit(0); return; }
         AppInfo.MigrateData(); // before anything reads settings or library.json

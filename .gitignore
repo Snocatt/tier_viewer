@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # libmpv binary (fetched by tools/get-libmpv.ps1)
 lib/
+
+# Installer output (tools/build-installer.ps1)
+dist/

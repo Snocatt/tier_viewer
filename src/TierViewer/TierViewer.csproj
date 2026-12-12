@@ -12,6 +12,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>tierp</AssemblyName>
     <Product>Tier Player</Product>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Copyright>Copyright (C) 2026 Snocatt</Copyright>
     <ApplicationIcon>..\..\assets\brand\tierp.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -19,6 +22,10 @@
     <!-- Exe icon above; the same file as a resource for window title bars. -->
     <Resource Include="..\..\assets\brand\tierp.ico" Link="tierp.ico" />
     <Resource Include="..\..\assets\brand\logo_wide.png" Link="logo_wide.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\installer\GUIDE.html" Link="GUIDE.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

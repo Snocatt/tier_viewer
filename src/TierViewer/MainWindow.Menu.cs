@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -84,6 +84,14 @@ public partial class MainWindow
     void ShowShortcuts()
     {
         new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }) { Owner = this }.ShowDialog();
+    }
+
+    void Guide_Click(object sender, RoutedEventArgs e)
+    {
+        var guide = System.IO.Path.Combine(AppContext.BaseDirectory, "GUIDE.html");
+        var target = System.IO.File.Exists(guide) ? guide : AboutWindow.RepoUrl;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception ex) { Osd("Could not open the guide: " + ex.Message); }
     }
 
     void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();

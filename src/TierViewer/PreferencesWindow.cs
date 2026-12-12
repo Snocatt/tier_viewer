@@ -84,7 +84,7 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Note("Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials."));
         body.Children.Add(Row("Rule34 user id", _r34User, null));
         body.Children.Add(Row("Rule34 API key", _r34Key, null));
-        body.Children.Add(Note("Western scenes: StashDB (stashdb.org, free account → profile → API key) and ThePornDB (theporndb.net, free account → API tokens)."));
+        body.Children.Add(Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key) and ThePornDB (theporndb.net, free account → API tokens)."));
         body.Children.Add(Row("StashDB API key", _stashKey, null));
         body.Children.Add(Row("ThePornDB API key", _tpdbKey, null));
 

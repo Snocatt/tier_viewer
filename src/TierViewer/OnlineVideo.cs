@@ -7,13 +7,39 @@ using System.Text.RegularExpressions;
 
 namespace TierViewer;
 
-/// <summary>A video on a streaming site: "yt" (YouTube) or "dm" (Dailymotion) plus the site's own id.</summary>
-public sealed record VideoRef(string Site, string Id)
+/// <summary>
+/// A video on a website: "yt" (YouTube) or "dm" (Dailymotion) plus the site's own id, or any other site
+/// yt-dlp reads ("web" + a short hash of the page address, with <see cref="Page"/> kept).
+/// Two refs are the same video when their keys match.
+/// </summary>
+public sealed record VideoRef(string Site, string Id, string? Page = null)
 {
     /// <summary>Database key shared by the online item and any saved copy of it.</summary>
     public string Key => Site + ":" + Id;
-    public string Url => Site == "dm" ? "https://www.dailymotion.com/video/" + Id : "https://www.youtube.com/watch?v=" + Id;
-    public string SiteName => Site == "dm" ? "Dailymotion" : "YouTube";
+    public string Url => Site switch
+    {
+        "dm" => "https://www.dailymotion.com/video/" + Id,
+        "yt" => "https://www.youtube.com/watch?v=" + Id,
+        _ => Page ?? "",
+    };
+    public string SiteName => Site switch
+    {
+        "dm" => "Dailymotion",
+        "yt" => "YouTube",
+        _ => Uri.TryCreate(Page, UriKind.Absolute, out var u) ? Regex.Replace(u.Host, @"^www\.", "") : "Web",
+    };
+    public bool IsWeb => Site == "web";
+
+    public bool Equals(VideoRef? other) => other != null && Key == other.Key;
+    public override int GetHashCode() => Key.GetHashCode();
+
+    /// <summary>Any other site: keyed by the page address (without its #fragment).</summary>
+    public static VideoRef ForPage(string url)
+    {
+        var page = url.Split('#')[0];
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(page)))[..12].ToLowerInvariant();
+        return new VideoRef("web", hash, page);
+    }
 
     static readonly Regex UrlRx = new(
         @"(?:youtube\.com/(?:watch\?(?:[^ ]*&)?v=|shorts/|embed/|live/|v/)|youtu\.be/|youtube-nocookie\.com/embed/)(?<yt>[A-Za-z0-9_-]{11})" +
@@ -21,8 +47,9 @@ public sealed record VideoRef(string Site, string Id)
     // yt-dlp's default file name: "Title [id].ext".
     static readonly Regex NameRx = new(@"\[(?:(?<yt>[A-Za-z0-9_-]{11})|(?<dm>x[0-9a-z]{4,9}))\](?!.*\[)", RegexOptions.Compiled);
 
-    public static VideoRef? FromKey(string key) =>
-        key.Length > 3 && key[2] == ':' && key[..2] is "yt" or "dm" ? new(key[..2], key[3..]) : null;
+    public static VideoRef? FromKey(string key, string? page = null) =>
+        key.Length > 3 && key[2] == ':' && key[..2] is "yt" or "dm" ? new(key[..2], key[3..])
+        : key.StartsWith("web:") && !string.IsNullOrEmpty(page) ? new("web", key[4..], page) : null;
 
     public static VideoRef? FromUrl(string text)
     {
@@ -275,11 +302,33 @@ public static class YtDlp
             {
                 "Youtube" => new VideoRef("yt", e.Str("id")),
                 "Dailymotion" => new VideoRef("dm", e.Str("id")),
-                _ => null,
+                // Any other site: the entry's own address (a page or the video file itself).
+                _ => url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? VideoRef.ForPage(url)
+                    : e.Str("webpage_url") is { Length: > 0 } page ? VideoRef.ForPage(page) : null,
             });
             if (v == null || v.Id == "" || list.Any(x => x.Ref == v)) continue;
             list.Add(VideoInfo.FromYtDlp(e, v));
         }
+    }
+
+    /// <summary>
+    /// Any web page: the video(s) yt-dlp finds there (its site support, or the generic finder for pages it
+    /// doesn't know). One video comes back with its details; a page with several gives a list to pick from.
+    /// </summary>
+    public static async Task<(string Title, List<VideoInfo> Videos)> Page(string url, CancellationToken ct)
+    {
+        var json = await Run(new[] { "-J", "--flat-playlist", url }, ct);
+        using var doc = JsonDocument.Parse(json);
+        var r = doc.RootElement;
+        if (!r.TryGetProperty("entries", out _))
+        {
+            var page = r.Str("webpage_url") is { Length: > 0 } w ? w : url;
+            var v = VideoRef.FromUrl(page) ?? VideoRef.ForPage(page);
+            return (r.Str("title"), new List<VideoInfo> { VideoInfo.FromYtDlp(r, v) });
+        }
+        var list = new List<VideoInfo>();
+        Collect(r, list);
+        return (r.Str("title"), list);
     }
 
     /// <summary>YouTube search (title words), without opening each hit.</summary>
@@ -369,7 +418,7 @@ public sealed class OnlineVideoProvider : ITagProvider
         var list = new List<LookupCandidate>();
         var words = query.Trim();
         // An address (the box starts with the file's own when it has one) or a bare id is one exact video.
-        if ((VideoRef.FromUrl(words) ?? (Regex.IsMatch(words, @"^[A-Za-z0-9_-]{11}$|^x[0-9a-z]{4,9}$") ? VideoRef.FromName($"[{words}]") : null)) is { } v)
+        if ((VideoRef.FromUrl(words) ?? (Known is { IsWeb: true } && words == Known.Url ? Known : null) ?? (Regex.IsMatch(words, @"^[A-Za-z0-9_-]{11}$|^x[0-9a-z]{4,9}$") ? VideoRef.FromName($"[{words}]") : null)) is { } v)
         {
             var info = (FilePath != "" && v == Known ? FromInfoJson(FilePath, v) : null) ?? await YtDlp.Info(v, ct);
             list.Add(Candidate(info, exact: true));
@@ -400,7 +449,7 @@ public sealed class OnlineVideoProvider : ITagProvider
     {
         if (c.Tags != null) return c.Tags;
         var parts = c.Id.Split(':', 2);
-        var info = await YtDlp.Info(new VideoRef(parts[0], parts[1]), ct);
+        var info = await YtDlp.Info(Known?.Key == c.Id ? Known : new VideoRef(parts[0], parts[1]), ct);
         return c.Tags = info.TagSuggestions();
     }
 }

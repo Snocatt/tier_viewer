@@ -30,6 +30,8 @@ public sealed class OnlineRecord
     public string Playlist { get; set; } = "";
     /// <summary>The address of that playlist / channel, to look for new videos later.</summary>
     public string Source { get; set; } = "";
+    /// <summary>The page address, for videos from other sites (YouTube / Dailymotion addresses come from the key).</summary>
+    public string Url { get; set; } = "";
     /// <summary>The streaming account it was read with (Liked videos, Watch later, private playlists).</summary>
     public string Account { get; set; } = "";
 }
@@ -176,7 +178,7 @@ public sealed class TagDb
                 string S(string n) => o[n] is JsonValue sv && sv.TryGetValue<string>(out var str) ? str : "";
                 db.Online[key] = new OnlineRecord
                 {
-                    Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"), Source = S("source"), Account = S("account"),
+                    Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"), Source = S("source"), Account = S("account"), Url = S("url"),
                     Added = DateTime.TryParse(S("added"), System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
                 };
@@ -235,6 +237,7 @@ public sealed class TagDb
                 if (o.Playlist != "") j["playlist"] = o.Playlist;
                 if (o.Source != "") j["source"] = o.Source;
                 if (o.Account != "") j["account"] = o.Account;
+                if (o.Url != "") j["url"] = o.Url;
                 online[key] = j;
             }
             root["online"] = online;

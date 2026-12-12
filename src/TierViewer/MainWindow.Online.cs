@@ -63,6 +63,45 @@ public partial class MainWindow
 
     int _addressBusy;
 
+    static bool IsYouTubeOrDailymotion(string url) =>
+        Regex.IsMatch(url, @"^https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com|dailymotion\.com|dai\.ly)/", RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Any other website: find the video(s) on the page. One is added and played; several are offered to pick
+    /// from, kept as a list (the ones not picked stay out when the page is read again).
+    /// </summary>
+    async Task OpenWebPage(string url)
+    {
+        var lib = Streaming;
+        List<VideoInfo> videos;
+        string title;
+        Osd("Looking for videos on the page…");
+        try { (title, videos) = await YtDlp.Page(url, CancellationToken.None); }
+        catch (Exception ex) { Osd("No video found on that page: " + ex.Message); return; }
+        if (videos.Count == 0) { Osd("No video found on that page"); return; }
+        if (videos.Count == 1)
+        {
+            var item = lib.AddOnline(videos, explicitly: true)[0];
+            lib.UpdateOnline(item, videos[0]);
+            if (_library != lib) UseLibrary(lib, "Streaming", play: false);
+            Play(item);
+            _center?.Refresh(null);
+            return;
+        }
+        var picked = Dialogs.PickVideos(this, title == "" ? url : title, videos);
+        if (picked == null) return;
+        var list = lib.Db.Lists.GetValueOrDefault("|" + url) ?? new StreamList { Url = url, Title = title == "" ? new Uri(url).Host : title };
+        // Not picked: left out now and when the page is read again.
+        foreach (var v in videos.Where(v => !picked.Contains(v))) lib.Db.Removed.Add(v.Ref.Key);
+        foreach (var v in picked) lib.Db.Removed.Remove(v.Ref.Key);
+        lib.Db.StoreRemoved();
+        int added = lib.SyncList(list, videos);
+        Osd($"{list.Title}: {list.Keys.Count} videos, {added} new");
+        if (_library == null) UseLibrary(lib, "Streaming", play: false);
+        if (_current == null && _library == lib && list.Keys.Count > 0 && lib.Items.FirstOrDefault(i => i.Key == list.Keys[0]) is { } first) Play(first);
+        _center?.Refresh(list.Id);
+    }
+
     /// <summary>Add one video (and play it) or every video of a playlist / channel to the library.</summary>
     async void OpenAddress(string text, StreamingAccount? account = null, string label = "")
     {
@@ -90,6 +129,7 @@ public partial class MainWindow
             return;
         }
 
+        if (!IsYouTubeOrDailymotion(url)) { await OpenWebPage(url); return; }
         // A playlist or channel pasted by itself is a public list in the Streaming Center.
         var list = lib.Db.Lists.GetValueOrDefault("|" + url) ?? new StreamList { Url = url };
         var note = await SyncList(list);

@@ -29,6 +29,35 @@ public static class Dialogs
         return panel;
     }
 
+    /// <summary>A page holds several videos: tick the ones to keep. Returns null when cancelled.</summary>
+    public static List<VideoInfo>? PickVideos(Window owner, string page, List<VideoInfo> videos)
+    {
+        var dialog = NewDialog(owner, "Videos on " + page, 640);
+        var boxes = videos.Select(v => new CheckBox
+        {
+            IsChecked = true, Foreground = dialog.Foreground, Margin = new Thickness(0, 2, 0, 2),
+            Content = (v.Title != "" ? v.Title : v.Ref.Url) + (v.LengthText != "" ? "   ·  " + v.LengthText : ""),
+            ToolTip = v.Ref.Url,
+        }).ToList();
+        var list = new StackPanel();
+        foreach (var b in boxes) list.Children.Add(b);
+        var scroll = new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 8, 0, 0) };
+        var all = new Button { Content = "All" };
+        var none = new Button { Content = "None" };
+        all.Click += (_, _) => boxes.ForEach(b => b.IsChecked = true);
+        none.Click += (_, _) => boxes.ForEach(b => b.IsChecked = false);
+        var ok = new Button { Content = "Add", IsDefault = true };
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(14),
+            Children = { new TextBlock { Text = $"{videos.Count} videos found. Untick the ones you don't want (they stay out when the page is read again).", TextWrapping = TextWrapping.Wrap }, scroll, Buttons(all, none, ok, cancel) },
+        };
+        if (dialog.ShowDialog() != true) return null;
+        return videos.Where((_, i) => boxes[i].IsChecked == true).ToList();
+    }
+
     /// <summary>Ask for a line of text. Returns null when cancelled.</summary>
     public static string? AskText(Window owner, string title, string prompt, string initial = "")
     {

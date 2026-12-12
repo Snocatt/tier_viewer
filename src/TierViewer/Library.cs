@@ -35,7 +35,7 @@ public sealed class Library
         Db = TagDb.Load(root);
         Items = items;
         foreach (var (key, rec) in Db.Online)
-            if (VideoRef.FromKey(key) is { } v) Items.Add(new MediaItem(Items.Count + 1, v, rec, Db.Meta.TryGetValue(key, out var s) ? s : null) { Fingerprint = key });
+            if (VideoRef.FromKey(key, rec.Url) is { } v) Items.Add(new MediaItem(Items.Count + 1, v, rec, Db.Meta.TryGetValue(key, out var s) ? s : null) { Fingerprint = key });
         foreach (var item in Items) if (!item.IsOnline) item.Video = VideoRef.FromFile(item.FullPath, deep: false);
         SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
@@ -86,7 +86,7 @@ public sealed class Library
             var item = Items.FirstOrDefault(i => i.IsOnline && i.Key == key);
             if (item == null)
             {
-                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account };
+                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account, Url = v.Ref.IsWeb ? v.Ref.Url : "" };
                 Db.Online[key] = rec;
                 if (v.Duration > 0) Db.Meta[key] = v.Duration;
                 item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };

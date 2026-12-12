@@ -248,10 +248,16 @@ public sealed class Rule34Provider : ITagProvider
 {
     const string Base = "https://api.rule34.xxx/index.php?page=dapi&q=index&json=1";
     public string Name => "Rule34 videos (rule34.xxx)";
-    static string User => Settings.Current.Rule34UserId?.Trim() ?? "";
-    static string Key => Settings.Current.Rule34ApiKey?.Trim() ?? "";
-    public string? Unavailable => User == "" || Key == ""
-        ? "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search." : null;
+    // The site shows the credentials as "&api_key=…&user_id=…"; that whole line may be pasted into either box.
+    static string Both => (Settings.Current.Rule34UserId ?? "") + "&" + (Settings.Current.Rule34ApiKey ?? "");
+    static string Pick(string name, string? plain) =>
+        Regex.Match(Both, name + @"=([^&\s]+)") is { Success: true } m ? m.Groups[1].Value : plain?.Trim() ?? "";
+    static string User => Pick("user_id", Settings.Current.Rule34UserId);
+    static string Key => Pick("api_key", Settings.Current.Rule34ApiKey);
+    public string? Unavailable =>
+        User == "" || Key == "" ? "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search."
+        : !User.All(char.IsAsciiDigit) ? $"The Rule34 user id is a number (shown as user_id= next to the API key), not the login name \"{User}\"."
+        : null;
     /// <summary>The playing video's size, to rank exact matches first.</summary>
     public int Width { get; set; }
     public int Height { get; set; }

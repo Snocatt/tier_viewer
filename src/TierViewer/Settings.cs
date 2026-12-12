@@ -52,6 +52,8 @@ public sealed class Settings
     public int TagSearchSource { get; set; }
     /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
+    /// <summary>The account last shown in the Streaming Center ("" = none).</summary>
+    public string StreamingAccount { get; set; } = "";
     /// <summary>Recently opened folders and files, newest first.</summary>
     public List<string> Recent { get; set; } = new();
 

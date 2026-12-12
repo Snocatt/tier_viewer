@@ -74,9 +74,6 @@
                 <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14">
                     <MenuItem Header="_File" SubmenuOpened="FileMenu_Opened">
                         <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
-                        <MenuItem Header="Open address (YouTube, Dailymotion)..." InputGestureText="Ctrl+L" Tag="key:openurl" Click="OpenAddress_Click" />
-                        <MenuItem Header="Streaming library" InputGestureText="Shift+V" Tag="key:streaming" Click="OnlineLibrary_Click" />
-                        <MenuItem Header="Streaming accounts..." Click="Accounts_Click" />
                         <MenuItem x:Name="RecentMenu" Header="Open recent" />
                         <Separator />
                         <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />
@@ -134,6 +131,16 @@
                         <Separator />
                         <MenuItem Header="Manage tags…" Click="TagManager_Click" />
                         <MenuItem Header="Folder names to tags..." InputGestureText="I" Tag="key:import" Click="ImportTags_Click" />
+                    </MenuItem>
+                    <MenuItem Header="_Streaming">
+                        <MenuItem Header="Streaming Center..." InputGestureText="Shift+V" Tag="key:streaming" Click="Center_Click" />
+                        <MenuItem Header="Open address (YouTube, Dailymotion)..." InputGestureText="Ctrl+L" Tag="key:openurl" Click="OpenAddress_Click" />
+                        <MenuItem Header="Open the address on the clipboard" InputGestureText="Ctrl+V" Tag="key:paste" Click="Command_Click" />
+                        <Separator />
+                        <MenuItem Header="Show the streaming videos in the list" Click="StreamingList_Click" />
+                        <MenuItem Header="Back to the folder library" Click="LocalList_Click" />
+                        <Separator />
+                        <MenuItem Header="Accounts..." Click="Accounts_Click" />
                     </MenuItem>
                     <MenuItem Header="A_rena">
                         <MenuItem Header="Tournament…" InputGestureText="T" Tag="key:tournament" Click="Tournament_Click" />

@@ -245,7 +245,20 @@ public partial class PlaylistView : UserControl
 
     /// <summary>Whether n/p, random and end-of-video may land on this item.</summary>
     public bool InScope(MediaItem item) =>
-        Matches(item) && !IsHidden(item) && (Scope.Count == 0 || GroupIdsOf(item).Any(Scope.ContainsKey));
+        Matches(item) && !IsHidden(item) && (Scope.Count == 0 || GroupIdsOf(item).Any(Scope.ContainsKey)
+            || (_only != null && Scope.ContainsKey(OnlyId) && _only.Contains(item)));
+
+    const string OnlyId = "only:list";
+    HashSet<MediaItem>? _only;
+
+    /// <summary>Play only these items (a Streaming Center list), shown as one playing group called <paramref name="label"/>.</summary>
+    public void PlayOnly(IEnumerable<MediaItem> items, string label)
+    {
+        _only = items.ToHashSet();
+        Scope.Clear();
+        Scope[OnlyId] = label;
+        ScopeChanged();
+    }
 
     public string ScopeLabel => string.Join(" + ", Scope.Values);
 
@@ -456,6 +469,7 @@ public partial class PlaylistView : UserControl
 
     void ScopeChanged()
     {
+        if (!Scope.ContainsKey(OnlyId)) _only = null;
         Rebuild();
         SelectionRulesChanged?.Invoke();
     }
@@ -761,15 +775,9 @@ public partial class PlaylistView : UserControl
         }
     }
 
-    /// <summary>The Streaming tab was clicked: switch to the streaming library, or back.</summary>
-    public event Action? StreamingRequested;
-
-    void StreamingTab_Click(object sender, RoutedEventArgs e) => StreamingRequested?.Invoke();
-
     /// <summary>Show whether the streaming library is the open one (its folders are sources: playlists, channels).</summary>
     public void ShowStreaming(bool on)
     {
-        StreamingTab.IsChecked = on;
         FoldersTab.Content = on ? "Sources" : "Folders";
     }
 

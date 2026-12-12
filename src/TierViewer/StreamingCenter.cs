@@ -1,0 +1,283 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace TierViewer;
+
+/// <summary>
+/// Streaming Center: the online videos as the sites list them. Pick an account (or none), then a section
+/// (Liked videos, Watch later, a playlist, or videos added by address) to see, sync, play, send to the
+/// arena or remove its videos. Everything lives in the Streaming library, so tiers and tags are shared.
+/// </summary>
+public sealed class StreamingCenter : Window
+{
+    readonly MainWindow _main;
+    readonly Library _lib;
+    readonly ComboBox _account = new() { MinWidth = 220, Margin = new Thickness(6, 0, 8, 0) };
+    readonly ListBox _sections = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    readonly ListView _videos = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, SelectionMode = SelectionMode.Extended };
+    readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
+    readonly Button _sync, _play, _arena, _remove, _findLists;
+    const string Manage = "Manage accounts…";
+    const string NoAccount = "No account (public videos)";
+
+    /// <summary>One entry on the left: a list, the loose videos, or a heading.</summary>
+    sealed record Section(string Label, StreamList? List, bool Loose = false, bool Heading = false, string Kind = "");
+
+    public StreamingCenter(MainWindow main, Library streaming)
+    {
+        _main = main;
+        _lib = streaming;
+        Title = "Streaming Center";
+        Width = 1100;
+        Height = 680;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = (Brush)Application.Current.FindResource("PanelBrush");
+        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        var muted = (Brush)Application.Current.FindResource("MutedBrush");
+        var border = (Brush)Application.Current.FindResource("BorderBrush");
+        _status.Foreground = muted;
+        _sections.Foreground = Foreground;
+        _videos.Foreground = Foreground;
+        SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
+
+        // ---- top: account picker and address box ----
+        var addr = Btn("Open address…  (Ctrl+L)", () => _main.RunCommand("openurl"));
+        _findLists = Btn("Find my playlists", FindLists);
+        var top = new DockPanel { Margin = new Thickness(14, 12, 14, 8) };
+        var left = new StackPanel { Orientation = Orientation.Horizontal };
+        left.Children.Add(new TextBlock { Text = "Account", VerticalAlignment = VerticalAlignment.Center, Foreground = muted });
+        left.Children.Add(_account);
+        left.Children.Add(_findLists);
+        DockPanel.SetDock(addr, Dock.Right);
+        top.Children.Add(addr);
+        top.Children.Add(left);
+
+        // ---- right: the section's videos ----
+        _sync = Btn("Sync", SyncSelected);
+        _sync.ToolTip = "Read this list from the site again (new videos are added; removed ones stay out)";
+        _play = Btn("Play", () => Play(null));
+        _arena = Btn("Arena", Arena);
+        _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
+        _remove = Btn("Remove", RemoveSelected);
+        _remove.ToolTip = "Take the selected videos out of the library (Del). Syncing again does not bring them back.";
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _play, _arena, _remove } };
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(buttons, Dock.Right);
+        head.Children.Add(buttons);
+        head.Children.Add(_title);
+
+        var grid = new GridView();
+        grid.Columns.Add(Col("Tier", nameof(MediaItem.TierLabel), 50));
+        grid.Columns.Add(Col("Title", nameof(MediaItem.Name), 420));
+        grid.Columns.Add(Col("Channel", nameof(MediaItem.Channel), 150));
+        grid.Columns.Add(Col("Time", nameof(MediaItem.DurationText), 70));
+        grid.Columns.Add(Col("Tags", nameof(MediaItem.TagsText), 180));
+        _videos.View = grid;
+        _videos.MouseDoubleClick += (_, e) =>
+        {
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is MediaItem m) Play(m);
+        };
+        _videos.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete) { e.Handled = true; RemoveSelected(); }
+            else if (e.Key == Key.Enter && _videos.SelectedItem is MediaItem m) { e.Handled = true; Play(m); }
+        };
+        var right = new DockPanel { Margin = new Thickness(12, 0, 14, 0) };
+        DockPanel.SetDock(head, Dock.Top);
+        right.Children.Add(head);
+        right.Children.Add(_videos);
+
+        var sectionsBorder = new Border
+        {
+            Child = _sections, BorderBrush = border, BorderThickness = new Thickness(0, 0, 1, 0),
+            Padding = new Thickness(0, 0, 8, 0), Margin = new Thickness(14, 0, 0, 0),
+        };
+        var middle = new Grid();
+        middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        middle.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(right, 1);
+        middle.Children.Add(sectionsBorder);
+        middle.Children.Add(right);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_status, Dock.Bottom);
+        root.Children.Add(top);
+        root.Children.Add(_status);
+        root.Children.Add(middle);
+        Content = root;
+
+        _account.SelectionChanged += (_, _) => AccountChanged();
+        _sections.SelectionChanged += (_, _) => ShowSection();
+        _lib.Changed += LibraryChanged;
+        Closed += (_, _) => _lib.Changed -= LibraryChanged;
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _main.RunCommand("openurl"); }
+            else if (e.Key == Key.Escape) Close();
+        };
+        FillAccounts(Settings.Current.StreamingAccount);
+    }
+
+    static Button Btn(string text, Action click)
+    {
+        var b = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 3, 10, 3) };
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    static GridViewColumn Col(string header, string path, double width) =>
+        new() { Header = header, Width = width, DisplayMemberBinding = new Binding(path) };
+
+    string Account => _account.SelectedItem is string s && s != NoAccount && s != Manage ? s : "";
+
+    void FillAccounts(string select)
+    {
+        _account.Items.Clear();
+        _account.Items.Add(NoAccount);
+        foreach (var a in Settings.Current.StreamingAccounts) _account.Items.Add(a.Name);
+        _account.Items.Add(Manage);
+        _account.SelectedItem = _account.Items.Contains(select) && select != "" ? select : NoAccount;
+    }
+
+    void AccountChanged()
+    {
+        if (_account.SelectedItem as string == Manage)
+        {
+            new AccountsWindow { Owner = this }.ShowDialog();
+            FillAccounts(Settings.Current.StreamingAccounts.LastOrDefault()?.Name ?? "");
+            return;
+        }
+        if (Settings.Current.StreamingAccount != Account)
+        {
+            Settings.Current.StreamingAccount = Account;
+            Settings.Current.Save();
+        }
+        _findLists.Visibility = Account != "" ? Visibility.Visible : Visibility.Collapsed;
+        FillSections(null);
+    }
+
+    StreamList ListFor(string kind, string label, string url)
+    {
+        var id = Account + "|" + url;
+        return _lib.Db.Lists.GetValueOrDefault(id) ?? new StreamList { Kind = kind, Title = $"{label} · {Account}", Url = url, Account = Account };
+    }
+
+    void FillSections(string? selectId)
+    {
+        var keep = selectId ?? (_sections.SelectedItem as Section)?.List?.Id;
+        _sections.Items.Clear();
+        var lists = _lib.Db.Lists.Values.Where(l => l.Account == Account).ToList();
+        if (Account != "")
+        {
+            Add(new Section("Liked videos", ListFor("liked", "Liked videos", StreamingAccount.Feeds[0].Url), Kind: "liked"));
+            Add(new Section("Watch later", ListFor("later", "Watch later", StreamingAccount.Feeds[1].Url), Kind: "later"));
+            Add(new Section("Playlists", null, Heading: true));
+            var own = lists.Where(l => l.Kind == "playlist").OrderBy(l => l.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            foreach (var l in own) Add(new Section(l.Title.Replace(" · " + Account, ""), l));
+            if (own.Count == 0) Add(new Section("(none yet: Find my playlists)", null, Heading: true));
+        }
+        else
+        {
+            Add(new Section("Added by address", null, Loose: true));
+            Add(new Section("Playlists and channels", null, Heading: true));
+            foreach (var l in lists.OrderBy(l => l.Title, StringComparer.CurrentCultureIgnoreCase)) Add(new Section(l.Title, l));
+        }
+        var match = _sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Section { List: { } l } && l.Id == keep)
+                    ?? _sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.IsEnabled);
+        _sections.SelectedItem = match;
+    }
+
+    void Add(Section s)
+    {
+        int n = s.Loose ? _lib.LooseOnline().Count() : s.List?.Keys.Count(k => _lib.Items.Any(i => i.Key == k)) ?? 0;
+        var label = s.Heading ? s.Label : s.List is { Synced: null } && !s.Loose ? s.Label + "   ·  not synced" : $"{s.Label}   ({n})";
+        _sections.Items.Add(new ListBoxItem
+        {
+            Content = label, Tag = s, IsEnabled = !s.Heading, Foreground = s.Heading ? (Brush)Application.Current.FindResource("MutedBrush") : Foreground,
+            FontWeight = s.Heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(s.Heading ? 0 : 8, s.Heading ? 8 : 0, 0, 0),
+        });
+    }
+
+    Section? Current => (_sections.SelectedItem as ListBoxItem)?.Tag as Section;
+
+    List<MediaItem> ItemsOf(Section s)
+    {
+        if (s.Loose) return _lib.LooseOnline().ToList();
+        if (s.List == null) return new();
+        var byKey = _lib.Items.Where(i => i.IsOnline).ToDictionary(i => i.Key);
+        return s.List.Keys.Select(k => byKey.GetValueOrDefault(k)).OfType<MediaItem>().ToList();
+    }
+
+    void ShowSection()
+    {
+        var s = Current;
+        _videos.ItemsSource = s == null ? null : ItemsOf(s);
+        _title.Text = s?.Label ?? "";
+        _sync.IsEnabled = s?.List != null;
+        _remove.IsEnabled = _play.IsEnabled = _arena.IsEnabled = s != null;
+        if (s?.List is { Synced: null } l && !_syncing && _tried.Add(l.Id)) SyncSelected(); // first look at a list reads it
+        else _status.Text = s?.List?.Synced is { } when ? $"Synced {when:g}. Double-click or Enter plays, Del removes." : "Double-click or Enter plays, Del removes.";
+    }
+
+    bool _syncing;
+    readonly HashSet<string> _tried = new();
+
+    async void SyncSelected()
+    {
+        if (Current?.List is not { } list || _syncing) return;
+        _syncing = true;
+        _sync.IsEnabled = false;
+        _status.Text = $"Reading {list.Title} from the site…";
+        try { _status.Text = await _main.SyncList(list); }
+        finally { _syncing = false; _sync.IsEnabled = true; }
+        FillSections(list.Id);
+    }
+
+    async void FindLists()
+    {
+        if (Settings.Current.StreamingAccounts.FirstOrDefault(a => a.Name == Account) is not { } acc) return;
+        _findLists.IsEnabled = false;
+        _status.Text = $"Looking for {acc.Name}'s playlists…";
+        _status.Text = await _main.FindPlaylists(acc);
+        _findLists.IsEnabled = true;
+        FillSections(null);
+    }
+
+    void Play(MediaItem? start)
+    {
+        if (Current is not { } s) return;
+        var items = ItemsOf(s);
+        if (items.Count == 0) return;
+        _main.PlayStreaming(items, start ?? (_videos.SelectedItem as MediaItem) ?? items[0], s.Label);
+    }
+
+    void Arena()
+    {
+        if (Current is not { } s) return;
+        _main.ArenaStreaming(ItemsOf(s), s.Label);
+    }
+
+    void RemoveSelected()
+    {
+        var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
+        if (picked.Count == 0) { _status.Text = "Select the videos to remove first."; return; }
+        _main.RemoveStreaming(picked);
+        _status.Text = picked.Count == 1 ? $"Removed \"{picked[0].Name}\"." : $"Removed {picked.Count} videos.";
+    }
+
+    void LibraryChanged() => Dispatcher.BeginInvoke(() => Refresh(null));
+
+    /// <summary>Something changed (a sync, a rating, a removal): redraw, keeping the section.</summary>
+    public void Refresh(string? listId)
+    {
+        if (!IsLoaded) return;
+        var sel = _videos.SelectedItem;
+        FillSections(listId);
+        if (sel != null) _videos.SelectedItem = sel;
+    }
+}

@@ -42,6 +42,14 @@ public sealed class Library
         _saveTimer.Tick += (_, _) => Flush();
         foreach (var item in Items) Refresh(item);
         if (Items.Any(i => i.Video != null) && LinkVideos(Items) > 0) Save();
+        // Online videos read from a playlist before lists were kept: rebuild their lists.
+        var listed = Db.Lists.Values.SelectMany(l => l.Keys).ToHashSet();
+        foreach (var g in Db.Online.Where(kv => kv.Value.Source != "" && !listed.Contains(kv.Key)).GroupBy(kv => (kv.Value.Account, kv.Value.Source)))
+        {
+            var l = new StreamList { Url = g.Key.Source, Account = g.Key.Account, Title = g.First().Value.Playlist, Synced = g.First().Value.Added };
+            l.Keys.AddRange(g.Select(kv => kv.Key));
+            Db.Lists[l.Id] = l;
+        }
     }
 
     /// <summary>The library kept in the app's data folder for online videos added with no library open.</summary>
@@ -93,6 +101,29 @@ public sealed class Library
         Save();
         if (added.Count > 0) RaiseChanged();
         return result;
+    }
+
+    /// <summary>
+    /// A list was read from the site: its videos are added (removed ones stay out) and the list keeps them
+    /// in the site's order. Returns the number of videos new to the library.
+    /// </summary>
+    public int SyncList(StreamList list, IReadOnlyList<VideoInfo> videos)
+    {
+        int before = Items.Count;
+        var items = AddOnline(videos, list.Title, list.Url, account: list.Account);
+        list.Keys = items.Select(i => i.Key).ToList();
+        list.Synced = DateTime.Now;
+        Db.Lists[list.Id] = list;
+        Save();
+        RaiseChanged();
+        return Items.Count - before;
+    }
+
+    /// <summary>Online items that are in no list (added by their own address).</summary>
+    public IEnumerable<MediaItem> LooseOnline()
+    {
+        var listed = Db.Lists.Values.SelectMany(l => l.Keys).ToHashSet(StringComparer.Ordinal);
+        return Items.Where(i => i.IsOnline && !listed.Contains(i.Key));
     }
 
     /// <summary>Fill in what the site says (title, channel, cover, length) where it is missing.</summary>
@@ -499,6 +530,7 @@ public sealed class Library
         {
             Db.Removed.Add(item.Key);
             Db.StoreRemoved();
+            foreach (var l in Db.Lists.Values) l.Keys.Remove(item.Key);
             Save();
         }
         _pending.RemoveAll(m => m.Item == item);

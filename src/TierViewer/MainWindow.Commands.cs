@@ -17,7 +17,7 @@ public partial class MainWindow
     // ---------------- commands ----------------
 
     /// <summary>Run a command on an item (default: the one playing).</summary>
-    void RunCommand(string cmd, MediaItem? target = null)
+    public void RunCommand(string cmd, MediaItem? target = null)
     {
         // Several files selected in the focused list: rating, tag and remove keys act on all of them.
         if (target == null && _tagPick == null && IsItemCommand(cmd) && Playlist.FocusedFiles() is { Count: > 1 } many)
@@ -67,7 +67,7 @@ public partial class MainWindow
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
             case "openurl": AskAddress(); return;
-            case "streaming": ToggleStreaming(); return;
+            case "streaming": OpenCenter(); return;
             case "paste": PasteAddress(); return;
             case "shortcuts": ShowShortcuts(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;

@@ -24,8 +24,10 @@ public partial class MainWindow
     /// <summary>The streaming library, loaded once and kept (also while a folder library is shown).</summary>
     Library Streaming => _streaming ??= Library.OpenOnline();
 
-    void OnlineLibrary_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
-    void Accounts_Click(object sender, RoutedEventArgs e) => OpenAccounts();
+    void Center_Click(object sender, RoutedEventArgs e) => OpenCenter();
+    void StreamingList_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
+    void LocalList_Click(object sender, RoutedEventArgs e) => ShowStreaming(false);
+    void Accounts_Click(object sender, RoutedEventArgs e) => new AccountsWindow { Owner = this }.ShowDialog();
 
     /// <summary>Switch the list to the streaming library (or back to the last folder library). What plays keeps playing.</summary>
     void ShowStreaming(bool on)
@@ -36,7 +38,7 @@ public partial class MainWindow
         Playlist.ShowStreaming(_library?.IsStreaming == true);
     }
 
-    void ToggleStreaming() => ShowStreaming(_library?.IsStreaming != true);
+
 
     /// <summary>Ctrl+L: ask for an address (the clipboard's, if it holds one).</summary>
     void AskAddress()
@@ -88,26 +90,37 @@ public partial class MainWindow
             return;
         }
 
-        if (Interlocked.Exchange(ref _addressBusy, 1) == 1) { Osd("Still reading the last address…"); return; }
+        // A playlist or channel pasted by itself is a public list in the Streaming Center.
+        var list = lib.Db.Lists.GetValueOrDefault("|" + url) ?? new StreamList { Url = url };
+        var note = await SyncList(list);
+        Osd(note);
+        if (_library == null) UseLibrary(lib, "Streaming", play: false);
+        if (_current == null && _library == lib && list.Keys.Count > 0 && lib.Items.FirstOrDefault(i => i.Key == list.Keys[0]) is { } first) Play(first);
+        _center?.Refresh(list.Id);
+    }
+
+    /// <summary>
+    /// Read a list from the site (with its account) into the Streaming library. One at a time; returns a short
+    /// note for the screen. Removed videos stay out.
+    /// </summary>
+    public async Task<string> SyncList(StreamList list)
+    {
+        if (YtDlp.Missing is { } missing) return missing;
+        var account = list.Account != "" ? StreamingAccount.Find(list.Account) : null;
+        if (list.Account != "" && account == null) return $"The account \"{list.Account}\" is gone (Streaming › Accounts)";
+        while (Interlocked.Exchange(ref _addressBusy, 1) == 1) await Task.Delay(300);
         try
         {
-            Osd("Reading the playlist…");
-            StatusText.Text = "Reading " + url;
-            var (title, videos) = await YtDlp.Playlist(url, CancellationToken.None, account);
-            if (label != "") title = label;
-            else if (account != null) title = $"{title} · {account.Name}";
-            if (videos.Count == 0) { Osd("No YouTube or Dailymotion videos found at that address"); return; }
-            int before = lib.Items.Count(i => i.IsOnline);
-            var items = lib.AddOnline(videos, title, url, account: account?.Name ?? "");
-            int added = lib.Items.Count(i => i.IsOnline) - before;
-            int skipped = videos.Count - items.Count;
-            Osd((added == items.Count ? $"Added {added} videos{(title != "" ? " from " + title : "")} to Streaming"
-                : $"Added {added} new videos to Streaming ({items.Count - added} were already there)")
-                + (skipped > 0 ? $", {skipped} removed before left out" : ""));
-            if (_library == null || _library == lib) { if (_library != lib) UseLibrary(lib, "Streaming", play: false); }
-            if (_current == null && items.Count > 0 && _library == lib) Play(items[0]);
+            StatusText.Text = "Reading " + (list.Title != "" ? list.Title : list.Url);
+            var (title, videos) = await YtDlp.Playlist(list.Url, CancellationToken.None, account);
+            if (list.Title == "") list.Title = title;
+            if (videos.Count == 0) return $"{list.Title}: no videos found";
+            var lib = Streaming;
+            int added = lib.SyncList(list, videos);
+            int skipped = videos.Count - list.Keys.Count;
+            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out" : "");
         }
-        catch (Exception ex) { Osd("Could not read that address: " + ex.Message); }
+        catch (Exception ex) { return $"Could not read {(list.Title != "" ? list.Title : "that address")}: {ex.Message}"; }
         finally
         {
             _addressBusy = 0;
@@ -115,34 +128,73 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>"Check for new videos" on a source group: read its playlist / channel again (removed ones stay out).</summary>
-    void RefreshSource(MediaItem sample)
+    /// <summary>An account's playlists, as lists (new ones are added, unsynced).</summary>
+    public async Task<string> FindPlaylists(StreamingAccount account)
     {
-        if (sample.Online is not { Source.Length: > 0 } rec) return;
-        var account = rec.Account != "" ? StreamingAccount.Find(rec.Account) : null;
-        if (rec.Account != "" && account == null) { Osd($"The account \"{rec.Account}\" was removed (File › Streaming accounts)"); return; }
-        OpenAddress(rec.Source, account, rec.Account != "" ? rec.Playlist : "");
-    }
-
-    /// <summary>File › Streaming accounts: manage accounts and load their liked videos, Watch later or playlists.</summary>
-    async void OpenAccounts()
-    {
-        var win = new AccountsWindow { Owner = this };
-        if (win.ShowDialog() != true || win.Request is not { } req) return;
-        if (YtDlp.Missing is { } missing) { Osd(missing); return; }
-        if (req.Url != "") { OpenAddress(req.Url, req.Account, $"{req.Label} · {req.Account.Name}"); return; }
+        if (YtDlp.Missing is { } missing) return missing;
         try
         {
-            Osd($"Reading {req.Account.Name}'s playlists…");
-            var lists = await YtDlp.Playlists(req.Account, CancellationToken.None);
-            if (lists.Count == 0) { Osd("No playlists found (is the account signed in?)"); return; }
-            foreach (var (title, url) in lists)
+            var found = await YtDlp.Playlists(account, CancellationToken.None);
+            var db = Streaming.Db;
+            foreach (var (title, url) in found)
             {
-                while (_addressBusy == 1) await Task.Delay(300); // one playlist at a time
-                OpenAddress(url, req.Account, $"{title} · {req.Account.Name}");
-                await Task.Delay(100);
+                var l = db.Lists.GetValueOrDefault(account.Name + "|" + url) ?? new StreamList { Url = url, Account = account.Name };
+                l.Title = title;
+                db.Lists[l.Id] = l;
             }
+            Streaming.Flush();
+            return found.Count == 0 ? "No playlists found (is the account signed in?)" : $"{found.Count} playlists";
         }
-        catch (Exception ex) { Osd("Could not read the playlists: " + ex.Message); }
+        catch (Exception ex) { return "Could not read the playlists: " + ex.Message; }
+    }
+
+    /// <summary>"Check for new videos" on a source group: read the list it came from again.</summary>
+    async void RefreshSource(MediaItem sample)
+    {
+        var list = Streaming.Db.Lists.Values.FirstOrDefault(l => l.Keys.Contains(sample.Key));
+        if (list == null) { Osd("This video is not part of a playlist"); return; }
+        Osd(await SyncList(list));
+        _center?.Refresh(list.Id);
+    }
+
+    StreamingCenter? _center;
+
+    /// <summary>Streaming › Streaming Center (Shift+V).</summary>
+    void OpenCenter()
+    {
+        if (_center is { IsLoaded: true }) { _center.Activate(); return; }
+        _center = new StreamingCenter(this, Streaming) { Owner = this };
+        _center.Closed += (_, _) => _center = null;
+        _center.Show();
+    }
+
+    /// <summary>The Center asks to play these videos (in this order), starting at one of them.</summary>
+    public void PlayStreaming(IReadOnlyList<MediaItem> items, MediaItem start, string label)
+    {
+        var lib = Streaming;
+        if (_library != lib) UseLibrary(lib, "Streaming", play: false);
+        Playlist.PlayOnly(items, label);
+        Play(start);
+        Activate();
+    }
+
+    /// <summary>The Center sends these videos to the arena.</summary>
+    public void ArenaStreaming(IReadOnlyList<MediaItem> items, string title)
+    {
+        var lib = Streaming;
+        if (items.Count < 2) { Osd("The arena needs at least 2 videos"); return; }
+        if (_library != lib) UseLibrary(lib, "Streaming", play: false);
+        var entries = items.OrderBy(_ => Random.Shared.Next()).Take(64).ToList();
+        if (_mpv != null && !_paused && _current != null) try { _mpv.SetString("pause", "yes"); } catch { }
+        new TournamentWindow(lib, entries, TournamentMode.Random, title) { Owner = this }.ShowDialog();
+        Playlist.Rebuild();
+        UpdateInfo();
+    }
+
+    /// <summary>The Center took videos out of the library.</summary>
+    public void RemoveStreaming(IReadOnlyList<MediaItem> items)
+    {
+        if (_library == Streaming) RemoveItems(items, trash: false);
+        else Streaming.Batch("Remove from Streaming", () => { foreach (var i in items) Streaming.Remove(i); });
     }
 }

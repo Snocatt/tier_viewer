@@ -34,6 +34,21 @@ public sealed class OnlineRecord
     public string Account { get; set; } = "";
 }
 
+/// <summary>A list of online videos as the site has it: liked, Watch later, a playlist or channel.</summary>
+public sealed class StreamList
+{
+    /// <summary>"liked", "later" or "playlist".</summary>
+    public string Kind { get; set; } = "playlist";
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+    /// <summary>The account it is read with ("" = public).</summary>
+    public string Account { get; set; } = "";
+    /// <summary>Its videos in the site's order (removed ones left out).</summary>
+    public List<string> Keys { get; set; } = new();
+    public DateTime? Synced { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string Id => Account + "|" + Url;
+}
+
 /// <summary>
 /// The library database, <c>&lt;root&gt;/.tags.json</c>. Same format as the original tier-tagger script:
 /// keys are "lowercased filename|size" (or "dir:&lt;name&gt;" for comics) so ratings survive moves.
@@ -50,6 +65,8 @@ public sealed class TagDb
     public Dictionary<string, double> Meta { get; } = new(StringComparer.Ordinal);
     /// <summary>Online videos added to this library (key "yt:id" -> details). Older readers ignore it.</summary>
     public Dictionary<string, OnlineRecord> Online { get; } = new(StringComparer.Ordinal);
+    /// <summary>Streaming lists (id = account|url). Saved under "lists".</summary>
+    public Dictionary<string, StreamList> Lists { get; } = new(StringComparer.Ordinal);
 
     TagDb(string root)
     {
@@ -164,6 +181,15 @@ public sealed class TagDb
                         System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
                 };
             }
+        if (obj["lists"] is JsonArray lists)
+            foreach (var node in lists)
+            {
+                try
+                {
+                    if (node?.Deserialize<StreamList>() is { Url.Length: > 0 } l) db.Lists[l.Id] = l;
+                }
+                catch (JsonException) { }
+            }
         return db;
     }
 
@@ -213,6 +239,9 @@ public sealed class TagDb
             }
             root["online"] = online;
         }
+
+        if (Lists.Count > 0)
+            root["lists"] = new JsonArray(Lists.Values.Select(l => JsonSerializer.SerializeToNode(l)).ToArray());
 
         var tmp = Path + ".tmp";
         var bak = Path + ".bak";

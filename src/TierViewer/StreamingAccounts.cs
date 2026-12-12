@@ -127,7 +127,7 @@ public sealed class AccountsWindow : Window
         _list.SelectionChanged += (_, _) => _load.IsEnabled = _list.SelectedItem != null;
 
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        Content = new StackPanel { Margin = new Thickness(14), Children = { intro, top, _list, _load, _hint, close } };
+        Content = new StackPanel { Margin = new Thickness(14), Children = { intro, top, _list, _hint, close } };
         Fill();
         bool firefox = FirefoxProfiles.List().Count > 0;
         addFirefox.IsEnabled = firefox;

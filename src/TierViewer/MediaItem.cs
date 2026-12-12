@@ -36,6 +36,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     /// <summary>Set for online items only.</summary>
     public OnlineRecord? Online { get; }
     public bool IsOnline => Online != null;
+    public string Channel => Online?.Channel ?? "";
 
     /// <summary>The site's title changed (or arrived) after the item was made.</summary>
     public void SetTitle(string title)

@@ -158,7 +158,9 @@ Done and verified in the app unless marked otherwise:
   the main list to it (Folders relabelled Sources). Remove (Del) puts the key in `settings.removed` (`TagDb.Removed`):
   a reread list skips it, opening its own address brings it back; removing 2+ asks first and is undoable (u / Ctrl+Z
   in the Center; `OnlineUndo`). DEBUG builds log every online removal with a stack trace to
-  `%APPDATA%\TierPlayer\remove-trace.log`: once every test video ended up removed and the cause was not found.
+  `%APPDATA%\TierPlayer\remove-trace.log`. A list is removed with its right-click menu or Del
+  (`Library.RemoveList`: its videos no other list holds go too, not marked removed; undoable). The Center has
+  right-click menus for videos and lists.
   **Any website**: non-YouTube/Dailymotion addresses go through `YtDlp.Page` (site extractor or generic finder); one
   video is added and played (key `web:<sha1(page)[..12]>`, record `Url`), several are picked in `Dialogs.PickVideos`.
   **Download** (`Downloads.cs`): on by itself only for a stated free license (Creative Commons / public domain, yt-dlp

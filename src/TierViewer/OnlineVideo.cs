@@ -102,7 +102,7 @@ public sealed record VideoRef(string Site, string Id, string? Page = null)
                 {
                     "Youtube" => new VideoRef("yt", r.Str("id")),
                     "Dailymotion" => new VideoRef("dm", r.Str("id")),
-                    _ => null,
+                    _ => r.Str("webpage_url") is { Length: > 0 } page ? ForPage(page) : null,
                 });
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
@@ -142,6 +142,8 @@ public sealed class VideoInfo
     public List<string> Tags { get; init; } = new();
     public List<string> Categories { get; init; } = new();
     public string Description { get; init; } = "";
+    /// <summary>The license the site states, if any (e.g. "Creative Commons Attribution license (reuse allowed)").</summary>
+    public string License { get; init; } = "";
 
     public static VideoInfo FromYtDlp(JsonElement r, VideoRef? known = null)
     {
@@ -160,6 +162,7 @@ public sealed class VideoInfo
             Tags = r.Arr("tags").Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString()!).ToList(),
             Categories = r.Arr("categories").Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString()!).ToList(),
             Description = r.Str("description"),
+            License = r.Str("license"),
         };
     }
 

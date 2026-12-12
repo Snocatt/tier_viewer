@@ -20,7 +20,7 @@ public sealed class StreamingCenter : Window
     readonly ListView _videos = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, SelectionMode = SelectionMode.Extended };
     readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
-    readonly Button _sync, _play, _arena, _remove, _findLists;
+    readonly Button _sync, _play, _arena, _remove, _findLists, _download;
     const string Manage = "Manage accounts…";
     const string NoAccount = "No account (public videos)";
 
@@ -64,7 +64,8 @@ public sealed class StreamingCenter : Window
         _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
         _remove = Btn("Remove", RemoveSelected);
         _remove.ToolTip = "Take the selected videos out of the library (Del). Syncing again does not bring them back.";
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _play, _arena, _remove } };
+        _download = Btn("Download", Download);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _play, _arena, _download, _remove } };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(buttons, Dock.Right);
         head.Children.Add(buttons);
@@ -77,10 +78,12 @@ public sealed class StreamingCenter : Window
         grid.Columns.Add(Col("Time", nameof(MediaItem.DurationText), 70));
         grid.Columns.Add(Col("Tags", nameof(MediaItem.TagsText), 180));
         _videos.View = grid;
+        _videos.ItemContainerStyle = RowStyle();
         _videos.MouseDoubleClick += (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is MediaItem m) Play(m);
         };
+        _videos.SelectionChanged += (_, _) => UpdateDownload();
         _videos.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Delete) { e.Handled = true; RemoveSelected(); }
@@ -119,6 +122,9 @@ public sealed class StreamingCenter : Window
         {
             if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _main.RunCommand("openurl"); }
             else if (e.Key == Key.Escape) Close();
+            else if (Keyboard.FocusedElement is not TextBox && (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.None
+                     || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
+            { e.Handled = true; _lib.Undo(); }
         };
         FillAccounts(Settings.Current.StreamingAccount);
     }
@@ -262,6 +268,31 @@ public sealed class StreamingCenter : Window
         _main.ArenaStreaming(ItemsOf(s), s.Label);
     }
 
+    /// <summary>On for a free-licensed pick, or for anything when Preferences allow every site; else hidden.</summary>
+    void UpdateDownload()
+    {
+        var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
+        bool any = Settings.Current.DownloadAnySite;
+        bool free = picked.Any(i => i.Online is { } r && Downloads.IsFree(r.License));
+        bool unknown = picked.Any(i => i.Online is { License: "" });
+        _download.Visibility = any || free || unknown ? Visibility.Visible : Visibility.Collapsed;
+        _download.IsEnabled = picked.Count > 0 && !_downloading;
+        _download.ToolTip = any ? "Save the selected videos as files (allowed for every site in Preferences)"
+            : "Save the selected videos as files: only videos whose license allows it (Creative Commons, public domain). The license is checked first.";
+    }
+
+    bool _downloading;
+
+    async void Download()
+    {
+        var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
+        if (picked.Count == 0 || _downloading) return;
+        _downloading = true;
+        UpdateDownload();
+        try { _status.Text = await _main.DownloadStreaming(picked, t => _status.Text = t); }
+        finally { _downloading = false; UpdateDownload(); }
+    }
+
     void RemoveSelected()
     {
         var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
@@ -269,6 +300,26 @@ public sealed class StreamingCenter : Window
         _main.RemoveStreaming(picked);
         _status.Text = picked.Count == 1 ? $"Removed \"{picked[0].Name}\"." : $"Removed {picked.Count} videos.";
     }
+
+    /// <summary>Dark rows like the playlist's (the default selection is a light bar with unreadable text).</summary>
+    static Style RowStyle() => (Style)System.Windows.Markup.XamlReader.Parse(@"
+<Style TargetType='ListViewItem' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <Setter Property='Foreground' Value='{DynamicResource TextBrush}' />
+  <Setter Property='FocusVisualStyle' Value='{x:Null}' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' />
+  <Setter Property='Template'>
+    <Setter.Value>
+      <ControlTemplate TargetType='ListViewItem'>
+        <Border x:Name='Row' Background='Transparent' CornerRadius='4' Padding='0,4' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+          <GridViewRowPresenter VerticalAlignment='Center' />
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Row' Property='Background' Value='#1A212C' /></Trigger>
+          <Trigger Property='IsSelected' Value='True'><Setter TargetName='Row' Property='Background' Value='{DynamicResource SelectedRowBrush}' /></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>");
 
     void LibraryChanged() => Dispatcher.BeginInvoke(() => Refresh(null));
 

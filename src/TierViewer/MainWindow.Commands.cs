@@ -199,7 +199,7 @@ public partial class MainWindow
 
     async void RemoveItems(IReadOnlyList<MediaItem> items, bool trash)
     {
-        if (_library == null) return;
+        if (_library == null || !ConfirmOnlineRemove(items)) return;
         var lib = _library;
         bool playing = _current != null && items.Contains(_current);
         MediaItem? next = null;

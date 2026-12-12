@@ -134,6 +134,7 @@ public sealed class Library
         if (v.Title != "" && v.Title != rec.Title) { item.SetTitle(v.Title); changed = true; }
         if (rec.Channel == "" && v.Channel != "") { rec.Channel = v.Channel; changed = true; }
         if (rec.Thumb == "" && v.Thumbnail != "") { rec.Thumb = v.Thumbnail; changed = true; }
+        if (v.License != "" && rec.License != v.License) { rec.License = v.License; changed = true; }
         if (v.Duration > 0 && item.Duration == null) { item.Duration = TimeSpan.FromSeconds(v.Duration); Db.Meta[item.Key] = v.Duration; changed = true; }
         if (changed) Save();
     }
@@ -283,6 +284,12 @@ public sealed class Library
         public string What { get; init; } = "Reorganize";
     }
 
+    /// <summary>Online videos taken out of the library (their records and list places), put back by undo.</summary>
+    sealed record OnlineUndo(List<(MediaItem Item, OnlineRecord Rec, List<(StreamList List, int At)> Places)> Parts, string What)
+    {
+        public DateTime When { get; } = DateTime.Now;
+    }
+
     /// <summary>Several single-file changes made at once (multi-select), undone as one step.</summary>
     sealed record GroupUndo(List<EntryUndo> Parts, string What)
     {
@@ -312,6 +319,12 @@ public sealed class Library
             _batch--;
             if (_batch == 0)
             {
+                var gone = _undo.Skip(start).OfType<OnlineUndo>().ToList();
+                if (gone.Count > 1)
+                {
+                    foreach (var g in gone) _undo.Remove(g);
+                    _undo.Add(new OnlineUndo(gone.SelectMany(g => g.Parts).ToList(), what));
+                }
                 var parts = _undo.Skip(start).OfType<EntryUndo>().ToList();
                 if (parts.Count > 1)
                 {
@@ -339,6 +352,7 @@ public sealed class Library
         EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
         BatchUndo b => new Change(b.When, $"{b.What}: {Math.Max(b.Moves.Count, b.Prevs.Count)} files"),
         GroupUndo g => new Change(g.When, $"{g.What}: {g.Parts.Count} files"),
+        OnlineUndo o => new Change(o.When, $"{o.What}: {o.Parts.Count} online videos"),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
 
@@ -526,11 +540,17 @@ public sealed class Library
     {
         Items.Remove(item);
         // An online item lives only in this list, so taking it out forgets it (its rating stays in the central database).
-        if (item.IsOnline && Db.Online.Remove(item.Key))
+        if (item.IsOnline && Db.Online.Remove(item.Key, out var rec))
         {
+#if DEBUG
+            try { File.AppendAllText(Path.Combine(AppInfo.DataDir, "remove-trace.log"), $"{DateTime.Now:s} {item.Key}\n{Environment.StackTrace}\n\n"); } catch { }
+#endif
+            var places = new List<(StreamList, int)>();
+            foreach (var l in Db.Lists.Values)
+                if (l.Keys.IndexOf(item.Key) is var at and >= 0) { places.Add((l, at)); l.Keys.RemoveAt(at); }
+            _undo.Add(new OnlineUndo(new() { (item, rec, places) }, "Removed from the library"));
             Db.Removed.Add(item.Key);
             Db.StoreRemoved();
-            foreach (var l in Db.Lists.Values) l.Keys.Remove(item.Key);
             Save();
         }
         _pending.RemoveAll(m => m.Item == item);
@@ -710,6 +730,7 @@ public sealed class Library
         _undo.RemoveAt(_undo.Count - 1);
         if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
         if (rec is GroupUndo group) { UndoGroup(group); return null; }
+        if (rec is OnlineUndo online) return UndoOnline(online);
 
         var r = (EntryUndo)rec;
         if (UndoEntry(r) is { } error)
@@ -788,6 +809,25 @@ public sealed class Library
         Say($"Redone: {r.Item.Name}  ({Describe(rec.Prev, rec.After)})");
         RaiseChanged();
         return r.Item;
+    }
+
+    /// <summary>Put removed online videos back (record, list places, list item).</summary>
+    MediaItem? UndoOnline(OnlineUndo rec)
+    {
+        for (int i = rec.Parts.Count - 1; i >= 0; i--)
+        {
+            var (item, r, places) = rec.Parts[i];
+            Db.Online[item.Key] = r;
+            Db.Removed.Remove(item.Key);
+            foreach (var (l, at) in places.AsEnumerable().Reverse())
+                if (!l.Keys.Contains(item.Key)) l.Keys.Insert(Math.Min(at, l.Keys.Count), item.Key);
+            if (!Items.Contains(item)) Items.Add(item);
+        }
+        Db.StoreRemoved();
+        Save();
+        Say(rec.Parts.Count == 1 ? $"Undone: {rec.Parts[0].Item.Name} is back" : $"Undone: {rec.Parts.Count} videos are back");
+        RaiseChanged();
+        return rec.Parts.Count == 1 ? rec.Parts[0].Item : null;
     }
 
     void UndoBatch(BatchUndo rec)

@@ -52,6 +52,10 @@ public sealed class Settings
     public int TagSearchSource { get; set; }
     /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
+    /// <summary>Show Download for every site, not only free-licensed videos (off by default: the user's call and responsibility).</summary>
+    public bool DownloadAnySite { get; set; }
+    /// <summary>Where downloads go ("" = Videos\Tier Player).</summary>
+    public string DownloadFolder { get; set; } = "";
     /// <summary>The account last shown in the Streaming Center ("" = none).</summary>
     public string StreamingAccount { get; set; } = "";
     /// <summary>Recently opened folders and files, newest first.</summary>

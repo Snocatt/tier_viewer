@@ -231,10 +231,52 @@ public partial class MainWindow
         UpdateInfo();
     }
 
+    /// <summary>
+    /// The Center asks to save these videos as files. Each one's license is read first when unknown; videos
+    /// not allowed (no free license, and Preferences › Streaming doesn't allow every site) are skipped.
+    /// </summary>
+    public async Task<string> DownloadStreaming(IReadOnlyList<MediaItem> items, Action<string> status)
+    {
+        var lib = Streaming;
+        int saved = 0, refused = 0;
+        string? last = null, error = null;
+        foreach (var (item, n) in items.Where(i => i.IsOnline).Select((i, n) => (i, n + 1)))
+        {
+            var rec = item.Online!;
+            if (!Downloads.Allowed(rec) && rec.License == "")
+            {
+                try { lib.UpdateOnline(item, await YtDlp.Info(item.Video!, CancellationToken.None)); } catch { }
+            }
+            if (!Downloads.Allowed(rec)) { refused++; continue; }
+            try
+            {
+                last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() => status($"Saving {n}/{items.Count}: {item.Name}  {pct}")), CancellationToken.None);
+                saved++;
+            }
+            catch (Exception ex) { error = ex.Message; }
+        }
+        var parts = new List<string>();
+        if (saved > 0) parts.Add($"Saved {saved} to {Downloads.Folder}. Opened as a library, the files keep their tiers and tags.");
+        if (refused > 0) parts.Add($"{refused} not saved: no free license stated (Preferences › Streaming can allow every site).");
+        if (error != null) parts.Add("Failed: " + error);
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>Several online videos leave the library for good (a reread list skips them): ask first.</summary>
+    bool ConfirmOnlineRemove(IReadOnlyList<MediaItem> items)
+    {
+        int n = items.Count(i => i.IsOnline);
+        if (n < 2) return true;
+        return MessageBox.Show(_center is { IsActive: true } c ? c : this,
+            $"Take {n} online videos out of the library?\nReading their playlist again won't bring them back. u undoes.",
+            AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
+    }
+
     /// <summary>The Center took videos out of the library.</summary>
     public void RemoveStreaming(IReadOnlyList<MediaItem> items)
     {
         if (_library == Streaming) RemoveItems(items, trash: false);
+        else if (!ConfirmOnlineRemove(items)) return;
         else Streaming.Batch("Remove from Streaming", () => { foreach (var i in items) Streaming.Remove(i); });
     }
 }

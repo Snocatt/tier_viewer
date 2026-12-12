@@ -150,19 +150,28 @@ Done and verified in the app unless marked otherwise:
   #hashtags ticked; site tags unticked); else file-name words are searched on both sites (YouTube via `ytsearch`,
   Dailymotion public API, no key), same length first. Covers not shown yet.
   **Streaming library** (Sean: a library, not a YouTube tab): every online video goes to `%APPDATA%\TierPlayer\Online`
-  (`Library.StreamingRoot`, `IsStreaming`). The "Streaming" tab after Tiers/Folders/Tags (Shift+V, File menu) switches to it
-  and back to the last folder library (`_streaming` / `_local` in MainWindow.Online; playback continues). There, Folders
-  is labelled Sources (record `Playlist`); a source group's menu has "Check for new videos" (record `Source` url +
-  `Account`). Del / "Remove from the library" puts the key in `settings.removed` (`TagDb.Removed`): re-reading a
-  playlist skips it; opening its own address brings it back.
-  **Accounts** (`StreamingAccounts.cs`, File › Streaming accounts, `Settings.StreamingAccounts`): Sean chose Firefox
+  (`Library.StreamingRoot`, `IsStreaming`). **Streaming Center** (`StreamingCenter.cs`; menu bar "Streaming" before
+  Arena, V): account drop-down (none = public videos), sections (account: Liked, Watch later, own playlists; none:
+  "Added by address" = `LooseOnline()`, public playlists/channels), video grid (tier, title, channel, time, tags) with
+  Sync / Play (`Playlist.PlayOnly`) / Arena / Download / Remove. Lists are `TagDb.Lists` (`"lists"` array in .tags.json:
+  kind, title, url, account, keys in site order, synced). Streaming › "Show the streaming videos in the list" switches
+  the main list to it (Folders relabelled Sources). Remove (Del) puts the key in `settings.removed` (`TagDb.Removed`):
+  a reread list skips it, opening its own address brings it back; removing 2+ asks first and is undoable (u / Ctrl+Z
+  in the Center; `OnlineUndo`). DEBUG builds log every online removal with a stack trace to
+  `%APPDATA%\TierPlayer\remove-trace.log`: once every test video ended up removed and the cause was not found.
+  **Any website**: non-YouTube/Dailymotion addresses go through `YtDlp.Page` (site extractor or generic finder); one
+  video is added and played (key `web:<sha1(page)[..12]>`, record `Url`), several are picked in `Dialogs.PickVideos`.
+  **Download** (`Downloads.cs`): on by itself only for a stated free license (Creative Commons / public domain, yt-dlp
+  "license"); every site only with Preferences › Streaming "allow downloads from any site" (off by default). Saves
+  "Title [id].ext" + .info.json to `Settings.DownloadFolder` (default Videos\Tier Player), so the file shares tier/tags.
+  No ffmpeg: yt-dlp takes the best single file (often 360p on YouTube); with ffmpeg beside yt-dlp, best video+audio.
+  **Accounts** (`StreamingAccounts.cs`, Streaming › Accounts, `Settings.StreamingAccounts`): Sean chose Firefox
   profiles (`--cookies-from-browser firefox:<folder>`, profiles.ini); fallback cookies.txt (`--cookies`), with a hint when
-  Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Loads Liked (list=LL), Watch later
-  (WL) and own playlists (feed/playlists), named "<list> · <account>". Not tried with a real sign-in yet; in-app
-  sign-in window (WebView2) not tried. No in-app downloading (still being discussed).
-  Queued next (Sean approved): YouTube tab in the list (my playlists, Watch Later, liked, via browser cookies),
-  several accounts (one per browser profile), arena entrant filters from YouTube data. Installer: ask about
-  yt-dlp/Deno ("online video support", on by default); yt-dlp should update itself.
+  Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Liked (list=LL), Watch later
+  (WL), own playlists (feed/playlists). Not tried with a real sign-in yet; in-app sign-in window (WebView2) not tried.
+  Queued (Sean approved): arena entrant filters from YouTube data (channel, top N by views/likes, dates, length,
+  hashtag/search, seeding); covers; Center drop-down still light-themed. Installer: ask about yt-dlp/Deno ("online
+  video support", on by default); yt-dlp should update itself.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

@@ -86,6 +86,8 @@ public sealed class MediaItem : INotifyPropertyChanged
         set { _stars = value; OnChanged(); OnChanged(nameof(RatingText)); OnChanged(nameof(TierLabel)); }
     }
 
+    /// <summary>"✓" when an online video is in the player's list (Streaming Center column).</summary>
+    public string ListedMark => Online is { Listed: true } ? "✓" : "";
     public string TierLabel => _stars is { } s ? Config.ByStars(s)?.Label ?? "" : "";
     public string RatingText => _stars is { } s ? $"{TierLabel}  {Config.StarsText(s)}" : "";
 

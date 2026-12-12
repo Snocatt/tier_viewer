@@ -199,8 +199,16 @@ public partial class MainWindow
 
     async void RemoveItems(IReadOnlyList<MediaItem> items, bool trash)
     {
-        if (_library == null || !ConfirmOnlineRemove(items)) return;
+        if (_library == null) return;
         var lib = _library;
+        // Online videos only leave the player's list; they stay in the Streaming Center.
+        var online = items.Where(i => i.IsOnline).ToList();
+        if (online.Count > 0)
+        {
+            lib.SetListed(online, false);
+            items = items.Where(i => !i.IsOnline).ToList();
+            if (items.Count == 0) { Playlist.Rebuild(); return; }
+        }
         bool playing = _current != null && items.Contains(_current);
         MediaItem? next = null;
         if (playing)

@@ -95,7 +95,7 @@ public partial class MainWindow
         foreach (var v in videos.Where(v => !picked.Contains(v))) lib.Db.Removed.Add(v.Ref.Key);
         foreach (var v in picked) lib.Db.Removed.Remove(v.Ref.Key);
         lib.Db.StoreRemoved();
-        int added = lib.SyncList(list, videos);
+        int added = lib.SyncList(list, videos, listed: true);
         Osd($"{list.Title}: {list.Keys.Count} videos, {added} new");
         if (_library == null) UseLibrary(lib, "Streaming", play: false);
         if (_current == null && _library == lib && list.Keys.Count > 0 && lib.Items.FirstOrDefault(i => i.Key == list.Keys[0]) is { } first) Play(first);
@@ -132,7 +132,7 @@ public partial class MainWindow
         if (!IsYouTubeOrDailymotion(url)) { await OpenWebPage(url); return; }
         // A playlist or channel pasted by itself is a public list in the Streaming Center.
         var list = lib.Db.Lists.GetValueOrDefault("|" + url) ?? new StreamList { Url = url };
-        var note = await SyncList(list);
+        var note = await SyncList(list, listed: true);
         Osd(note);
         if (_library == null) UseLibrary(lib, "Streaming", play: false);
         if (_current == null && _library == lib && list.Keys.Count > 0 && lib.Items.FirstOrDefault(i => i.Key == list.Keys[0]) is { } first) Play(first);
@@ -143,11 +143,14 @@ public partial class MainWindow
     /// Read a list from the site (with its account) into the Streaming library. One at a time; returns a short
     /// note for the screen. Removed videos stay out.
     /// </summary>
-    public async Task<string> SyncList(StreamList list)
+    /// <param name="listed">Also put the videos in the player's list (an address opened on purpose).</param>
+    /// <param name="restore">Re-sync: videos taken out of the Streaming Center before come back.</param>
+    public async Task<string> SyncList(StreamList list, bool listed = false, bool restore = false)
     {
         if (YtDlp.Missing is { } missing) return missing;
         var account = list.Account != "" ? StreamingAccount.Find(list.Account) : null;
         if (list.Account != "" && account == null) return $"The account \"{list.Account}\" is gone (Streaming › Accounts)";
+        if (account != null && !await YouTubeSignIn.Refresh(account)) return SignedOut(account);
         while (Interlocked.Exchange(ref _addressBusy, 1) == 1) await Task.Delay(300);
         try
         {
@@ -156,9 +159,9 @@ public partial class MainWindow
             if (list.Title == "") list.Title = title;
             if (videos.Count == 0) return $"{list.Title}: no videos found";
             var lib = Streaming;
-            int added = lib.SyncList(list, videos);
+            int added = lib.SyncList(list, videos, listed, restore);
             int skipped = videos.Count - list.Keys.Count;
-            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out" : "");
+            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out (Re-sync brings them back)" : "");
         }
         catch (Exception ex) { return $"Could not read {(list.Title != "" ? list.Title : "that address")}: {ex.Message}"; }
         finally
@@ -168,10 +171,32 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Rename an account (asks for the name). True when renamed.</summary>
+    public bool RenameAccount(Window owner, StreamingAccount a)
+    {
+        var name = Dialogs.AskText(owner, "Rename account", a.Email != "" ? $"A name for {a.Email}:" : "A name for this account:", a.Name)?.Trim();
+        if (string.IsNullOrEmpty(name) || name == a.Name) return false;
+        if (Settings.Current.StreamingAccounts.Any(x => x != a && x.Name == name))
+        {
+            MessageBox.Show(owner, $"There is already an account called \"{name}\".", AppInfo.Name);
+            return false;
+        }
+        var old = a.Name;
+        a.Name = name;
+        if (Settings.Current.StreamingAccount == old) Settings.Current.StreamingAccount = name;
+        Settings.Current.Save();
+        Streaming.RenameAccount(old, name);
+        return true;
+    }
+
+    static string SignedOut(StreamingAccount a) =>
+        $"{a.Name} is no longer signed in: Streaming › Accounts › Sign in again (or pick \"Sign in to YouTube…\" in the Center)";
+
     /// <summary>An account's playlists, as lists (new ones are added, unsynced).</summary>
     public async Task<string> FindPlaylists(StreamingAccount account)
     {
         if (YtDlp.Missing is { } missing) return missing;
+        if (!await YouTubeSignIn.Refresh(account)) return SignedOut(account);
         try
         {
             var found = await YtDlp.Playlists(account, CancellationToken.None);
@@ -212,6 +237,7 @@ public partial class MainWindow
     public void PlayStreaming(IReadOnlyList<MediaItem> items, MediaItem start, string label)
     {
         var lib = Streaming;
+        lib.SetListed(items, true); // played from the Center: now in the player's list too
         if (_library != lib) UseLibrary(lib, "Streaming", play: false);
         Playlist.PlayOnly(items, label);
         Play(start);
@@ -268,15 +294,15 @@ public partial class MainWindow
         int n = items.Count(i => i.IsOnline);
         if (n < 2) return true;
         return MessageBox.Show(_center is { IsActive: true } c ? c : this,
-            $"Take {n} online videos out of the library?\nReading their playlist again won't bring them back. u undoes.",
+            $"Take {n} videos out of the Streaming Center?\nSync leaves them out; Re-sync brings them back. u undoes.",
             AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
     }
 
     /// <summary>The Center took videos out of the library.</summary>
     public void RemoveStreaming(IReadOnlyList<MediaItem> items)
     {
-        if (_library == Streaming) RemoveItems(items, trash: false);
-        else if (!ConfirmOnlineRemove(items)) return;
-        else Streaming.Batch("Remove from Streaming", () => { foreach (var i in items) Streaming.Remove(i); });
+        if (!ConfirmOnlineRemove(items)) return;
+        if (_current != null && items.Contains(_current)) { try { _mpv?.Command("stop"); } catch { } _current = null; Streaming.Playing = null; }
+        Streaming.Batch("Remove from Streaming", () => { foreach (var i in items) Streaming.Remove(i); });
     }
 }

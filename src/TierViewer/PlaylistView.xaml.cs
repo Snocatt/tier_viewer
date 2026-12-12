@@ -121,9 +121,12 @@ public partial class PlaylistView : UserControl
 
     // ---------------- groups ----------------
 
+    /// <summary>The library's items in this list: online videos only when added to the list (the rest stay in the Streaming Center).</summary>
+    IEnumerable<MediaItem> Shown => (_library?.Items ?? new List<MediaItem>()).Where(i => i.Online is not { Listed: false });
+
     IEnumerable<MediaItem> SortedItems()
     {
-        var items = _library?.Items ?? new List<MediaItem>();
+        var items = Shown;
         IOrderedEnumerable<MediaItem> sorted = _sortKey switch
         {
             "Rating" => Order(items, i => -(i.Stars ?? 0)),
@@ -311,8 +314,8 @@ public partial class PlaylistView : UserControl
             else if (selected != null && rows.FirstOrDefault(r => Same(r, selected)) is { } again) List.SelectedItem = again;
         }
 
-        int count = _library?.Items.Count ?? 0;
-        int matching = _filter.Length == 0 ? count : _library!.Items.Count(Matches);
+        int count = Shown.Count();
+        int matching = _filter.Length == 0 ? count : Shown.Count(Matches);
         HeaderText.Text = count == 0 ? "" : _filter.Length == 0 ? $"{count} items" : $"{matching} of {count}";
         HiddenButton.Content = $"Hidden ({Hidden.Count})";
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -332,7 +335,7 @@ public partial class PlaylistView : UserControl
             string id = TierGroupId(stars), label = TierGroupLabel(stars);
             var color = Theme.TierBrush(stars);
             bool on = Scope.ContainsKey(id);
-            int n = _library.Items.Count(i => i.Stars == stars);
+            int n = Shown.Count(i => i.Stars == stars);
             var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
             text.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground = color, FontSize = 10 });
             text.Inlines.Add(new System.Windows.Documents.Run(tier.Label) { Foreground = color, FontWeight = FontWeights.SemiBold });
@@ -866,7 +869,7 @@ public partial class PlaylistView : UserControl
                 Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
         menu.Items.Add(new Separator());
         if (items.All(i => i.IsOnline))
-            menu.Items.Add(MenuItem("Remove from the library (won't come back)", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
+            menu.Items.Add(MenuItem("Take out of the list (stays in the Streaming Center)", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
         else
         {
             menu.Items.Add(MenuItem("Remove from the list", () => Run("remove"), Glyph.Remove, KeyOf("remove")));

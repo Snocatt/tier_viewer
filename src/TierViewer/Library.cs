@@ -69,7 +69,7 @@ public sealed class Library
     /// Add online videos (already-added ones are kept, with their title / length filled in if missing).
     /// Returns the items in the given order.
     /// </summary>
-    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "", string source = "", bool explicitly = false, string account = "")
+    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "", string source = "", bool explicitly = false, string account = "", bool listed = true)
     {
         var result = new List<MediaItem>();
         var added = new List<MediaItem>();
@@ -86,7 +86,7 @@ public sealed class Library
             var item = Items.FirstOrDefault(i => i.IsOnline && i.Key == key);
             if (item == null)
             {
-                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account, Url = v.Ref.IsWeb ? v.Ref.Url : "" };
+                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account, Url = v.Ref.IsWeb ? v.Ref.Url : "", Listed = listed };
                 Db.Online[key] = rec;
                 if (v.Duration > 0) Db.Meta[key] = v.Duration;
                 item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };
@@ -94,7 +94,11 @@ public sealed class Library
                 Refresh(item);
                 added.Add(item);
             }
-            else UpdateOnline(item, v);
+            else
+            {
+                UpdateOnline(item, v);
+                if (listed && item.Online is { Listed: false } r) { r.Listed = true; added.Add(item); }
+            }
             if (!result.Contains(item)) result.Add(item);
         }
         LinkVideos(added);
@@ -107,10 +111,12 @@ public sealed class Library
     /// A list was read from the site: its videos are added (removed ones stay out) and the list keeps them
     /// in the site's order. Returns the number of videos new to the library.
     /// </summary>
-    public int SyncList(StreamList list, IReadOnlyList<VideoInfo> videos)
+    public int SyncList(StreamList list, IReadOnlyList<VideoInfo> videos, bool listed = false, bool restore = false)
     {
         int before = Items.Count;
-        var items = AddOnline(videos, list.Title, list.Url, account: list.Account);
+        // Re-sync: videos taken out of the Center before come back.
+        if (restore && videos.Count(v => Db.Removed.Remove(v.Ref.Key)) > 0) Db.StoreRemoved(); // Count, not Any: every one
+        var items = AddOnline(videos, list.Title, list.Url, account: list.Account, listed: listed);
         list.Keys = items.Select(i => i.Key).ToList();
         list.Synced = DateTime.Now;
         Db.Lists[list.Id] = list;
@@ -1053,6 +1059,33 @@ public sealed class Library
     // ---------------- helpers ----------------
 
     /// <summary>Mark the database changed; it is written a moment later (see <see cref="Flush"/>).</summary>
+    /// <summary>Online videos in or out of the player's list (they stay in the Streaming Center either way).</summary>
+    public void SetListed(IEnumerable<MediaItem> items, bool listed)
+    {
+        int n = 0;
+        foreach (var i in items)
+            if (i.Online is { } r && r.Listed != listed) { r.Listed = listed; n++; }
+        if (n == 0) return;
+        Save();
+        Say(listed ? $"Added {n} {(n == 1 ? "video" : "videos")} to the list" : $"Took {n} {(n == 1 ? "video" : "videos")} out of the list (still in the Streaming Center)");
+        RaiseChanged();
+    }
+
+    /// <summary>An account was renamed: its lists and videos follow.</summary>
+    public void RenameAccount(string from, string to)
+    {
+        foreach (var l in Db.Lists.Values.Where(l => l.Account == from).ToList())
+        {
+            Db.Lists.Remove(l.Id);
+            l.Account = to;
+            l.Title = l.Title.Replace(" · " + from, " · " + to);
+            Db.Lists[l.Id] = l;
+        }
+        foreach (var r in Db.Online.Values.Where(r => r.Account == from)) r.Account = to;
+        Save();
+        RaiseChanged();
+    }
+
     void Save()
     {
         if (_batch > 0) { _batchSave = true; return; }

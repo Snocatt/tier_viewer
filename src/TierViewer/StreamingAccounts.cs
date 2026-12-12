@@ -16,8 +16,12 @@ public sealed class StreamingAccount
     public string Name { get; set; } = "";
     /// <summary>Firefox profile folder (when signed in through Firefox).</summary>
     public string FirefoxProfile { get; set; } = "";
-    /// <summary>A Netscape-format cookies.txt (exported from any browser).</summary>
+    /// <summary>A Netscape-format cookies.txt (exported from any browser, or written from the in-app sign-in).</summary>
     public string CookiesFile { get; set; } = "";
+    /// <summary>The in-app sign-in's browser profile folder (see <see cref="YouTubeSignIn"/>).</summary>
+    public string WebProfile { get; set; } = "";
+    /// <summary>The Google account's e-mail, when known (in-app sign-in).</summary>
+    public string Email { get; set; } = "";
 
     /// <summary>yt-dlp's arguments for this account.</summary>
     public IEnumerable<string> Args() =>
@@ -25,7 +29,7 @@ public sealed class StreamingAccount
         : CookiesFile != "" ? new[] { "--cookies", CookiesFile }
         : Array.Empty<string>();
 
-    public string Kind => FirefoxProfile != "" ? "Firefox profile" : "cookies.txt";
+    public string Kind => WebProfile != "" ? (Email != "" ? Email : "signed in") : FirefoxProfile != "" ? "Firefox profile" : "cookies.txt";
 
     public static StreamingAccount? Find(string name) =>
         Settings.Current.StreamingAccounts.FirstOrDefault(a => a.Name == name);
@@ -106,34 +110,51 @@ public sealed class AccountsWindow : Window
         var intro = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = "Tier Player never sees your password: it borrows the sign-in of a Firefox profile, or of a cookies.txt " +
-                   "file exported from any browser. Public playlists and channels work without an account.",
+            Text = "Sign in to YouTube here to see your liked videos, Watch later and playlists in the Streaming Center. " +
+                   "Your password goes to Google only. Public playlists and channels work without an account.",
         };
-        var addFirefox = Btn("Add Firefox profile…", AddFirefox);
-        var addFile = Btn("Add cookies.txt…", AddCookiesFile);
-        var remove = Btn("Remove", () =>
+        var signIn = Btn("Sign in to YouTube…", () => { if (YouTubeSignIn.AddAccount(this) is { } a) { Fill(); Select(a); } });
+        signIn.FontWeight = FontWeights.SemiBold;
+        var again = Btn("Sign in again", () =>
+        {
+            if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a } && a.WebProfile != "") YouTubeSignIn.SignInAgain(this, a);
+        });
+        var remove = Btn("Sign out / remove", () =>
         {
             if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a })
             {
+                YouTubeSignIn.Forget(a);
                 Settings.Current.StreamingAccounts.Remove(a);
                 Settings.Current.Save();
                 Fill();
             }
         });
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { addFirefox, addFile, remove } };
+        var rename = Btn("Rename…", () =>
+        {
+            if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a } && Application.Current.MainWindow is MainWindow m && m.RenameAccount(this, a)) { Fill(); Select(a); }
+        });
+        _list.SelectionChanged += (_, _) => again.IsEnabled = _list.SelectedItem is ListBoxItem { Tag: StreamingAccount { WebProfile.Length: > 0 } };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { signIn, rename, again, remove } };
+        var addFirefox = Btn("Firefox profile…", AddFirefox);
+        var addFile = Btn("cookies.txt…", AddCookiesFile);
+        var other = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0),
+            Children = { new TextBlock { Text = "If Google refuses the sign-in window, use instead:", Foreground = muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, addFirefox, addFile },
+        };
 
         foreach (var (label, url) in StreamingAccount.Feeds) _load.Children.Add(Btn("Load " + label.ToLowerInvariant(), () => Load(url, label)));
         _load.Children.Add(Btn("Load my playlists", () => Load("", "My playlists")));
         _list.SelectionChanged += (_, _) => _load.IsEnabled = _list.SelectedItem != null;
 
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        Content = new StackPanel { Margin = new Thickness(14), Children = { intro, top, _list, _hint, close } };
+        Content = new StackPanel { Margin = new Thickness(14), Children = { intro, top, _list, other, _hint, close } };
         Fill();
         bool firefox = FirefoxProfiles.List().Count > 0;
         addFirefox.IsEnabled = firefox;
-        _hint.Text = (firefox ? "" : "Firefox was not found on this PC. Sign in to YouTube in any browser, export its cookies with a " +
-                     "\"cookies.txt\" extension (Netscape format), then use \"Add cookies.txt\". ") +
-                     "Sign-ins expire after a while; sign in again in the browser (and export again) when loading stops working.";
+        _hint.Text = (firefox ? "" : "Firefox was not found on this PC. For cookies.txt: sign in to YouTube in any browser, export its " +
+                     "cookies with a \"cookies.txt\" extension (Netscape format) and pick the file. ") +
+                     "If loading stops working, the sign-in ran out: use \"Sign in again\".";
     }
 
     static Button Btn(string text, Action click)
@@ -151,6 +172,9 @@ public sealed class AccountsWindow : Window
         if (_list.Items.Count > 0) _list.SelectedIndex = 0;
         _load.IsEnabled = _list.SelectedItem != null;
     }
+
+    void Select(StreamingAccount a) =>
+        _list.SelectedItem = _list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag == a);
 
     string? AskName(string suggestion) => Dialogs.AskText(this, "Account name", "A short name for this account (shown in the Sources list):", suggestion);
 

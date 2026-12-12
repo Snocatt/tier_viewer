@@ -20,8 +20,9 @@ public sealed class StreamingCenter : Window
     readonly ListView _videos = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, SelectionMode = SelectionMode.Extended };
     readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
-    readonly Button _sync, _play, _arena, _remove, _findLists, _download;
+    readonly Button _sync, _resync, _addToList, _play, _arena, _remove, _findLists, _download;
     const string Manage = "Manage accounts…";
+    const string SignIn = "Sign in to YouTube…";
     const string NoAccount = "No account (public videos)";
 
     /// <summary>One entry on the left: a list, the loose videos, or a heading.</summary>
@@ -57,15 +58,19 @@ public sealed class StreamingCenter : Window
         top.Children.Add(left);
 
         // ---- right: the section's videos ----
-        _sync = Btn("Sync", SyncSelected);
+        _sync = Btn("Sync", () => SyncSelected());
         _sync.ToolTip = "Read this list from the site again (new videos are added; removed ones stay out)";
+        _resync = Btn("Re-sync", () => SyncSelected(restore: true));
+        _resync.ToolTip = "Read this list again and bring back the videos taken out of the Streaming Center";
+        _addToList = Btn("Add to list", AddToList);
+        _addToList.ToolTip = "Put the selected videos (none selected: the whole section) in the player's list";
         _play = Btn("Play", () => Play(null));
         _arena = Btn("Arena", Arena);
         _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
         _remove = Btn("Remove", RemoveSelected);
-        _remove.ToolTip = "Take the selected videos out of the library (Del). Syncing again does not bring them back.";
+        _remove.ToolTip = "Take the selected videos out of the Streaming Center (Del). Sync leaves them out; Re-sync brings them back.";
         _download = Btn("Download", Download);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _play, _arena, _download, _remove } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _resync, _addToList, _play, _arena, _download, _remove } };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(buttons, Dock.Right);
         head.Children.Add(buttons);
@@ -73,6 +78,7 @@ public sealed class StreamingCenter : Window
 
         var grid = new GridView();
         grid.Columns.Add(Col("Tier", nameof(MediaItem.TierLabel), 50));
+        grid.Columns.Add(Col("In list", nameof(MediaItem.ListedMark), 55));
         grid.Columns.Add(Col("Title", nameof(MediaItem.Name), 420));
         grid.Columns.Add(Col("Channel", nameof(MediaItem.Channel), 150));
         grid.Columns.Add(Col("Time", nameof(MediaItem.DurationText), 70));
@@ -141,6 +147,15 @@ public sealed class StreamingCenter : Window
             { e.Handled = true; _lib.Undo(); _status.Text = _lib.LastMessage ?? ""; }
         };
         FillAccounts(Settings.Current.StreamingAccount);
+        // Right-click the account box: rename or sign in again.
+        _account.ContextMenu = new ContextMenu();
+        _account.ContextMenuOpening += (_, e) =>
+        {
+            _account.ContextMenu.Items.Clear();
+            if (StreamingAccount.Find(Account) is not { } acc) { e.Handled = true; return; }
+            _account.ContextMenu.Items.Add(Mi("Rename this account…", () => { if (_main.RenameAccount(this, acc)) FillAccounts(acc.Name); }));
+            if (acc.WebProfile != "") _account.ContextMenu.Items.Add(Mi("Sign in again", () => YouTubeSignIn.SignInAgain(this, acc)));
+        };
     }
 
     static Button Btn(string text, Action click)
@@ -153,19 +168,27 @@ public sealed class StreamingCenter : Window
     static GridViewColumn Col(string header, string path, double width) =>
         new() { Header = header, Width = width, DisplayMemberBinding = new Binding(path) };
 
-    string Account => _account.SelectedItem is string s && s != NoAccount && s != Manage ? s : "";
+    string Account => _account.SelectedItem is string s && s != NoAccount && s != Manage && s != SignIn ? s : "";
 
     void FillAccounts(string select)
     {
         _account.Items.Clear();
         _account.Items.Add(NoAccount);
         foreach (var a in Settings.Current.StreamingAccounts) _account.Items.Add(a.Name);
+        _account.Items.Add(SignIn);
         _account.Items.Add(Manage);
         _account.SelectedItem = _account.Items.Contains(select) && select != "" ? select : NoAccount;
     }
 
     void AccountChanged()
     {
+        if (_account.SelectedItem as string == SignIn)
+        {
+            var added = YouTubeSignIn.AddAccount(this);
+            FillAccounts(added?.Name ?? Settings.Current.StreamingAccount);
+            if (added != null) FindLists(); // its playlists right away; Liked / Watch later sync when opened
+            return;
+        }
         if (_account.SelectedItem as string == Manage)
         {
             new AccountsWindow { Owner = this }.ShowDialog();
@@ -189,7 +212,7 @@ public sealed class StreamingCenter : Window
 
     void FillSections(string? selectId)
     {
-        var keep = selectId ?? (_sections.SelectedItem as Section)?.List?.Id;
+        var keep = selectId ?? Current?.List?.Id;
         _sections.Items.Clear();
         var lists = _lib.Db.Lists.Values.Where(l => l.Account == Account).ToList();
         if (Account != "")
@@ -238,7 +261,8 @@ public sealed class StreamingCenter : Window
         var s = Current;
         _videos.ItemsSource = s == null ? null : ItemsOf(s);
         _title.Text = s?.Label ?? "";
-        _sync.IsEnabled = s?.List != null;
+        _sync.IsEnabled = _resync.IsEnabled = s?.List != null;
+        _addToList.IsEnabled = s != null;
         _remove.IsEnabled = _play.IsEnabled = _arena.IsEnabled = s != null;
         if (s?.List is { Synced: null } l && !_syncing && _tried.Add(l.Id)) SyncSelected(); // first look at a list reads it
         else _status.Text = s?.List?.Synced is { } when ? $"Synced {when:g}. Double-click or Enter plays, Del removes." : "Double-click or Enter plays, Del removes.";
@@ -247,14 +271,14 @@ public sealed class StreamingCenter : Window
     bool _syncing;
     readonly HashSet<string> _tried = new();
 
-    async void SyncSelected()
+    async void SyncSelected(bool restore = false)
     {
         if (Current?.List is not { } list || _syncing) return;
         _syncing = true;
-        _sync.IsEnabled = false;
+        _sync.IsEnabled = _resync.IsEnabled = false;
         _status.Text = $"Reading {list.Title} from the site…";
-        try { _status.Text = await _main.SyncList(list); }
-        finally { _syncing = false; _sync.IsEnabled = true; }
+        try { _status.Text = await _main.SyncList(list, restore: restore); }
+        finally { _syncing = false; _sync.IsEnabled = _resync.IsEnabled = true; }
         FillSections(list.Id);
     }
 
@@ -335,6 +359,16 @@ public sealed class StreamingCenter : Window
   </Setter>
 </Style>");
 
+    /// <summary>The selected videos (none selected: the whole section) go into the player's list.</summary>
+    void AddToList()
+    {
+        if (Current is not { } s) return;
+        var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
+        var items = picked.Count > 0 ? picked : ItemsOf(s);
+        _lib.SetListed(items, true);
+        _status.Text = $"{items.Count} {(items.Count == 1 ? "video is" : "videos are")} in the player's list (Streaming › Show the streaming videos in the list).";
+    }
+
     // ---------------- right-click menus ----------------
 
     static MenuItem Mi(string header, Action click, bool enabled = true, string? key = null)
@@ -368,6 +402,10 @@ public sealed class StreamingCenter : Window
             if (!string.IsNullOrWhiteSpace(text)) _lib.Batch("Add tag", () => { foreach (var i in picked) _lib.AddTags(i, text); });
         }));
         menu.Items.Add(new Separator());
+        bool allListed = picked.All(i => i.Online is { Listed: true });
+        menu.Items.Add(allListed
+            ? Mi("Take out of the player's list", () => _lib.SetListed(picked, false))
+            : Mi("Add to the player's list", () => _lib.SetListed(picked, true)));
         menu.Items.Add(Mi(picked.Count == 1 ? "Download" : $"Download {picked.Count}", Download, !_downloading));
         if (one?.Video is { } v)
             menu.Items.Add(Mi("Open on " + v.SiteName, () =>
@@ -379,7 +417,7 @@ public sealed class StreamingCenter : Window
             try { Clipboard.SetText(string.Join(Environment.NewLine, picked.Select(i => i.FullPath))); } catch { }
         }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Mi("Remove from the library", RemoveSelected, key: "Del"));
+        menu.Items.Add(Mi("Remove from the Streaming Center", RemoveSelected, key: "Del"));
         return true;
     }
 
@@ -387,7 +425,12 @@ public sealed class StreamingCenter : Window
     {
         menu.Items.Clear();
         if (Current is not { } s) return false;
-        if (s.List != null) menu.Items.Add(Mi("Sync (check for new videos)", SyncSelected, !_syncing));
+        if (s.List != null)
+        {
+            menu.Items.Add(Mi("Sync (check for new videos)", () => SyncSelected(), !_syncing));
+            menu.Items.Add(Mi("Re-sync (bring back removed videos)", () => SyncSelected(restore: true), !_syncing));
+        }
+        menu.Items.Add(Mi("Add all to the player's list", () => _lib.SetListed(ItemsOf(s), true)));
         menu.Items.Add(Mi("Play all", () => Play(ItemsOf(s).FirstOrDefault())));
         menu.Items.Add(Mi("Arena", Arena));
         if (s.List is { } l)

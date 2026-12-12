@@ -32,6 +32,11 @@ public sealed class OnlineRecord
     public string Source { get; set; } = "";
     /// <summary>The page address, for videos from other sites (YouTube / Dailymotion addresses come from the key).</summary>
     public string Url { get; set; } = "";
+    /// <summary>
+    /// Shown in the player's list. The Streaming Center keeps every video it read; the player's list holds the
+    /// ones added to it (taking one out of the list leaves it in the Center). Older files: all listed.
+    /// </summary>
+    public bool Listed { get; set; } = true;
     /// <summary>The license the site states ("" = none stated / not read yet).</summary>
     public string License { get; set; } = "";
     /// <summary>The streaming account it was read with (Liked videos, Watch later, private playlists).</summary>
@@ -183,6 +188,7 @@ public sealed class TagDb
                     Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"), Source = S("source"), Account = S("account"), Url = S("url"), License = S("license"),
                     Added = DateTime.TryParse(S("added"), System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
+                    Listed = o["listed"] is not JsonValue lv || !lv.TryGetValue<bool>(out var listed) || listed,
                 };
             }
         if (obj["lists"] is JsonArray lists)
@@ -241,6 +247,7 @@ public sealed class TagDb
                 if (o.Account != "") j["account"] = o.Account;
                 if (o.Url != "") j["url"] = o.Url;
                 if (o.License != "") j["license"] = o.License;
+                if (!o.Listed) j["listed"] = false;
                 online[key] = j;
             }
             root["online"] = online;

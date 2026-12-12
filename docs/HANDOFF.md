@@ -167,6 +167,16 @@ Done and verified in the app unless marked otherwise:
   "license"); every site only with Preferences › Streaming "allow downloads from any site" (off by default). Saves
   "Title [id].ext" + .info.json to `Settings.DownloadFolder` (default Videos\Tier Player), so the file shares tier/tags.
   ffmpeg.exe (yt-dlp FFmpeg-Builds, GPL, ~170MB, no ffprobe) sits beside yt-dlp, so downloads join the best video+audio (BBB 4K60 = 730MB); without it the best single file (often 360p).
+  **Center vs player list** (Sean): the Center keeps every video it read; `OnlineRecord.Listed` ("listed": false in
+  .tags.json) says whether it shows in the player's list (`PlaylistView.Shown`). Synced account lists come in unlisted;
+  an address opened on purpose, Play from the Center and "Add to list" list them. Del in the player's list only unlists
+  (`Library.SetListed`); Del in the Center removes (settings.removed). Sync leaves removed ones out, **Re-sync**
+  (`SyncList(restore: true)`) brings them back. Column "In list" (✓).
+  **In-app sign-in** (`YouTubeSignIn.cs`, WebView2 package): Google let the embedded window sign in (Sean tested).
+  One profile per account in `%APPDATA%\TierPlayer\Accounts\<id>\web`; the youtube.com cookies are written to
+  `cookies.txt` there (Netscape) for yt-dlp, again before each read (`Refresh`, hidden window, every 5 min at most).
+  Name: YouTube's account_menu (SAPISIDHASH) or account switcher, via a web message (ExecuteScriptAsync does not
+  await promises); else the user is asked. Rename: Accounts window or right-click the Center's account box.
   **Accounts** (`StreamingAccounts.cs`, Streaming › Accounts, `Settings.StreamingAccounts`): Sean chose Firefox
   profiles (`--cookies-from-browser firefox:<folder>`, profiles.ini); fallback cookies.txt (`--cookies`), with a hint when
   Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Liked (list=LL), Watch later

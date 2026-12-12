@@ -99,6 +99,7 @@ static class Http
         if (res.StatusCode == HttpStatusCode.Unauthorized) throw new InvalidOperationException("the API key was refused");
         if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"the site answered {(int)res.StatusCode} {res.ReasonPhrase}");
         var body = await res.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(body)) return null; // some sites answer "nothing found" with an empty body
         try { return JsonDocument.Parse(body); }
         catch (JsonException) { throw new InvalidOperationException("the site sent a page instead of data (maybe blocked)"); }
     }
@@ -265,18 +266,68 @@ public sealed class Rule34Provider : ITagProvider
 
     static string Auth => "&user_id=" + Uri.EscapeDataString(User) + "&api_key=" + Uri.EscapeDataString(Key);
 
-    /// <summary>Default query for a file: md5:hash when the name is a hash, else hints as tags plus "video".</summary>
+    static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "a", "an", "the", "for", "of", "and", "in", "on", "to", "with", "by", "at", "from", "is", "my", "your", "video", "animation",
+        "2160p", "1440p", "1080p", "720p", "480p", "4k", "60fps", "30fps", "hd", "uhd", "fhd", "sound", "mp4", "webm", "final", "full",
+    };
+
+    /// <summary>
+    /// Default query for a file: md5:hash when the name is a hash, else words: Artist tags and folder first,
+    /// then the file name's words (each word is matched to a real tag when searching).
+    /// </summary>
     public static string QueryFor(string fileName, IEnumerable<string> hints)
     {
-        if (Md5Rx.Match(Path.GetFileNameWithoutExtension(fileName)) is { Success: true } m) return "md5:" + m.Value.ToLowerInvariant();
-        var tags = hints.Select(h => TagText.Clean(h, lower: true)).Where(h => h.Length > 1).Distinct().Take(2).ToList();
-        tags.Add("video");
-        return string.Join(" ", tags);
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        if (Md5Rx.Match(stem) is { Success: true } m) return "md5:" + m.Value.ToLowerInvariant();
+        var words = hints.Select(h => TagText.Clean(h, lower: true))
+            .Concat(Regex.Split(stem.ToLowerInvariant(), @"[\s\-_.\[\]\(\)]+"));
+        return string.Join(" ", words.Where(Useful).Distinct().Take(8));
     }
 
+    static bool Useful(string w) => w.Length > 1 && !StopWords.Contains(w) && !w.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// Boorus AND their tags, and file names rarely match tags exactly. So: an md5 or a query with booru syntax
+    /// runs as typed; plain words are matched to real tags (autocomplete), then searched rarest first, dropping
+    /// the commonest tag until something is found. Hits sharing more of the words rank higher.
+    /// </summary>
     public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
     {
-        var url = Base + "&s=post&limit=40&fields=tag_info&tags=" + Uri.EscapeDataString(query.Trim()) + Auth;
+        query = query.Trim();
+        var words = query.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(Useful).Distinct().ToList();
+        bool raw = query.Contains(':') || query.Contains('*') || words.Any(w => w.StartsWith('-') || w.StartsWith('~'));
+        if (raw || words.Count == 0) return await Posts(query, words, ct);
+
+        var known = (await Task.WhenAll(words.Select(w => Resolve(w, ct)))).Where(t => t != null).Select(t => t!.Value)
+            .OrderBy(t => t.Count).ToList();
+        if (known.Count == 0) throw new InvalidOperationException("none of these words is a rule34 tag; try the artist or character name");
+        for (int k = known.Count; k >= 1; k--)
+        {
+            var found = await Posts(string.Join(" ", known.Take(k).Select(t => t.Tag)), words, ct);
+            if (found.Count > 0) return found;
+        }
+        return new();
+    }
+
+    /// <summary>The tag a word names exactly, with its post count (autocomplete needs no key).</summary>
+    static async Task<(string Tag, int Count)?> Resolve(string word, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = await Http.GetJson(new HttpRequestMessage(HttpMethod.Get, "https://api.rule34.xxx/autocomplete.php?q=" + Uri.EscapeDataString(word)), ct);
+            if (doc?.RootElement.ValueKind != JsonValueKind.Array) return null;
+            foreach (var e in doc.RootElement.EnumerateArray())
+                if (string.Equals(e.Str("value"), word, StringComparison.OrdinalIgnoreCase))
+                    return (e.Str("value"), Regex.Match(e.Str("label"), @"\((\d+)\)\s*$") is { Success: true } c ? int.Parse(c.Groups[1].Value) : int.MaxValue);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { }
+        return null;
+    }
+
+    async Task<List<LookupCandidate>> Posts(string tagQuery, List<string> words, CancellationToken ct)
+    {
+        var url = Base + "&s=post&limit=100&fields=tag_info&tags=" + Uri.EscapeDataString(tagQuery) + Auth;
         using var doc = await Http.GetJson(new HttpRequestMessage(HttpMethod.Get, url), ct);
         var list = new List<(LookupCandidate C, int Rank)>();
         if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Array)
@@ -293,7 +344,10 @@ public sealed class Rule34Provider : ITagProvider
             var ext = Path.GetExtension(file).ToLowerInvariant();
             bool video = ext is ".mp4" or ".webm" or ".mkv" or ".mov";
             bool sameSize = Width > 0 && w == Width && h == Height;
-            int rank = i++ + (sameSize ? -1000 : 0) + (video ? 0 : 500); // same size first, pictures last
+            var postTags = p.Str("tags");
+            int shared = words.Count(x => postTags.Contains(x, StringComparison.OrdinalIgnoreCase));
+            // More shared words first, then same size, then videos before pictures.
+            int rank = i++ - shared * 10000 + (sameSize ? -1000 : 0) + (video ? 0 : 500);
             var tags = PostTags(p);
             list.Add((new LookupCandidate
             {

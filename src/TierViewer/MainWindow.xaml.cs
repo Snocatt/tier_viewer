@@ -101,6 +101,9 @@ public partial class MainWindow : Window
             const int WM_MOUSEWHEEL = 0x020A;
             if (handled || msg.message != WM_MOUSEWHEEL || !IsLoaded || !VideoHost.IsVisible) return;
             if (_overlay is { IsMouseOver: true }) return; // over the fullscreen controls
+            // A dialog (tag search, preferences…) may sit over the video: its wheel is its own.
+            foreach (Window w in Application.Current.Windows)
+                if (w != this && w != _overlay && w.IsActive) return;
             var p = WinForms.Cursor.Position;
             var topLeft = VideoHost.PointToScreen(new Point(0, 0));
             var bottomRight = VideoHost.PointToScreen(new Point(VideoHost.ActualWidth, VideoHost.ActualHeight));

@@ -20,8 +20,10 @@ if (-not (Test-Path (Join-Path $root 'lib\yt-dlp.exe')) -or -not (Test-Path (Joi
 Get-Process tierp, TierViewer -ErrorAction SilentlyContinue | Where-Object Path -like '*\Programs\Tier*' | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
+# Self-contained, like the v1.0 Setup that installs to the same folder: a framework-dependent build on top of
+# its files (hostfxr.dll etc.) fails to start with ".NET runtime required".
 Write-Host "Building and installing to $target ..."
-dotnet publish $project -c Release -p:Platform=x64 -r win-x64 --self-contained false -o $target -nologo -v q
+dotnet publish $project -c Release -p:Platform=x64 -r win-x64 --self-contained true -o $target -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
 $exe = Join-Path $target 'tierp.exe'

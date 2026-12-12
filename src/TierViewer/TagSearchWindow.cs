@@ -8,7 +8,7 @@ namespace TierViewer;
 /// <summary>
 /// Tag search: look the playing file up in an online database (TMDB for movies and TV, R18.dev for
 /// JAV codes), pick the right hit, tick the tags to keep. Enter searches, ↑/↓ pick a hit,
-/// Tab reaches the tags (Space ticks), Ctrl+Enter adds them.
+/// Tab reaches the tags (Space ticks, Ctrl+A all, Ctrl+D none), Ctrl+Enter adds them.
 /// </summary>
 public sealed class TagSearchWindow : Window
 {
@@ -35,6 +35,12 @@ public sealed class TagSearchWindow : Window
     /// <summary>Closed by itself after an exact match.</summary>
     public bool AddedWithoutAsking { get; private set; }
     bool _firstSearch = true;
+    readonly StackPanel _tickButtons = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4), Visibility = Visibility.Collapsed };
+
+    void TickAll(bool on)
+    {
+        foreach (var (box, _) in _boxes) box.IsChecked = on;
+    }
 
     public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height)
     {
@@ -98,6 +104,9 @@ public sealed class TagSearchWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && _add.IsEnabled) { e.Handled = true; Apply(); }
+            // Ctrl+A / Ctrl+D tick all / none (Ctrl+A in the search box still selects its text).
+            else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control && !_query.IsKeyboardFocused) { e.Handled = true; TickAll(true); }
+            else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TickAll(false); }
         };
 
         var top = new DockPanel { Margin = new Thickness(14, 12, 14, 0), LastChildFill = true };
@@ -119,8 +128,14 @@ public sealed class TagSearchWindow : Window
         var right = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 0, 0, 0),
-            Content = new StackPanel { Children = { _hitTitle, _tagPanel } },
+            Content = new StackPanel { Children = { _hitTitle, _tickButtons, _tagPanel } },
         };
+        var all = new Button { Content = "All  (Ctrl+A)", Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 2, 8, 2) };
+        var none = new Button { Content = "None  (Ctrl+D)", Padding = new Thickness(8, 2, 8, 2) };
+        all.Click += (_, _) => TickAll(true);
+        none.Click += (_, _) => TickAll(false);
+        _tickButtons.Children.Add(all);
+        _tickButtons.Children.Add(none);
         var middle = new Grid { Margin = new Thickness(14, 0, 14, 0) };
         middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
         middle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
@@ -220,6 +235,7 @@ public sealed class TagSearchWindow : Window
     {
         _tagPanel.Children.Clear();
         _boxes.Clear();
+        _tickButtons.Visibility = Visibility.Collapsed;
         _add.IsEnabled = false;
         if (_hits.SelectedItem is not LookupCandidate c) { _hitTitle.Text = ""; return; }
         _hitTitle.Text = c.ToString();
@@ -260,6 +276,7 @@ public sealed class TagSearchWindow : Window
             }
             _tagPanel.Children.Add(wrap);
         }
+        _tickButtons.Visibility = _boxes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         CountChosen();
     }
 

@@ -119,6 +119,7 @@ public partial class MainWindow : Window
         VideoPanel.MouseClick += (_, e) =>
         {
             if (e.Button == WinForms.MouseButtons.Middle) RunCommand("pause");
+            else if (e.Button == WinForms.MouseButtons.Right) ShowVideoContextMenu();
         };
     }
 

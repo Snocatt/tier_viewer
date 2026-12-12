@@ -110,7 +110,7 @@ public partial class MainWindow
         "speed", "mute", "video-zoom", "video-pan-x", "video-pan-y", "video-rotate",
         "video-aspect-override", "video-crop", "video-unscaled", "panscan", "brightness", "contrast", "gamma",
         "saturation", "hue", "deband", "deinterlace", "sub-visibility", "sub-delay", "sub-scale",
-        "sub-pos", "audio-delay", "loop-file", "loop-playlist", "ab-loop-a", "ab-loop-b", "osd-level", "af",
+        "sub-pos", "audio-delay", "loop-file", "loop-playlist", "ab-loop-a", "ab-loop-b", "osd-level", "af", "vf",
     };
 
     void ResetSettings()

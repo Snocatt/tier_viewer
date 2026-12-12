@@ -144,7 +144,15 @@ public partial class MainWindow
         subs.Items.Add(Item("Load a subtitle file…", LoadSubtitle, enabled: _current != null));
         menu.Items.Add(subs);
         menu.Items.Add(new Separator());
+        AddPictureItems(menu.Items);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Reset video settings (Ctrl+R)", () => RunCommand("reset")));
+    }
 
+    /// <summary>Display-only items (aspect, crop, zoom, rotate, flip, picture), shared by the Video
+    /// menu and the right-click menu on the video.</summary>
+    void AddPictureItems(ItemCollection items)
+    {
         // Aspect ratio
         var aspectNow = _mpv?.GetString("video-aspect-override") ?? "-1";
         var aspect = new MenuItem { Header = "Aspect ratio" };
@@ -153,7 +161,7 @@ public partial class MainWindow
                                   SameAspect(aspectNow, value)));
         aspect.Items.Add(new Separator());
         aspect.Items.Add(Item("Next aspect ratio", NextAspect, key: "aspect"));
-        menu.Items.Add(aspect);
+        items.Add(aspect);
 
         // Crop to a ratio, centred
         var crop = new MenuItem { Header = "Crop" };
@@ -161,7 +169,7 @@ public partial class MainWindow
         crop.Items.Add(Item("None", () => { TrySet("video-crop", ""); Osd("Crop: none"); }, cropNow is "" or "0x0"));
         foreach (var (label, ratio) in new[] { ("16:9", 16.0 / 9), ("4:3", 4.0 / 3), ("21:9", 21.0 / 9), ("1:1", 1.0), ("9:16", 9.0 / 16) })
             crop.Items.Add(Item(label, () => CropTo(ratio, label), enabled: _videoW > 0 && _videoH > 0));
-        menu.Items.Add(crop);
+        items.Add(crop);
 
         // Zoom
         var zoom = new MenuItem { Header = "Zoom" };
@@ -169,7 +177,7 @@ public partial class MainWindow
         zoom.Items.Add(Item("Zoom out", () => ZoomBy(-0.1), key: "zoom:out"));
         zoom.Items.Add(Item("Fill the window (crop edges)", () => { TrySet("panscan", "1"); Osd("Fill the window"); }));
         zoom.Items.Add(Item("Reset", ResetZoom, key: "zoom:reset"));
-        menu.Items.Add(zoom);
+        items.Add(zoom);
 
         // Rotate
         var rotate = new MenuItem { Header = "Rotate" };
@@ -179,7 +187,14 @@ public partial class MainWindow
                                   rotNow == deg));
         rotate.Items.Add(new Separator());
         rotate.Items.Add(Item("Rotate 90°", () => RunCommand("rotate"), key: "rotate"));
-        menu.Items.Add(rotate);
+        items.Add(rotate);
+
+        // Flip (mpv video filters; Ctrl+R clears them)
+        var vf = _mpv?.GetString("vf") ?? "";
+        var flip = new MenuItem { Header = "Flip" };
+        flip.Items.Add(Item("Mirror (left ↔ right)", () => ToggleFlip("hflip", "Mirror"), vf.Contains("hflip")));
+        flip.Items.Add(Item("Upside down", () => ToggleFlip("vflip", "Upside down"), vf.Contains("vflip")));
+        items.Add(flip);
 
         // Picture: brightness and contrast (YUV video; mpv skips RGB sources)
         var picture = new MenuItem { Header = "Brightness and contrast" };
@@ -188,9 +203,26 @@ public partial class MainWindow
         picture.Items.Add(Item("More contrast", () => RunCommand("contrast:up"), key: "contrast:up"));
         picture.Items.Add(Item("Less contrast", () => RunCommand("contrast:down"), key: "contrast:down"));
         picture.Items.Add(Item("Reset", () => RunCommand("picture:reset"), key: "picture:reset"));
-        menu.Items.Add(picture);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Reset video settings (Ctrl+R)", () => RunCommand("reset")));
+        items.Add(picture);
+    }
+
+    void ToggleFlip(string filter, string label)
+    {
+        try { _mpv?.Command("vf", "toggle", filter); } catch { }
+        Osd(label + ((_mpv?.GetString("vf") ?? "").Contains(filter) ? ": on" : ": off"));
+    }
+
+    /// <summary>Right-click on the video: display-only settings. mpv draws local and online videos
+    /// alike, so this works for streaming too.</summary>
+    void ShowVideoContextMenu()
+    {
+        var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        cm.Items.Add(Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
+        cm.Items.Add(new Separator());
+        AddPictureItems(cm.Items);
+        cm.Items.Add(new Separator());
+        cm.Items.Add(Item("Reset video settings", () => RunCommand("reset"), key: "reset"));
+        cm.IsOpen = true;
     }
 
     static bool SameAspect(string now, string value)

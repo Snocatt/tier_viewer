@@ -97,7 +97,7 @@ Done and verified in the app unless marked otherwise:
   suggests one tier up (beat a higher tier) or down (lost to a lower one) with per-file and "Apply all" buttons (one undo step).
   Kinds: random / promotion / relegation / tag vs tag, an optional tag filter, round of
   up to 128, Elo.
-- **Menus**: list right-click has file / selection / group / empty-area menus with icons and live keys
+- **Menus**: right-click on the video (`ShowVideoContextMenu`, Tracks.cs) shows display-only items shared with the Video menu (`AddPictureItems`: aspect, crop, zoom, rotate, flip via mpv `vf` hflip/vflip, brightness/contrast) plus fullscreen and reset; Ctrl+R also clears `vf`. List right-click has file / selection / group / empty-area menus with icons and live keys
   (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key
   (and `Command_Click` runs that command). Menu bar: File · Edit (undo, history, search) · Playback ·
   Audio · Video · Tiers (rate, tier steps, reorganize, auto-move, tier names, image) · Tags (add, quick

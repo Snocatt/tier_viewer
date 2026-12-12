@@ -137,11 +137,15 @@
                 <StackPanel x:Name="Tabs" Orientation="Horizontal" ToolTip="Group the list by tier, folder or tag (V)">
                     <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tiers" Tag="tiers" IsChecked="True"
                                  Checked="Tab_Checked" />
-                    <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Folders" Tag="folders"
+                    <RadioButton x:Name="FoldersTab" Style="{StaticResource TabButton}" GroupName="View" Content="Folders" Tag="folders"
                                  Checked="Tab_Checked" />
                     <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tags" Tag="tags"
                                  Checked="Tab_Checked" />
                 </StackPanel>
+                <TextBlock Text="|" Foreground="{StaticResource BorderBrush}" VerticalAlignment="Center" Margin="4,0,8,0" FontSize="15" />
+                <RadioButton x:Name="StreamingTab" Style="{StaticResource TabButton}" GroupName="Streaming" Content="Streaming"
+                             ToolTip="Your online videos (YouTube, Dailymotion). Click again to go back to the folder library."
+                             Click="StreamingTab_Click" />
             </DockPanel>
             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,-1,6,0" />
 

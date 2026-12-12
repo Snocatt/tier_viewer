@@ -28,6 +28,8 @@ public sealed class OnlineRecord
     public DateTime Added { get; set; } = DateTime.Now;
     /// <summary>The playlist it was brought in from, if any.</summary>
     public string Playlist { get; set; } = "";
+    /// <summary>The address of that playlist / channel, to look for new videos later.</summary>
+    public string Source { get; set; } = "";
 }
 
 /// <summary>
@@ -67,6 +69,24 @@ public sealed class TagDb
 
     public static string DirKey(string dir) =>
         "dir:" + AsciiLower(System.IO.Path.GetFileName(dir.TrimEnd('\\', '/')));
+
+    /// <summary>Online videos taken out of this library: a playlist read again does not bring them back.</summary>
+    public HashSet<string> Removed
+    {
+        get
+        {
+            if (_removed != null) return _removed;
+            _removed = new(StringComparer.Ordinal);
+            if (Settings["removed"] is JsonArray a)
+                foreach (var n in a) if (n is JsonValue v && v.TryGetValue<string>(out var k)) _removed.Add(k);
+            return _removed;
+        }
+    }
+    HashSet<string>? _removed;
+
+    /// <summary>Write <see cref="Removed"/> back into the settings (saved with the next save).</summary>
+    public void StoreRemoved() =>
+        Settings["removed"] = new JsonArray(Removed.Order(StringComparer.Ordinal).Select(k => (JsonNode?)k).ToArray());
 
     public bool MoveOnRate
     {
@@ -137,7 +157,7 @@ public sealed class TagDb
                 string S(string n) => o[n] is JsonValue sv && sv.TryGetValue<string>(out var str) ? str : "";
                 db.Online[key] = new OnlineRecord
                 {
-                    Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"),
+                    Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"), Source = S("source"),
                     Added = DateTime.TryParse(S("added"), System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
                 };
@@ -185,6 +205,7 @@ public sealed class TagDb
                 if (o.Channel != "") j["channel"] = o.Channel;
                 if (o.Thumb != "") j["thumb"] = o.Thumb;
                 if (o.Playlist != "") j["playlist"] = o.Playlist;
+                if (o.Source != "") j["source"] = o.Source;
                 online[key] = j;
             }
             root["online"] = online;

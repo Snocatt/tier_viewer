@@ -19,10 +19,23 @@ public partial class MainWindow
 
     void OpenAddress_Click(object sender, RoutedEventArgs e) => AskAddress();
 
-    void OnlineLibrary_Click(object sender, RoutedEventArgs e)
+    Library? _streaming, _local;
+
+    /// <summary>The streaming library, loaded once and kept (also while a folder library is shown).</summary>
+    Library Streaming => _streaming ??= Library.OpenOnline();
+
+    void OnlineLibrary_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
+
+    /// <summary>Switch the list to the streaming library (or back to the last folder library). What plays keeps playing.</summary>
+    void ShowStreaming(bool on)
     {
-        UseLibrary(Library.OpenOnline(), "Online videos");
+        if (on && _library?.IsStreaming != true) UseLibrary(Streaming, "Streaming", play: false);
+        else if (!on && _library?.IsStreaming == true && _local != null) UseLibrary(_local, _local.Root, play: false);
+        else if (!on && _local == null) Osd("No folder library open yet (File › Open folder)");
+        Playlist.ShowStreaming(_library?.IsStreaming == true);
     }
+
+    void ToggleStreaming() => ShowStreaming(_library?.IsStreaming != true);
 
     /// <summary>Ctrl+L: ask for an address (the clipboard's, if it holds one).</summary>
     void AskAddress()
@@ -54,13 +67,14 @@ public partial class MainWindow
         var url = AddressIn(text) ?? text.Trim();
         var single = IsCollection(url) ? null : VideoRef.FromUrl(url);
         if (single == null && YtDlp.Missing is { } missing) { Osd(missing); return; }
-        if (_library == null) UseLibrary(Library.OpenOnline(), "Online videos", play: false);
-        var lib = _library!;
+        // Online videos all live in the Streaming library.
+        var lib = Streaming;
 
         if (single != null)
         {
             // Added and played at once; the title, channel and length arrive a moment later.
-            var item = lib.AddOnline(new[] { new VideoInfo { Ref = single } })[0];
+            var item = lib.AddOnline(new[] { new VideoInfo { Ref = single } }, explicitly: true)[0];
+            if (_library != lib) UseLibrary(lib, "Streaming", play: false);
             Play(item);
             try
             {
@@ -81,17 +95,27 @@ public partial class MainWindow
             var (title, videos) = await YtDlp.Playlist(url, CancellationToken.None);
             if (videos.Count == 0) { Osd("No YouTube or Dailymotion videos found at that address"); return; }
             int before = lib.Items.Count(i => i.IsOnline);
-            var items = lib.AddOnline(videos, title);
+            var items = lib.AddOnline(videos, title, url);
             int added = lib.Items.Count(i => i.IsOnline) - before;
-            Osd(added == items.Count ? $"Added {added} videos{(title != "" ? " from " + title : "")}"
-                : $"Added {added} new videos ({items.Count - added} were already here)");
-            if (_current == null) Play(items[0]);
+            int skipped = videos.Count - items.Count;
+            Osd((added == items.Count ? $"Added {added} videos{(title != "" ? " from " + title : "")} to Streaming"
+                : $"Added {added} new videos to Streaming ({items.Count - added} were already there)")
+                + (skipped > 0 ? $", {skipped} removed before left out" : ""));
+            if (_library == null || _library == lib) { if (_library != lib) UseLibrary(lib, "Streaming", play: false); }
+            if (_current == null && items.Count > 0 && _library == lib) Play(items[0]);
         }
         catch (Exception ex) { Osd("Could not read that address: " + ex.Message); }
         finally
         {
             _addressBusy = 0;
-            StatusText.Text = _library?.Root ?? "";
+            StatusText.Text = _library?.IsStreaming == true ? "Streaming" : _library?.Root ?? "";
         }
+    }
+
+    /// <summary>"Check for new videos" on a source group: read its playlist / channel again (removed ones stay out).</summary>
+    void RefreshSource(MediaItem sample)
+    {
+        if (sample.Online is not { Source.Length: > 0 } rec) return;
+        OpenAddress(rec.Source);
     }
 }

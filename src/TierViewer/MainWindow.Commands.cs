@@ -67,6 +67,7 @@ public partial class MainWindow
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
             case "openurl": AskAddress(); return;
+            case "streaming": ToggleStreaming(); return;
             case "paste": PasteAddress(); return;
             case "shortcuts": ShowShortcuts(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;
@@ -140,6 +141,7 @@ public partial class MainWindow
                     lib.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
                 return;
             case "remove": RemoveItems(items, trash: false); return;
+            case "source:refresh": RefreshSource(items[0]); return;
             case "trash":
                 if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", AppInfo.Name,
                         MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)

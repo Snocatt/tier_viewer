@@ -47,10 +47,13 @@ public sealed class Library
     /// <summary>The library kept in the app's data folder for online videos added with no library open.</summary>
     public static Library OpenOnline()
     {
-        var root = Path.Combine(AppInfo.DataDir, "Online");
-        Directory.CreateDirectory(root);
-        return new Library(root, new List<MediaItem>());
+        Directory.CreateDirectory(StreamingRoot);
+        return new Library(StreamingRoot, new List<MediaItem>());
     }
+
+    public static readonly string StreamingRoot = Path.Combine(AppInfo.DataDir, "Online");
+    /// <summary>The Streaming library (online videos), not a folder of files.</summary>
+    public bool IsStreaming => Same(Root, StreamingRoot);
 
     // ---------------- online videos ----------------
 
@@ -58,17 +61,24 @@ public sealed class Library
     /// Add online videos (already-added ones are kept, with their title / length filled in if missing).
     /// Returns the items in the given order.
     /// </summary>
-    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "")
+    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "", string source = "", bool explicitly = false)
     {
         var result = new List<MediaItem>();
         var added = new List<MediaItem>();
         foreach (var v in videos)
         {
             var key = v.Ref.Key;
+            // Taken out before: only an address opened on purpose brings it back.
+            if (Db.Removed.Contains(key))
+            {
+                if (!explicitly) continue;
+                Db.Removed.Remove(key);
+                Db.StoreRemoved();
+            }
             var item = Items.FirstOrDefault(i => i.IsOnline && i.Key == key);
             if (item == null)
             {
-                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist };
+                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source };
                 Db.Online[key] = rec;
                 if (v.Duration > 0) Db.Meta[key] = v.Duration;
                 item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };
@@ -220,7 +230,7 @@ public sealed class Library
     /// <summary>Folder of the item relative to the root ("" for the root itself).</summary>
     public string RelativeFolder(MediaItem item)
     {
-        if (item.Online is { } rec) return "Online · " + (rec.Playlist != "" ? rec.Playlist : item.Video!.SiteName);
+        if (item.Online is { } rec) return rec.Playlist != "" ? rec.Playlist : item.Video!.SiteName + " (added by address)";
         var dir = Path.GetDirectoryName(item.FullPath)!;
         if (!IsUnder(item.FullPath, Root)) return dir;
         var rel = Path.GetRelativePath(Root, dir);
@@ -485,7 +495,12 @@ public sealed class Library
     {
         Items.Remove(item);
         // An online item lives only in this list, so taking it out forgets it (its rating stays in the central database).
-        if (item.IsOnline && Db.Online.Remove(item.Key)) Save();
+        if (item.IsOnline && Db.Online.Remove(item.Key))
+        {
+            Db.Removed.Add(item.Key);
+            Db.StoreRemoved();
+            Save();
+        }
         _pending.RemoveAll(m => m.Item == item);
         RaiseChanged();
     }

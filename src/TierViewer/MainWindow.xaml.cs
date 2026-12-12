@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;
+        Playlist.StreamingRequested += ToggleStreaming;
         Playlist.ItemCommand += (items, cmd) =>
         {
             if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);

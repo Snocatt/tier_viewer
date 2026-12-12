@@ -73,7 +73,17 @@ public partial class MainWindow
     /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
     void UseLibrary(Library library, string status, bool play = true)
     {
-        if (_library != null) { _library.Playing = null; _library.ProcessPending(); _library.SaveMetaIfChanged(); }
+        if (_library != null)
+        {
+            _library.Playing = null;
+            _library.ProcessPending();
+            _library.SaveMetaIfChanged();
+            _library.Flush();
+            _library.Message -= Osd;
+            _library.Changed -= OnLibraryChanged;
+        }
+        if (library.IsStreaming) _streaming = library;
+        else _local = library;
         _library = library;
         _library.Message += Osd;
         _library.Changed += OnLibraryChanged;
@@ -83,6 +93,7 @@ public partial class MainWindow
         _history.Clear();
 
         Playlist.Library = _library;
+        Playlist.ShowStreaming(_library.IsStreaming);
         MoveToggle.IsChecked = _library.Db.MoveOnRate;
         StatusText.Text = status;
         UpdateBadges();

@@ -761,6 +761,18 @@ public partial class PlaylistView : UserControl
         }
     }
 
+    /// <summary>The Streaming tab was clicked: switch to the streaming library, or back.</summary>
+    public event Action? StreamingRequested;
+
+    void StreamingTab_Click(object sender, RoutedEventArgs e) => StreamingRequested?.Invoke();
+
+    /// <summary>Show whether the streaming library is the open one (its folders are sources: playlists, channels).</summary>
+    public void ShowStreaming(bool on)
+    {
+        StreamingTab.IsChecked = on;
+        FoldersTab.Content = on ? "Sources" : "Folders";
+    }
+
     void Tab_Checked(object sender, RoutedEventArgs e)
     {
         _view = (sender as RadioButton)?.Tag as string ?? "tiers";
@@ -831,10 +843,10 @@ public partial class PlaylistView : UserControl
         }
         menu.Items.Add(new Separator());
 
-        bool anyHeld = items.Any(i => WordMatches(i, "held")), anyFree = items.Any(i => !WordMatches(i, "held"));
+        bool anyHeld = items.Any(i => WordMatches(i, "held")), anyFree = items.Any(i => !i.IsOnline && !WordMatches(i, "held"));
         if (anyFree) menu.Items.Add(MenuItem($"Move to the hold folder ({Settings.Current.HoldFolder})", () => Run("hold"), Glyph.Folder));
         if (anyHeld) menu.Items.Add(MenuItem("Return from the hold folder", () => Run("unhold"), Glyph.Back));
-        menu.Items.Add(MenuItem(many ? "Copy paths" : "Copy path", () =>
+        menu.Items.Add(MenuItem(items.All(i => i.IsOnline) ? (many ? "Copy addresses" : "Copy address") : many ? "Copy paths" : "Copy path", () =>
         {
             try { Clipboard.SetText(string.Join(Environment.NewLine, items.Select(i => i.FullPath))); } catch { }
         }, Glyph.Copy));
@@ -845,8 +857,13 @@ public partial class PlaylistView : UserControl
             menu.Items.Add(MenuItem("Show in Explorer", () =>
                 Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Remove from the list", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
-        menu.Items.Add(MenuItem("Move to the Recycle Bin", () => Run("trash"), Glyph.Delete, KeyOf("trash")));
+        if (items.All(i => i.IsOnline))
+            menu.Items.Add(MenuItem("Remove from the library (won't come back)", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
+        else
+        {
+            menu.Items.Add(MenuItem("Remove from the list", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
+            menu.Items.Add(MenuItem("Move to the Recycle Bin", () => Run("trash"), Glyph.Delete, KeyOf("trash")));
+        }
     }
 
     /// <summary>Menu for a group header (a tier, folder or tag).</summary>
@@ -864,6 +881,8 @@ public partial class PlaylistView : UserControl
         if (Scope.Count > 0 && !alone) menu.Items.Add(MenuItem("Play everything", ClearScope, Glyph.List));
         menu.Items.Add(new Separator());
 
+        if (_view == "folders" && files.FirstOrDefault(f => f.Online is { Source.Length: > 0 }) is { } src)
+            menu.Items.Add(MenuItem("Check for new videos", () => ItemCommand?.Invoke(new[] { src }, "source:refresh"), Glyph.Back));
         menu.Items.Add(MenuItem($"Select all files in this group ({files.Count})", () => SelectGroup(id), Glyph.SelectAll));
         if (files.Count > 0) menu.Items.Add(RateMenu($"Rate all in this group ({files.Count})", files, cmd => ItemCommand?.Invoke(files, cmd)));
         menu.Items.Add(new Separator());

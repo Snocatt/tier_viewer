@@ -20,6 +20,9 @@ public sealed class TagSearchWindow : Window
     readonly string _r34Query;
     readonly Rule34VideoProvider _r34v = new();
     readonly string _r34vQuery;
+    readonly StashDbProvider _stash = new();
+    readonly ThePornDbProvider _tpdb = new();
+    readonly string _sceneQuery;
     readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
     readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
     readonly ListBox _hits = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
@@ -70,8 +73,13 @@ public sealed class TagSearchWindow : Window
         _r34v.Length = item.Duration;
         _r34vQuery = Rule34VideoProvider.QueryFor(item.Name);
         _r34v.FileKey = Rule34VideoProvider.Norm(_r34vQuery);
-        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 4);
-        _query.Text = _source.SelectedIndex == 4 ? _r34vQuery
+        _source.Items.Add(_stash.Name);
+        _source.Items.Add(_tpdb.Name);
+        _stash.FilePath = _tpdb.FilePath = item.FullPath;
+        _stash.Length = _tpdb.Length = item.Duration;
+        _sceneQuery = SceneTags.QueryFor(item.Name);
+        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 6);
+        _query.Text = _source.SelectedIndex >= 5 ? _sceneQuery : _source.SelectedIndex == 4 ? _r34vQuery
             : _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
         _tmdb.Year = _parsed.Year;
         _tmdb.TvHint = _parsed.Tv;
@@ -91,8 +99,9 @@ public sealed class TagSearchWindow : Window
             Settings.Current.Save();
             if (_source.SelectedIndex == 3) _query.Text = _r34Query;
             else if (_source.SelectedIndex == 4) _query.Text = _r34vQuery;
+            else if (_source.SelectedIndex >= 5) _query.Text = _sceneQuery;
             else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
-            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
+            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || _query.Text == _sceneQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
             Search();
         };
         _hits.SelectionChanged += (_, _) => ShowHit();
@@ -185,6 +194,8 @@ public sealed class TagSearchWindow : Window
             2 => new ITagProvider[] { _r18 },
             3 => new ITagProvider[] { _r34 },
             4 => new ITagProvider[] { _r34v },
+            5 => new ITagProvider[] { _stash },
+            6 => new ITagProvider[] { _tpdb },
             _ when query.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) => new ITagProvider[] { _r34 },
             _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
         };

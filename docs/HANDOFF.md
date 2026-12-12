@@ -129,7 +129,10 @@ Done and verified in the app unless marked otherwise:
   (deleted tags are dropped), a trailing "(series)" is cut, an existing tag's spelling wins (letters/digits key), and
   "a_b" made of two existing tags becomes both. Manage Tags suggestions also pair "x (series)"/"x" and, for named
   categories (artist, character, series, actor, director, studio), "samus"/"samus_aran"; "Not the same" remembers
-  the pair (`Settings.IgnoredMerges`). TMDB has not been tried with a real key yet. Batch lookup is planned later.
+  the pair (`Settings.IgnoredMerges`).
+  StashDB (`StashDbProvider`, GraphQL, header `ApiKey`) and ThePornDB (`ThePornDbProvider`, Bearer key): the file's OSHASH
+  (`OsHash`) is looked up first (`findScenesBySceneFingerprints`, `scenes/hash/{hash}`) and counts as exact; then text
+  (`searchScenes{scenes}`, `scenes?parse=` file name). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 

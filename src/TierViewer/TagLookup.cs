@@ -488,3 +488,189 @@ public sealed class Rule34VideoProvider : ITagProvider
         return tags;
     }
 }
+
+/// <summary>OpenSubtitles-style hash (size + 64-bit sums of the first and last 64 KB): what StashDB and ThePornDB call OSHASH.</summary>
+public static class OsHash
+{
+    static readonly Dictionary<string, string?> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    public static string? Of(string path)
+    {
+        lock (Cache) if (Cache.TryGetValue(path, out var known)) return known;
+        string? hash = null;
+        try
+        {
+            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            const int chunk = 64 * 1024;
+            if (f.Length >= chunk)
+            {
+                ulong sum = (ulong)f.Length;
+                var buf = new byte[chunk];
+                foreach (var at in new[] { 0L, f.Length - chunk })
+                {
+                    f.Position = at;
+                    f.ReadExactly(buf);
+                    for (int i = 0; i < chunk; i += 8) unchecked { sum += BitConverter.ToUInt64(buf, i); }
+                }
+                hash = sum.ToString("x16");
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        lock (Cache) Cache[path] = hash;
+        return hash;
+    }
+}
+
+/// <summary>Shared tag mapping for scene databases: performers, studio (and its network), tags.</summary>
+static class SceneTags
+{
+    public static List<TagSuggestion> Build(IEnumerable<string> performers, string studio, string network, IEnumerable<string> tags)
+    {
+        var list = new List<TagSuggestion>();
+        foreach (var p in performers) TagText.Add(list, p, "Actor");
+        if (studio != "") TagText.Add(list, studio, "Studio");
+        if (network != "" && !string.Equals(network, studio, StringComparison.OrdinalIgnoreCase)) TagText.Add(list, network, "Studio", on: false);
+        foreach (var t in tags) TagText.Add(list, t, "Genre", lower: true, on: false);
+        return list;
+    }
+
+    public static string Year(string date) => date.Length >= 4 ? date[..4] : "";
+
+    public static string Length(int seconds) => seconds > 0 ? TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : "";
+
+    /// <summary>The query a scene database gets by default: the file name with separators as spaces.</summary>
+    public static string QueryFor(string fileName) =>
+        Regex.Replace(Path.GetFileNameWithoutExtension(fileName), @"[._\-\[\]\(\)]+", " ").Trim();
+}
+
+/// <summary>
+/// StashDB (stashdb.org, GraphQL, free account API key): Western scenes. The file's OSHASH finds the exact
+/// scene; otherwise a text search on the title words.
+/// </summary>
+public sealed class StashDbProvider : ITagProvider
+{
+    const string Url = "https://stashdb.org/graphql";
+    public string Name => "Western scenes (StashDB)";
+    static string Key => Settings.Current.StashDbKey?.Trim() ?? "";
+    public string? Unavailable => Key == "" ? "StashDB needs a free account: stashdb.org → your profile → API key, then Preferences → Tag search." : null;
+    public string FilePath { get; set; } = "";
+    public TimeSpan? Length { get; set; }
+
+    const string SceneFields = "id title release_date duration studio { name parent { name } } performers { performer { name } } tags { name }";
+
+    async Task<JsonDocument?> Query(string query, object variables, CancellationToken ct)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, Url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { query, variables }), System.Text.Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Add("ApiKey", Key);
+        var doc = await Http.GetJson(req, ct);
+        if (doc != null && doc.RootElement.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0)
+        {
+            var msg = errors[0].Str("message");
+            doc.Dispose();
+            throw new InvalidOperationException(msg == "not authorized" ? "the API key was refused" : msg);
+        }
+        return doc;
+    }
+
+    LookupCandidate Candidate(JsonElement s, bool exact)
+    {
+        var studio = s.Obj("studio");
+        int secs = s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetInt32() : 0;
+        bool sameLength = Length is { } len && secs > 0 && Math.Abs(len.TotalSeconds - secs) <= 3;
+        return new LookupCandidate
+        {
+            Provider = this, Id = s.Str("id"), Kind = "stash", Exact = exact, Title = s.Str("title"),
+            Subtitle = string.Join(" · ", new[] { studio.Str("name"), SceneTags.Year(s.Str("release_date")), SceneTags.Length(secs),
+                exact ? "same file" : sameLength ? "same length" : "" }.Where(x => x != "")),
+            Tags = SceneTags.Build(s.Arr("performers").Select(p => p.Obj("performer").Str("name")), studio.Str("name"),
+                studio.Obj("parent").Str("name"), s.Arr("tags").Select(t => t.Str("name"))),
+        };
+    }
+
+    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
+    {
+        var list = new List<LookupCandidate>();
+        if (FilePath != "" && await Task.Run(() => OsHash.Of(FilePath), ct) is { } hash)
+        {
+            using var doc = await Query($"query($f: [[FingerprintQueryInput!]!]!) {{ findScenesBySceneFingerprints(fingerprints: $f) {{ {SceneFields} }} }}",
+                new { f = new[] { new[] { new { hash, algorithm = "OSHASH" } } } }, ct);
+            foreach (var group in doc?.RootElement.Obj("data").Arr("findScenesBySceneFingerprints") ?? Enumerable.Empty<JsonElement>())
+                if (group.ValueKind == JsonValueKind.Array)
+                    foreach (var s in group.EnumerateArray()) list.Add(Candidate(s, exact: true));
+        }
+        if (query.Trim() != "")
+        {
+            using var doc = await Query($"query($t: String!) {{ searchScenes(term: $t, limit: 30) {{ scenes {{ {SceneFields} }} }} }}", new { t = query.Trim() }, ct);
+            var found = (doc?.RootElement.Obj("data").Obj("searchScenes").Arr("scenes") ?? Enumerable.Empty<JsonElement>())
+                .Select(s => Candidate(s, exact: false)).Where(c => list.All(x => x.Id != c.Id)).ToList();
+            // Same length first, then the site's order.
+            list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith("same length") ? 0 : 1));
+        }
+        return list;
+    }
+
+    public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
+}
+
+/// <summary>
+/// ThePornDB (theporndb.net, free API key): Western scenes and some creator sites (OnlyFans etc.).
+/// The file's OSHASH finds the exact scene; otherwise its "parse" search reads the file name.
+/// </summary>
+public sealed class ThePornDbProvider : ITagProvider
+{
+    const string Base = "https://api.theporndb.net/";
+    public string Name => "Western scenes (ThePornDB)";
+    static string Key => Settings.Current.TpdbKey?.Trim() ?? "";
+    public string? Unavailable => Key == "" ? "ThePornDB needs a free API key: theporndb.net → profile → API tokens, then Preferences → Tag search." : null;
+    public string FilePath { get; set; } = "";
+    public TimeSpan? Length { get; set; }
+
+    HttpRequestMessage Req(string path)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, Base + path);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
+        return req;
+    }
+
+    LookupCandidate Candidate(JsonElement s, bool exact)
+    {
+        var site = s.Obj("site");
+        int secs = s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetInt32() : 0;
+        bool sameLength = Length is { } len && secs > 0 && Math.Abs(len.TotalSeconds - secs) <= 3;
+        return new LookupCandidate
+        {
+            Provider = this, Id = s.Str("id"), Kind = "tpdb", Exact = exact, Title = s.Str("title"),
+            Subtitle = string.Join(" · ", new[] { site.Str("name"), SceneTags.Year(s.Str("date")), SceneTags.Length(secs),
+                exact ? "same file" : sameLength ? "same length" : "" }.Where(x => x != "")),
+            Tags = SceneTags.Build(s.Arr("performers").Select(p => p.Str("name")), site.Str("name"),
+                site.Obj("network").Str("name"), s.Arr("tags").Select(t => t.Str("name"))),
+        };
+    }
+
+    static IEnumerable<JsonElement> Data(JsonDocument? doc) =>
+        doc?.RootElement.Obj("data") is { } d ? d.ValueKind == JsonValueKind.Array ? d.EnumerateArray() : d.ValueKind == JsonValueKind.Object ? new[] { d } : Enumerable.Empty<JsonElement>()
+            : Enumerable.Empty<JsonElement>();
+
+    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
+    {
+        var list = new List<LookupCandidate>();
+        if (FilePath != "" && await Task.Run(() => OsHash.Of(FilePath), ct) is { } hash)
+        {
+            using var doc = await Http.GetJson(Req("scenes/hash/" + hash), ct);
+            foreach (var s in Data(doc)) list.Add(Candidate(s, exact: true));
+        }
+        if (query.Trim() != "")
+        {
+            using var doc = await Http.GetJson(Req("scenes?per_page=30&parse=" + Uri.EscapeDataString(query.Trim())), ct);
+            var found = Data(doc).Select(s => Candidate(s, exact: false)).Where(c => list.All(x => x.Id != c.Id)).ToList();
+            list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith("same length") ? 0 : 1));
+        }
+        return list;
+    }
+
+    public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
+}

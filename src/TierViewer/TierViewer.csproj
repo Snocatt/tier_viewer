@@ -35,10 +35,14 @@
     </None>
   </ItemGroup>
 
-  <!-- yt-dlp.exe and deno.exe (online videos) are not in git either; tools/get-ytdlp.ps1 fetches them into lib/. -->
+  <!-- yt-dlp.exe, deno.exe and ffmpeg.exe (online videos, downloads) are not in git either; tools/get-ytdlp.ps1 fetches them into lib/. -->
   <ItemGroup>
     <None Include="..\..\lib\yt-dlp.exe" Condition="Exists('..\..\lib\yt-dlp.exe')">
       <Link>yt-dlp.exe</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\lib\ffmpeg.exe" Condition="Exists('..\..\lib\ffmpeg.exe')">
+      <Link>ffmpeg.exe</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\..\lib\deno.exe" Condition="Exists('..\..\lib\deno.exe')">

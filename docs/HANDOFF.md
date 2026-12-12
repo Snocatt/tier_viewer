@@ -166,7 +166,7 @@ Done and verified in the app unless marked otherwise:
   **Download** (`Downloads.cs`): on by itself only for a stated free license (Creative Commons / public domain, yt-dlp
   "license"); every site only with Preferences › Streaming "allow downloads from any site" (off by default). Saves
   "Title [id].ext" + .info.json to `Settings.DownloadFolder` (default Videos\Tier Player), so the file shares tier/tags.
-  No ffmpeg: yt-dlp takes the best single file (often 360p on YouTube); with ffmpeg beside yt-dlp, best video+audio.
+  ffmpeg.exe (yt-dlp FFmpeg-Builds, GPL, ~170MB, no ffprobe) sits beside yt-dlp, so downloads join the best video+audio (BBB 4K60 = 730MB); without it the best single file (often 360p).
   **Accounts** (`StreamingAccounts.cs`, Streaming › Accounts, `Settings.StreamingAccounts`): Sean chose Firefox
   profiles (`--cookies-from-browser firefox:<folder>`, profiles.ini); fallback cookies.txt (`--cookies`), with a hint when
   Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Liked (list=LL), Watch later

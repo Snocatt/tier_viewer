@@ -13,7 +13,7 @@ $programs = [Environment]::GetFolderPath('Programs')
 if (-not (Test-Path (Join-Path $root 'lib\libmpv-2.dll'))) {
     & (Join-Path $PSScriptRoot 'get-libmpv.ps1')
 }
-if (-not (Test-Path (Join-Path $root 'lib\yt-dlp.exe')) -or -not (Test-Path (Join-Path $root 'lib\deno.exe'))) {
+if (-not (Test-Path (Join-Path $root 'lib\yt-dlp.exe')) -or -not (Test-Path (Join-Path $root 'lib\deno.exe')) -or -not (Test-Path (Join-Path $root 'lib\ffmpeg.exe'))) {
     & (Join-Path $PSScriptRoot 'get-ytdlp.ps1')
 }
 

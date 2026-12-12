@@ -38,7 +38,6 @@ public sealed class PreferencesWindow : Window
     readonly TextBox _r34User = new() { Text = Settings.Current.Rule34UserId, Width = 120 };
     readonly TextBox _r34Key = new() { Text = Settings.Current.Rule34ApiKey, Width = 380 };
     readonly TextBox _stashKey = new() { Text = Settings.Current.StashDbKey, Width = 380 };
-    readonly TextBox _tpdbKey = new() { Text = Settings.Current.TpdbKey, Width = 380 };
     readonly CheckBox _downloadAny = new()
     {
         Content = "Show Download for every site, not only videos whose license allows it",
@@ -103,9 +102,8 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Note("Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials."));
         body.Children.Add(Row("Rule34 user id", _r34User, null));
         body.Children.Add(Row("Rule34 API key", _r34Key, null));
-        body.Children.Add(Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key) and ThePornDB (theporndb.net, free account → API tokens)."));
+        body.Children.Add(Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key)."));
         body.Children.Add(Row("StashDB API key", _stashKey, null));
-        body.Children.Add(Row("ThePornDB API key", _tpdbKey, null));
 
         body.Children.Add(Heading("Streaming"));
         foreach (var q in QualityChoices) _quality.Items.Add(MainWindow.QualityLabel(q));
@@ -208,7 +206,6 @@ public sealed class PreferencesWindow : Window
         s.Rule34UserId = _r34User.Text.Trim();
         s.Rule34ApiKey = _r34Key.Text.Trim();
         s.StashDbKey = _stashKey.Text.Trim();
-        s.TpdbKey = _tpdbKey.Text.Trim();
         s.DownloadAnySite = _downloadAny.IsChecked == true;
         s.StreamQuality = QualityChoices[Math.Max(0, _quality.SelectedIndex)];
         s.DownloadFolder = _downloadFolder.Text.Trim();

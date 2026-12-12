@@ -39,6 +39,6 @@ The Movie Database (TMDB)
   certified by TMDB. https://www.themoviedb.org
 
 Other optional tag-search sources (R18.dev, rule34.xxx, rule34video, StashDB,
-ThePornDB, YouTube, Dailymotion) are separate services with their own terms.
+YouTube, Dailymotion) are separate services with their own terms.
 Tier Player is not affiliated with any of them. Keys for services that need one
 are entered by each user in Preferences; none are included.

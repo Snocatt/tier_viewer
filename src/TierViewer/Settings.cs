@@ -49,11 +49,13 @@ public sealed class Settings
     /// <summary>rule34.xxx account user id and API key for tag search.</summary>
     public string Rule34UserId { get; set; } = "";
     public string Rule34ApiKey { get; set; } = "";
-    /// <summary>StashDB and ThePornDB API keys for tag search (Western scenes).</summary>
+    /// <summary>StashDB API key for tag search (Western scenes).</summary>
     public string StashDbKey { get; set; } = "";
-    public string TpdbKey { get; set; } = "";
-    /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 ThePornDB.</summary>
-    public int TagSearchSource { get; set; }
+    /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 online video.</summary>
+    public int TagSearchPick { get; set; }
+    /// <summary>Old name of <see cref="TagSearchPick"/>, read once from older settings files (ThePornDB was 6, online video 7). Never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TagSearchSource { get => 0; set => TagSearchPick = value == 6 ? 0 : value == 7 ? 6 : value; }
     /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
     /// <summary>Show Download for every site, not only free-licensed videos (off by default: the user's call and responsibility).</summary>

@@ -489,7 +489,7 @@ public sealed class Rule34VideoProvider : ITagProvider
     }
 }
 
-/// <summary>OpenSubtitles-style hash (size + 64-bit sums of the first and last 64 KB): what StashDB and ThePornDB call OSHASH.</summary>
+/// <summary>OpenSubtitles-style hash (size + 64-bit sums of the first and last 64 KB): what StashDB calls OSHASH.</summary>
 public static class OsHash
 {
     static readonly Dictionary<string, string?> Cache = new(StringComparer.OrdinalIgnoreCase);
@@ -608,65 +608,6 @@ public sealed class StashDbProvider : ITagProvider
             var found = (doc?.RootElement.Obj("data").Obj("searchScenes").Arr("scenes") ?? Enumerable.Empty<JsonElement>())
                 .Select(s => Candidate(s, exact: false)).Where(c => list.All(x => x.Id != c.Id)).ToList();
             // Same length first, then the site's order.
-            list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith("same length") ? 0 : 1));
-        }
-        return list;
-    }
-
-    public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
-}
-
-/// <summary>
-/// ThePornDB (theporndb.net, free API key): Western scenes and some creator sites (OnlyFans etc.).
-/// The file's OSHASH finds the exact scene; otherwise its "parse" search reads the file name.
-/// </summary>
-public sealed class ThePornDbProvider : ITagProvider
-{
-    const string Base = "https://api.theporndb.net/";
-    public string Name => "Western scenes (ThePornDB)";
-    static string Key => Settings.Current.TpdbKey?.Trim() ?? "";
-    public string? Unavailable => Key == "" ? "ThePornDB needs a free API key: theporndb.net → profile → API tokens, then Preferences → Tag search." : null;
-    public string FilePath { get; set; } = "";
-    public TimeSpan? Length { get; set; }
-
-    HttpRequestMessage Req(string path)
-    {
-        var req = new HttpRequestMessage(HttpMethod.Get, Base + path);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
-        return req;
-    }
-
-    LookupCandidate Candidate(JsonElement s, bool exact)
-    {
-        var site = s.Obj("site");
-        int secs = s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetInt32() : 0;
-        bool sameLength = Length is { } len && secs > 0 && Math.Abs(len.TotalSeconds - secs) <= 3;
-        return new LookupCandidate
-        {
-            Provider = this, Id = s.Str("id"), Kind = "tpdb", Exact = exact, Title = s.Str("title"),
-            Subtitle = string.Join(" · ", new[] { site.Str("name"), SceneTags.Year(s.Str("date")), SceneTags.Length(secs),
-                exact ? "same file" : sameLength ? "same length" : "" }.Where(x => x != "")),
-            Tags = SceneTags.Build(s.Arr("performers").Select(p => p.Str("name")), site.Str("name"),
-                site.Obj("network").Str("name"), s.Arr("tags").Select(t => t.Str("name"))),
-        };
-    }
-
-    static IEnumerable<JsonElement> Data(JsonDocument? doc) =>
-        doc?.RootElement.Obj("data") is { } d ? d.ValueKind == JsonValueKind.Array ? d.EnumerateArray() : d.ValueKind == JsonValueKind.Object ? new[] { d } : Enumerable.Empty<JsonElement>()
-            : Enumerable.Empty<JsonElement>();
-
-    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
-    {
-        var list = new List<LookupCandidate>();
-        if (FilePath != "" && await Task.Run(() => OsHash.Of(FilePath), ct) is { } hash)
-        {
-            using var doc = await Http.GetJson(Req("scenes/hash/" + hash), ct);
-            foreach (var s in Data(doc)) list.Add(Candidate(s, exact: true));
-        }
-        if (query.Trim() != "")
-        {
-            using var doc = await Http.GetJson(Req("scenes?per_page=30&parse=" + Uri.EscapeDataString(query.Trim())), ct);
-            var found = Data(doc).Select(s => Candidate(s, exact: false)).Where(c => list.All(x => x.Id != c.Id)).ToList();
             list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith("same length") ? 0 : 1));
         }
         return list;

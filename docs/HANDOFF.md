@@ -169,9 +169,9 @@ Done and verified in the app unless marked otherwise:
   Shift+1–9 or double-click keep that name, F2 type a name, N not the same, A tick all, Enter merge all ticked, Ctrl+Z/u undo.
   Merges go through `ReplaceTags` (aliases in TagRenames); unticked tags of a merged group are remembered as different.
   Undo restores the library entries, `CentralDb.SaveTagState/RestoreTagState`, IgnoredMerges and tag colours/categories.
-  StashDB (`StashDbProvider`, GraphQL, header `ApiKey`) and ThePornDB (`ThePornDbProvider`, Bearer key): the file's OSHASH
-  (`OsHash`) is looked up first (`findScenesBySceneFingerprints`, `scenes/hash/{hash}`) and counts as exact; then text
-  (`searchScenes{scenes}`, `scenes?parse=` file name). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.
+  StashDB (`StashDbProvider`, GraphQL, header `ApiKey`; ThePornDB was removed in Dec 2026, it never worked): the file's OSHASH
+  (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text
+  (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.
 - **Online videos** (`OnlineVideo.cs`, `MainWindow.Online.cs`): YouTube / Dailymotion addresses open with Ctrl+L
   (File → Open address), Ctrl+V, a dropped link or a command-line URL. One video is added and played at once (details
   fill in after); a playlist / channel is read with `yt-dlp -J --flat-playlist` and added in one go. With no library

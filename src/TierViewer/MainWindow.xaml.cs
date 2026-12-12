@@ -83,11 +83,12 @@ public partial class MainWindow : Window
 
         // The video area is a native (WinForms) window, so WPF drag events never reach it.
         VideoPanel.DragEnter += (_, e) =>
-            e.Effect = e.Data?.GetDataPresent(WinForms.DataFormats.FileDrop) == true
+            e.Effect = e.Data?.GetDataPresent(WinForms.DataFormats.FileDrop) == true || e.Data?.GetDataPresent(WinForms.DataFormats.UnicodeText) == true
                 ? WinForms.DragDropEffects.Copy : WinForms.DragDropEffects.None;
         VideoPanel.DragDrop += (_, e) =>
         {
             if (e.Data?.GetData(WinForms.DataFormats.FileDrop) is string[] paths) OpenPaths(paths);
+            else if (AddressIn(e.Data?.GetData(WinForms.DataFormats.UnicodeText) as string) is { } url) OpenAddress(url);
         };
         // mpv's embedded window doesn't receive mouse input, so the host panel gets the clicks.
         VideoPanel.MouseDoubleClick += (_, e) =>

@@ -61,6 +61,9 @@ public sealed class Mpv : IDisposable
         SetOption("sub-auto", "fuzzy");
         // ...also from subtitle folders next to it.
         SetOption("sub-file-paths", "subs;Subs;subtitles;Subtitles;sub;Sub");
+        // Online addresses go through yt-dlp (beside tierp.exe); Deno beside it answers YouTube's script checks.
+        SetOption("ytdl", "yes");
+        if (YtDlp.Prepare() is { } ytdl) SetOption("script-opts", "ytdl_hook-ytdl_path=" + ytdl);
         // Debugging aid: TIERVIEWER_MPV_LOG=<file> writes mpv's log there.
         if (Environment.GetEnvironmentVariable("TIERVIEWER_MPV_LOG") is { Length: > 0 } log)
         {

@@ -5,7 +5,7 @@ The app is **Tier Player** (exe `tierp.exe`), renamed from TierViewer on 2026-12
 namespace, project folder `src/TierViewer`, local folder and GitHub repo keep the old name.
 
 Read this before starting a new thread. It saves re-reading the code. CLAUDE.md still holds the
-original spec and data rules. State as of 2026-12-11, branch `feat/ui-mockup`, last commit 3be0b33.
+original spec and data rules. State as of 2026-12-12. Work continued on branch `claude/project-thread-h8di0p` (from `feat/ui-mockup`).
 
 ## Working with Sean
 - Reply in **Korean**: short and plain. Code, comments, commits and docs are in English.
@@ -133,6 +133,25 @@ Done and verified in the app unless marked otherwise:
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`) and ThePornDB (`ThePornDbProvider`, Bearer key): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`, `scenes/hash/{hash}`) and counts as exact; then text
   (`searchScenes{scenes}`, `scenes?parse=` file name). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.
+- **Online videos** (`OnlineVideo.cs`, `MainWindow.Online.cs`): YouTube / Dailymotion addresses open with Ctrl+L
+  (File → Open address), Ctrl+V, a dropped link or a command-line URL. One video is added and played at once (details
+  fill in after); a playlist / channel is read with `yt-dlp -J --flat-playlist` and added in one go. With no library
+  open they go to File → Online videos (`%APPDATA%\TierPlayer\Online\.tags.json`). Online items live in the
+  library's `.tags.json` under `"online"` (key `yt:<id>` / `dm:<id>`: title, channel, thumb, added, playlist; length
+  in `meta`), use the same key in `files`, and have `Fingerprint` = that key, so stats, Elo, moments and the central
+  DB work unchanged. `MediaItem.IsOnline` / `Video`; FullPath is the URL (moves, reorganize, Recycle Bin skip them;
+  Del forgets them). A saved file whose video id is known (`VideoRef.FromFile`: `.info.json` beside it, a yt-dlp
+  "[id]" name, or (tag search only) the source URL embedded near the start/end of the file) shares tier and tags with
+  the online item: in one library via `TagDb.Touched` + `Library.SyncVideos`, across libraries via CentralDb key
+  `yt:<id>` (`LinkVideos` on open fills empty entries). Playback: mpv's ytdl hook with `ytdl_hook-ytdl_path`;
+  `YtDlp.Prepare` puts yt-dlp's folder (with deno.exe) first on PATH, since YouTube needs Deno now.
+  yt-dlp.exe + deno.exe live in `lib/` (gitignored, `tools/get-ytdlp.ps1`, copied to the output and installed).
+  Tag search source "YouTube / Dailymotion" (`OnlineVideoProvider`): a known id is an exact match (channel, category,
+  #hashtags ticked; site tags unticked); else file-name words are searched on both sites (YouTube via `ytsearch`,
+  Dailymotion public API, no key), same length first. Covers not shown yet.
+  Queued next (Sean approved): YouTube tab in the list (my playlists, Watch Later, liked, via browser cookies),
+  several accounts (one per browser profile), arena entrant filters from YouTube data. Installer: ask about
+  yt-dlp/Deno ("online video support", on by default); yt-dlp should update itself.
 - **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 
@@ -145,6 +164,7 @@ Done and verified in the app unless marked otherwise:
 - **Rating**: 1–5 and Num1–5 rate · 0 or ` clears · Shift+↑/↓ one tier up/down.
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
+- **Online**: Ctrl+L open address · Ctrl+V open the address on the clipboard.
 - **Tools**: T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
   / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 

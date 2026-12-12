@@ -74,6 +74,8 @@
                 <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14">
                     <MenuItem Header="_File" SubmenuOpened="FileMenu_Opened">
                         <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
+                        <MenuItem Header="Open address (YouTube, Dailymotion)..." InputGestureText="Ctrl+L" Tag="key:openurl" Click="OpenAddress_Click" />
+                        <MenuItem Header="Online videos" Click="OnlineLibrary_Click" />
                         <MenuItem x:Name="RecentMenu" Header="Open recent" />
                         <Separator />
                         <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />

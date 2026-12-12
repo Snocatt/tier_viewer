@@ -838,8 +838,12 @@ public partial class PlaylistView : UserControl
         {
             try { Clipboard.SetText(string.Join(Environment.NewLine, items.Select(i => i.FullPath))); } catch { }
         }, Glyph.Copy));
-        menu.Items.Add(MenuItem("Show in Explorer", () =>
-            Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
+        if (item.IsOnline)
+            menu.Items.Add(MenuItem("Open on " + item.Video!.SiteName, () =>
+                Process.Start(new ProcessStartInfo(item.FullPath) { UseShellExecute = true }), Glyph.OpenFolder));
+        else
+            menu.Items.Add(MenuItem("Show in Explorer", () =>
+                Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Remove from the list", () => Run("remove"), Glyph.Remove, KeyOf("remove")));
         menu.Items.Add(MenuItem("Move to the Recycle Bin", () => Run("trash"), Glyph.Delete, KeyOf("trash")));

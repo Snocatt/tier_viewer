@@ -516,7 +516,7 @@ public static class TournamentSetup
 
         // Folders that hold files, plus the whole library.
         var folders = new List<(string Label, string Path)> { ("Whole library", library.Root) };
-        foreach (var dir in library.Items.Select(i => Path.GetDirectoryName(i.FullPath)!).Distinct(StringComparer.OrdinalIgnoreCase)
+        foreach (var dir in library.Items.Where(i => !i.IsOnline).Select(i => Path.GetDirectoryName(i.FullPath)!).Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             if (!string.Equals(dir.TrimEnd('\\'), library.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                 folders.Add((Path.GetRelativePath(library.Root, dir), dir));

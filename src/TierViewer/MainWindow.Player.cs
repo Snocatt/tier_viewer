@@ -22,7 +22,18 @@ public partial class MainWindow
         switch (name)
         {
             case "time-pos": _timePos = value as double? ?? 0; return;
-            case "duration": if (value is double d) { _duration = d; Dispatcher.BeginInvoke(DrawMoments); } return;
+            case "duration":
+                if (value is double d)
+                {
+                    _duration = d;
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        DrawMoments();
+                        // An online video's length is known once it plays.
+                        if (_current is { IsOnline: true, Duration: null } it && d > 0) { it.Duration = TimeSpan.FromSeconds(d); _library?.CacheSeconds(it, d); _library?.SaveMetaIfChanged(); }
+                    });
+                }
+                return;
         }
         Dispatcher.BeginInvoke(() =>
         {

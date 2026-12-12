@@ -17,6 +17,35 @@ public sealed class MediaItem : INotifyPropertyChanged
         SetPath(path);
     }
 
+    /// <summary>An online video (YouTube / Dailymotion): FullPath is its address, Key is "yt:id".</summary>
+    public MediaItem(int number, VideoRef video, OnlineRecord rec, double? seconds)
+    {
+        Number = number;
+        Video = video;
+        Online = rec;
+        Modified = rec.Added;
+        FullPath = video.Url;
+        Name = rec.Title == "" ? video.Url : rec.Title;
+        Key = video.Key;
+        NameSortKey = NaturalKey(Name);
+        if (seconds is > 0) _duration = TimeSpan.FromSeconds(seconds.Value);
+    }
+
+    /// <summary>The online video this item is (online items) or came from (a saved copy with a known id).</summary>
+    public VideoRef? Video { get; set; }
+    /// <summary>Set for online items only.</summary>
+    public OnlineRecord? Online { get; }
+    public bool IsOnline => Online != null;
+
+    /// <summary>The site's title changed (or arrived) after the item was made.</summary>
+    public void SetTitle(string title)
+    {
+        if (Online == null || title == "") return;
+        Online.Title = Name = title;
+        NameSortKey = NaturalKey(Name);
+        OnChanged(nameof(Name));
+    }
+
     public int Number { get; }
     public long Size { get; }
     public DateTime Modified { get; }
@@ -32,6 +61,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     /// <summary>After the file is moved on disk.</summary>
     public void SetPath(string path)
     {
+        if (IsOnline) return;
         FullPath = path;
         Name = Path.GetFileName(path);
         Key = TagDb.AsciiLower(Name) + "|" + Size;
@@ -44,7 +74,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     public static string NaturalKey(string s) =>
         Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(12, '0'));
 
-    public string SizeText => Size >= 1L << 30 ? $"{Size / (double)(1L << 30):0.0} GB" : $"{Size / (double)(1L << 20):0.0} MB";
+    public string SizeText => IsOnline ? Video!.SiteName : Size >= 1L << 30 ? $"{Size / (double)(1L << 30):0.0} GB" : $"{Size / (double)(1L << 20):0.0} MB";
 
     // ---- rating and tags (copied from the database by Library.Refresh) ----
 

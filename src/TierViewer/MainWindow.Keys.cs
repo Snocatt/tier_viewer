@@ -115,7 +115,15 @@ public partial class MainWindow
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
         var args = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToArray();
         _shellPaths.Clear();
-        if (args.Length > 0) OpenPaths(args);
+        if (args.Length > 0) OpenArgs(args);
+    }
+
+    /// <summary>Files and folders open as a library; web addresses are added as online videos.</summary>
+    void OpenArgs(string[] args)
+    {
+        var paths = args.Where(a => !a.Contains("://")).ToArray();
+        if (paths.Length > 0) OpenPaths(paths);
+        foreach (var url in args.Where(a => a.Contains("://"))) OpenAddress(url);
     }
 
     readonly List<string> _shellPaths = new();
@@ -135,7 +143,7 @@ public partial class MainWindow
             _shellTimer!.Stop();
             var batch = _shellPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             _shellPaths.Clear();
-            if (batch.Length > 0) OpenPaths(batch);
+            if (batch.Length > 0) OpenArgs(batch);
         }, Dispatcher);
         _shellTimer.Stop();
         _shellTimer.Start();

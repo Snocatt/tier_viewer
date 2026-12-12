@@ -13,6 +13,9 @@ $programs = [Environment]::GetFolderPath('Programs')
 if (-not (Test-Path (Join-Path $root 'lib\libmpv-2.dll'))) {
     & (Join-Path $PSScriptRoot 'get-libmpv.ps1')
 }
+if (-not (Test-Path (Join-Path $root 'lib\yt-dlp.exe')) -or -not (Test-Path (Join-Path $root 'lib\deno.exe'))) {
+    & (Join-Path $PSScriptRoot 'get-ytdlp.ps1')
+}
 
 Get-Process tierp, TierViewer -ErrorAction SilentlyContinue | Where-Object Path -like '*\Programs\Tier*' | Stop-Process -Force
 Start-Sleep -Milliseconds 500

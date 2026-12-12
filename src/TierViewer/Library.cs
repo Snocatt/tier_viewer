@@ -34,10 +34,108 @@ public sealed class Library
         Root = root;
         Db = TagDb.Load(root);
         Items = items;
+        foreach (var (key, rec) in Db.Online)
+            if (VideoRef.FromKey(key) is { } v) Items.Add(new MediaItem(Items.Count + 1, v, rec, Db.Meta.TryGetValue(key, out var s) ? s : null) { Fingerprint = key });
+        foreach (var item in Items) if (!item.IsOnline) item.Video = VideoRef.FromFile(item.FullPath, deep: false);
         SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
         _saveTimer.Tick += (_, _) => Flush();
         foreach (var item in Items) Refresh(item);
+        if (Items.Any(i => i.Video != null) && LinkVideos(Items) > 0) Save();
+    }
+
+    /// <summary>The library kept in the app's data folder for online videos added with no library open.</summary>
+    public static Library OpenOnline()
+    {
+        var root = Path.Combine(AppInfo.DataDir, "Online");
+        Directory.CreateDirectory(root);
+        return new Library(root, new List<MediaItem>());
+    }
+
+    // ---------------- online videos ----------------
+
+    /// <summary>
+    /// Add online videos (already-added ones are kept, with their title / length filled in if missing).
+    /// Returns the items in the given order.
+    /// </summary>
+    public List<MediaItem> AddOnline(IEnumerable<VideoInfo> videos, string playlist = "")
+    {
+        var result = new List<MediaItem>();
+        var added = new List<MediaItem>();
+        foreach (var v in videos)
+        {
+            var key = v.Ref.Key;
+            var item = Items.FirstOrDefault(i => i.IsOnline && i.Key == key);
+            if (item == null)
+            {
+                var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist };
+                Db.Online[key] = rec;
+                if (v.Duration > 0) Db.Meta[key] = v.Duration;
+                item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };
+                Items.Add(item);
+                Refresh(item);
+                added.Add(item);
+            }
+            else UpdateOnline(item, v);
+            if (!result.Contains(item)) result.Add(item);
+        }
+        LinkVideos(added);
+        Save();
+        if (added.Count > 0) RaiseChanged();
+        return result;
+    }
+
+    /// <summary>Fill in what the site says (title, channel, cover, length) where it is missing.</summary>
+    public void UpdateOnline(MediaItem item, VideoInfo v)
+    {
+        if (item.Online is not { } rec) return;
+        bool changed = false;
+        if (v.Title != "" && v.Title != rec.Title) { item.SetTitle(v.Title); changed = true; }
+        if (rec.Channel == "" && v.Channel != "") { rec.Channel = v.Channel; changed = true; }
+        if (rec.Thumb == "" && v.Thumbnail != "") { rec.Thumb = v.Thumbnail; changed = true; }
+        if (v.Duration > 0 && item.Duration == null) { item.Duration = TimeSpan.FromSeconds(v.Duration); Db.Meta[item.Key] = v.Duration; changed = true; }
+        if (changed) Save();
+    }
+
+    /// <summary>
+    /// An online item and a saved copy of the same video share their tier and tags: an item without any
+    /// takes them from a copy in this library, else from the central database (another library).
+    /// </summary>
+    int LinkVideos(IEnumerable<MediaItem> items)
+    {
+        int n = 0;
+        var central = CentralDb.Current;
+        foreach (var item in items)
+        {
+            if (item.Video is not { } v || Db.Get(item.Key) is { IsEmpty: false }) continue;
+            var sib = Items.FirstOrDefault(i => i != item && i.Video == v && Db.Get(i.Key) is { IsEmpty: false });
+            var entry = sib != null ? Db.Get(sib.Key)!.Clone()
+                : central.Get(v.Key) is { } rec && (rec.Tier != null || rec.Tags.Count > 0) ? CentralDb.ToEntry(rec) : null;
+            if (entry == null) continue;
+            Db.Set(item.Key, entry);
+            Refresh(item);
+            n++;
+        }
+        return n;
+    }
+
+    /// <summary>Changed entries of video items go to their copies here and to the central database.</summary>
+    void SyncVideos()
+    {
+        if (Db.Touched.Count == 0) return;
+        var central = CentralDb.Current;
+        foreach (var key in Db.Touched.ToList())
+        {
+            if (Items.FirstOrDefault(i => i.Key == key && i.Video != null) is not { } item) continue;
+            var entry = Db.Get(key);
+            foreach (var sib in Items.Where(i => i != item && i.Video == item.Video))
+            {
+                Db.Set(sib.Key, entry?.Clone());
+                Refresh(sib);
+            }
+            if (!item.IsOnline) central.Put(item.Video!.Key, entry, key, item.FullPath);
+        }
+        Db.Touched.Clear();
     }
 
     // ---------------- opening ----------------
@@ -82,9 +180,10 @@ public sealed class Library
     }
 
     static string Trim(string p) => p.Length > 3 ? p.TrimEnd('\\', '/') : p;
-    public static bool Same(string a, string b) =>
+    static bool Web(string p) => p.Contains("://");
+    public static bool Same(string a, string b) => !Web(a) && !Web(b) &&
         string.Equals(Trim(Path.GetFullPath(a)), Trim(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
-    public static bool IsUnder(string path, string root) =>
+    public static bool IsUnder(string path, string root) => !Web(path) &&
         Path.GetFullPath(path).StartsWith(Trim(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
             StringComparison.OrdinalIgnoreCase);
 
@@ -93,6 +192,7 @@ public sealed class Library
     /// <summary>Tier implied by the folder a file sits in: &lt;root&gt;/[topic folders/]&lt;tier folder&gt;/file.</summary>
     public int? FolderStars(MediaItem item)
     {
+        if (item.IsOnline) return null;
         var dir = Path.GetDirectoryName(item.FullPath);
         return dir != null && IsUnder(item.FullPath, Root) && !Same(dir, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
     }
@@ -120,6 +220,7 @@ public sealed class Library
     /// <summary>Folder of the item relative to the root ("" for the root itself).</summary>
     public string RelativeFolder(MediaItem item)
     {
+        if (item.Online is { } rec) return "Online · " + (rec.Playlist != "" ? rec.Playlist : item.Video!.SiteName);
         var dir = Path.GetDirectoryName(item.FullPath)!;
         if (!IsUnder(item.FullPath, Root)) return dir;
         var rel = Path.GetRelativePath(Root, dir);
@@ -321,7 +422,7 @@ public sealed class Library
 
         // A newer rating replaces a move still waiting for the file to stop playing.
         if (Db.MoveOnRate) _pending.RemoveAll(m => m.Item == item && m.NewName == null);
-        if (Db.MoveOnRate && !_pending.Any(m => m.Item == item))
+        if (Db.MoveOnRate && !item.IsOnline && !_pending.Any(m => m.Item == item))
         {
             var home = TierBase(item);
             var target = tier != null ? Path.Combine(home, tier.Folder) : home;
@@ -383,6 +484,8 @@ public sealed class Library
     public void Remove(MediaItem item)
     {
         Items.Remove(item);
+        // An online item lives only in this list, so taking it out forgets it (its rating stays in the central database).
+        if (item.IsOnline && Db.Online.Remove(item.Key)) Save();
         _pending.RemoveAll(m => m.Item == item);
         RaiseChanged();
     }
@@ -851,6 +954,7 @@ public sealed class Library
         _saveTimer.Stop();
         if (!_saveDirty) return;
         _saveDirty = false;
+        SyncVideos();
         if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
         MirrorToCentral();
     }

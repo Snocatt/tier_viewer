@@ -23,7 +23,7 @@ public static class SingleInstance
         _mutex = new Mutex(true, @"Local\" + Id, out var first);
         if (first) return true;
 
-        var paths = args.Select(a => { try { return Path.GetFullPath(a); } catch { return a; } });
+        var paths = args.Select(a => { try { return a.Contains("://") ? a : Path.GetFullPath(a); } catch { return a; } });
         try
         {
             AllowSetForegroundWindow(-1); // let the running copy come to the front

@@ -66,6 +66,8 @@ public partial class MainWindow
             case "selectall": Playlist.SelectAll(); return;
             case "reset": ResetSettings(); return;
             case "prefs": OpenPreferences(); return;
+            case "openurl": AskAddress(); return;
+            case "paste": PasteAddress(); return;
             case "shortcuts": ShowShortcuts(); return;
             case "pause": _mpv?.Command("cycle", "pause"); return;
             case "speed:up": StepSpeed(+1); return;
@@ -215,7 +217,7 @@ public partial class MainWindow
         string? error = null;
         foreach (var item in items)
         {
-            if (trash)
+            if (trash && !item.IsOnline) // an online video has no file: it just leaves the list
             {
                 string? fail = null;
                 for (int attempt = 0; attempt < 10; attempt++)

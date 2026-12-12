@@ -75,6 +75,8 @@ public static class Hotkeys
         new("reorganize", "Reorganize into tier folders…", new[] { "R" }),
         new("move", "Auto-move after rating on / off", new[] { "M" }),
         new("import", "Folder names to tags", new[] { "I" }),
+        new("openurl", "Open a YouTube / Dailymotion address…", new[] { "Ctrl+l" }),
+        new("paste", "Open the address on the clipboard", new[] { "Ctrl+v" }),
         new("reset", "Reset player settings", new[] { "Ctrl+r" }),
         new("prefs", "Preferences…", new[] { "Ctrl+," }),
         new("shortcuts", "Keyboard shortcuts…", new[] { "F1" }),

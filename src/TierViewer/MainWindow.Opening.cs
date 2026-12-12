@@ -45,13 +45,14 @@ public partial class MainWindow
 
     void Window_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent(DataFormats.UnicodeText) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     void Window_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) OpenPaths(paths);
+        else if (AddressIn(e.Data.GetData(DataFormats.UnicodeText) as string) is { } url) OpenAddress(url); // a link dragged from a browser
     }
 
     /// <summary>Open any mix of folders (scanned recursively) and media files, and start playing.</summary>
@@ -66,6 +67,12 @@ public partial class MainWindow
         }
 
         Settings.Current.AddRecent(paths);
+        UseLibrary(library, library.Root);
+    }
+
+    /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
+    void UseLibrary(Library library, string status, bool play = true)
+    {
         if (_library != null) { _library.Playing = null; _library.ProcessPending(); _library.SaveMetaIfChanged(); }
         _library = library;
         _library.Message += Osd;
@@ -77,13 +84,13 @@ public partial class MainWindow
 
         Playlist.Library = _library;
         MoveToggle.IsChecked = _library.Db.MoveOnRate;
-        StatusText.Text = _library.Root;
+        StatusText.Text = status;
         UpdateBadges();
         Activate();
 
         var order = Playlist.PlayOrder();
-        var first = order.FirstOrDefault(Playlist.InScope) ?? order[0];
-        Play(first);
+        if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
+        else if (order.Count == 0) Osd("No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)");
         LoadDurations(_library);
         LoadFingerprints(_library);
         OfferFolderTags(_library);
@@ -107,7 +114,7 @@ public partial class MainWindow
         var missing = new List<(MediaItem Item, string Path, long Size, DateTime Modified)>();
         foreach (var item in library.Items)
         {
-            if (item.Fingerprint != null) continue;
+            if (item.Fingerprint != null || item.IsOnline) continue;
             var info = new FileInfo(item.FullPath);
             if (!info.Exists) continue;
             if (central.CachedFingerprint(item.FullPath, info.Length, info.LastWriteTimeUtc) is { } fp) known.Add((item, fp));
@@ -142,7 +149,7 @@ public partial class MainWindow
         foreach (var item in library.Items)
         {
             if (library.CachedSeconds(item) is { } secs) item.Duration = TimeSpan.FromSeconds(secs);
-            else missing.Add(item);
+            else if (!item.IsOnline) missing.Add(item); // online videos get theirs from the site or from mpv
         }
         if (missing.Count == 0) return;
 

@@ -28,7 +28,7 @@ public partial class MainWindow
     static string MomentFile(MediaItem item, double t)
     {
         var id = item.Fingerprint ?? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Key)))[..32];
-        id = id.Replace("v1:", "");
+        id = id.Replace("v1:", "").Replace(':', '_'); // online videos: "yt:id"
         return System.IO.Path.Combine(MomentDir, $"{id}_{(long)Math.Round(t * 1000)}.jpg");
     }
 

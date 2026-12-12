@@ -194,7 +194,7 @@ public partial class MainWindow
         // Context for Rule34: the folder the file sits in (unless it is the library root, a tier or hold folder)
         // and tags already filed as Artist; the video size ranks same-size posts first.
         var hints = item.Tags.Where(t => string.Equals(TagStyle.CategoryOf(t), "Artist", StringComparison.OrdinalIgnoreCase)).ToList();
-        var folder = System.IO.Path.GetDirectoryName(item.FullPath);
+        var folder = item.IsOnline ? null : System.IO.Path.GetDirectoryName(item.FullPath);
         var folderName = System.IO.Path.GetFileName(folder) ?? "";
         if (folder != null && !string.Equals(folder.TrimEnd('\\'), _library.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
             && !Config.Tiers.Any(t => string.Equals(t.Folder, folderName, StringComparison.OrdinalIgnoreCase))

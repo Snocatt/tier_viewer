@@ -22,6 +22,8 @@ public sealed class TagSearchWindow : Window
     readonly string _r34vQuery;
     readonly StashDbProvider _stash = new();
     readonly ThePornDbProvider _tpdb = new();
+    readonly OnlineVideoProvider _online = new();
+    readonly string _onlineQuery;
     readonly string _sceneQuery;
     readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
     readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
@@ -78,8 +80,14 @@ public sealed class TagSearchWindow : Window
         _stash.FilePath = _tpdb.FilePath = item.FullPath;
         _stash.Length = _tpdb.Length = item.Duration;
         _sceneQuery = SceneTags.QueryFor(item.Name);
-        _source.SelectedIndex = Math.Clamp(Settings.Current.TagSearchSource, 0, 6);
-        _query.Text = _source.SelectedIndex >= 5 ? _sceneQuery : _source.SelectedIndex == 4 ? _r34vQuery
+        _source.Items.Add(_online.Name);
+        _online.FilePath = item.IsOnline ? "" : item.FullPath;
+        _online.Known = item.Video ?? VideoRef.FromFile(item.FullPath);
+        _online.Length = item.Duration;
+        _onlineQuery = _online.QueryFor(item.Name);
+        // A file that came from YouTube / Dailymotion starts there: its id is an exact match.
+        _source.SelectedIndex = _online.Known != null ? 0 : Math.Clamp(Settings.Current.TagSearchSource, 0, 7);
+        _query.Text = _online.Known != null || _source.SelectedIndex == 7 ? _onlineQuery : _source.SelectedIndex >= 5 ? _sceneQuery : _source.SelectedIndex == 4 ? _r34vQuery
             : _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
         _tmdb.Year = _parsed.Year;
         _tmdb.TvHint = _parsed.Tv;
@@ -99,9 +107,10 @@ public sealed class TagSearchWindow : Window
             Settings.Current.Save();
             if (_source.SelectedIndex == 3) _query.Text = _r34Query;
             else if (_source.SelectedIndex == 4) _query.Text = _r34vQuery;
+            else if (_source.SelectedIndex == 7) _query.Text = _onlineQuery;
             else if (_source.SelectedIndex >= 5) _query.Text = _sceneQuery;
             else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
-            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || _query.Text == _sceneQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
+            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || _query.Text == _sceneQuery || _query.Text == _onlineQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
             Search();
         };
         _hits.SelectionChanged += (_, _) => ShowHit();
@@ -196,6 +205,8 @@ public sealed class TagSearchWindow : Window
             4 => new ITagProvider[] { _r34v },
             5 => new ITagProvider[] { _stash },
             6 => new ITagProvider[] { _tpdb },
+            7 => new ITagProvider[] { _online },
+            _ when VideoRef.FromUrl(query) != null => new ITagProvider[] { _online },
             _ when query.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) => new ITagProvider[] { _r34 },
             _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
         };

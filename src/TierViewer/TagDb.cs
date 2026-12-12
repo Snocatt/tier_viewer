@@ -19,6 +19,17 @@ public sealed class Entry
         Tags.FindIndex(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag));
 }
 
+/// <summary>An online video kept in a library (YouTube / Dailymotion), keyed "yt:id" / "dm:id".</summary>
+public sealed class OnlineRecord
+{
+    public string Title { get; set; } = "";
+    public string Channel { get; set; } = "";
+    public string Thumb { get; set; } = "";
+    public DateTime Added { get; set; } = DateTime.Now;
+    /// <summary>The playlist it was brought in from, if any.</summary>
+    public string Playlist { get; set; } = "";
+}
+
 /// <summary>
 /// The library database, <c>&lt;root&gt;/.tags.json</c>. Same format as the original tier-tagger script:
 /// keys are "lowercased filename|size" (or "dir:&lt;name&gt;" for comics) so ratings survive moves.
@@ -33,6 +44,8 @@ public sealed class TagDb
     public Dictionary<string, Entry> Files { get; } = new(StringComparer.Ordinal);
     /// <summary>Item key -> play time in seconds (a cache for the Time column).</summary>
     public Dictionary<string, double> Meta { get; } = new(StringComparer.Ordinal);
+    /// <summary>Online videos added to this library (key "yt:id" -> details). Older readers ignore it.</summary>
+    public Dictionary<string, OnlineRecord> Online { get; } = new(StringComparer.Ordinal);
 
     TagDb(string root)
     {
@@ -63,14 +76,19 @@ public sealed class TagDb
 
     public Entry? Get(string key) => Files.GetValueOrDefault(key);
 
+    /// <summary>Keys changed since the last save (Library copies them to other copies of the same online video).</summary>
+    public HashSet<string> Touched { get; } = new(StringComparer.Ordinal);
+
     public Entry GetOrCreate(string key)
     {
+        Touched.Add(key);
         if (!Files.TryGetValue(key, out var e)) Files[key] = e = new Entry();
         return e;
     }
 
     public void Set(string key, Entry? entry)
     {
+        Touched.Add(key);
         if (entry == null || entry.IsEmpty) Files.Remove(key);
         else Files[key] = entry;
     }
@@ -111,6 +129,19 @@ public sealed class TagDb
         if (obj["meta"] is JsonObject meta)
             foreach (var (key, node) in meta)
                 if (node is JsonValue v && v.TryGetValue<double>(out var secs)) db.Meta[key] = secs;
+
+        if (obj["online"] is JsonObject online)
+            foreach (var (key, node) in online)
+            {
+                if (node is not JsonObject o) continue;
+                string S(string n) => o[n] is JsonValue sv && sv.TryGetValue<string>(out var str) ? str : "";
+                db.Online[key] = new OnlineRecord
+                {
+                    Title = S("title"), Channel = S("channel"), Thumb = S("thumb"), Playlist = S("playlist"),
+                    Added = DateTime.TryParse(S("added"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
+                };
+            }
         return db;
     }
 
@@ -143,6 +174,20 @@ public sealed class TagDb
             foreach (var (key, secs) in Meta.OrderBy(kv => kv.Key, StringComparer.Ordinal))
                 meta[key] = Math.Round(secs, 2);
             root["meta"] = meta;
+        }
+
+        if (Online.Count > 0)
+        {
+            var online = new JsonObject();
+            foreach (var (key, o) in Online)
+            {
+                var j = new JsonObject { ["title"] = o.Title, ["added"] = o.Added.ToString("o") };
+                if (o.Channel != "") j["channel"] = o.Channel;
+                if (o.Thumb != "") j["thumb"] = o.Thumb;
+                if (o.Playlist != "") j["playlist"] = o.Playlist;
+                online[key] = j;
+            }
+            root["online"] = online;
         }
 
         var tmp = Path + ".tmp";

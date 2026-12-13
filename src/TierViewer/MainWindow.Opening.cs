@@ -105,7 +105,8 @@ public partial class MainWindow
 
         Settings.Current.LastOpened = paths.ToList();
         Settings.Current.AddRecent(paths);
-        UseLibrary(library, library.Root);
+        // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
+        UseLibrary(library, library.Root, play: Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists));
     }
 
     /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
@@ -140,6 +141,7 @@ public partial class MainWindow
         var order = Playlist.PlayOrder();
         if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
         else if (order.Count == 0) Osd("No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)");
+        AfterOpenInsight();
         LoadDurations(_library);
         LoadFingerprints(_library);
         OfferFolderTags(_library);
@@ -147,6 +149,7 @@ public partial class MainWindow
 
     void OnLibraryChanged()
     {
+        InsightChanged();
         Playlist.Rebuild();
         if (_current != null) Playlist.ShowCurrent(_current);
         MoveToggle.IsChecked = _library?.Db.MoveOnRate == true;

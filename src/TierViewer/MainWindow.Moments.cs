@@ -25,7 +25,7 @@ public partial class MainWindow
     static string MomentDir => System.IO.Path.Combine(
         AppInfo.DataDir, "moments");
 
-    static string MomentFile(MediaItem item, double t)
+    internal static string MomentFile(MediaItem item, double t)
     {
         var id = item.Fingerprint ?? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Key)))[..32];
         id = id.Replace("v1:", "").Replace(':', '_'); // online videos: "yt:id"

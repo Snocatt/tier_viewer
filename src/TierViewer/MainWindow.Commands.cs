@@ -70,7 +70,7 @@ public partial class MainWindow
             case "streaming": OpenCenter(); return;
             case "paste": PasteAddress(); return;
             case "shortcuts": ShowShortcuts(); return;
-            case "pause": if (_stopped) ResumeAfterStop(); else _mpv?.Command("cycle", "pause"); return;
+            case "pause": if (_current == null) PlayFirst(); else if (_stopped) ResumeAfterStop(); else _mpv?.Command("cycle", "pause"); return;
             case "stop": Stop(); return;
             case "panic": Panic(); return;
             case "mute": TryCycle("mute"); return;
@@ -105,6 +105,7 @@ public partial class MainWindow
             case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "filters": Playlist.OpenFilterMenu(); return;
             case "collections": ShowCollections(); return;
+            case "home": ToggleHome(); return;
             case "trophy": ShowTrophyRoom(TrophyRoomWindow.HallOfFame); return;
             case "trophy:tags": ShowTrophyRoom(TrophyRoomWindow.Tags); return;
             case "trophy:moves": ShowTrophyRoom(TrophyRoomWindow.Moves); return;

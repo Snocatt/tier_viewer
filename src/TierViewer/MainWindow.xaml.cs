@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => WindowPlacement.Apply(this, Settings.Current.Window);
         Closing += (_, _) => SaveLastState();
         RestorePanelState();
+        InitInsight();
 
         Playlist.PlayRequested += Play;
         Playlist.DetachToggleRequested += ToggleDetached;

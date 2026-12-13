@@ -125,6 +125,14 @@
     </UserControl.Resources>
 
     <DockPanel>
+        <!-- Playlist / Insight switch (Insight content is set by the main window). -->
+        <StackPanel x:Name="ModeTabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,8,0">
+            <RadioButton x:Name="PlaylistMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="Playlist" FontSize="13" IsChecked="True" Checked="Mode_Checked" />
+            <RadioButton x:Name="InsightMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="Insight" FontSize="13" Checked="Mode_Checked" />
+        </StackPanel>
+        <Grid>
+        <ContentControl x:Name="InsightHost" Visibility="Collapsed" Focusable="False" />
+    <DockPanel x:Name="PlaylistContent">
         <StackPanel DockPanel.Dock="Top" Margin="14,8,8,0">
             <DockPanel>
                 <Button x:Name="DetachButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A7;"
@@ -233,5 +241,7 @@
                 </GridView>
             </ListView.View>
         </ListView>
+    </DockPanel>
+        </Grid>
     </DockPanel>
 </UserControl>

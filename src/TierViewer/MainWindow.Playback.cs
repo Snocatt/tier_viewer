@@ -36,6 +36,7 @@ public partial class MainWindow
             _library.Playing = null;
             _library.ProcessPending();
         }
+        ShowHome(true);
     }
 
     void ResumeAfterStop()
@@ -53,6 +54,7 @@ public partial class MainWindow
     {
         if (_mpv == null || _library == null) return;
         if (!_stopped) RememberPosition(); // after Stop it was saved already
+        if (_homeVisible) ShowHome(false);
         _stopped = false;
         double? start = Settings.Current.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
@@ -124,6 +126,9 @@ public partial class MainWindow
         _mpv?.Command("stop");
         if (_library != null) { _library.Playing = null; _library.ProcessPending(); }
         Osd("End of " + (Playlist.Scope.Count > 0 ? Playlist.ScopeLabel : "playlist"));
+        _stopped = true; // play starts the last file again
+        PlayPauseButton.Content = "\uE768";
+        ShowHome(true);
     }
 
     void SetRandom(bool on)

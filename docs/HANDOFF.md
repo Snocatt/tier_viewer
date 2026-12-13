@@ -71,6 +71,19 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
 - **Collections** (smart collections = `Settings.Filters`, the saved filters): w (`ShowCollections`, Tools menu) lists them numbered
   1–9 with live counts (`PlaylistView.CountMatching`); a number applies one as the list filter (play follows), the active one again
   or 0 turns it off; "Save the current filter as a collection…" (also in F). No separate engine: any search words work.
+- **Insight** (`Insight.cs` groups + `InsightView`, `MainWindow.Insight.cs`): rule-based groups in 3 sections. Enjoy: Your Favorites
+  (plays + 2×finished + 3×moments), On This Day (`CentralDb.Daily` for the date a year ago), Random Pick (5, seeded by the date,
+  not played in the last week). Rediscover: Forgotten Gems (top two tiers, not played 60+ days or never), Never Watched (no usage).
+  Re-rate: Rising Stars (not top tier, 3+ plays), Fading Stars (top tier, finish < 40 % with 3+ opens or skips > finished),
+  Underdogs (C or lower / unrated, 3+ matches, win ≥ 60 % or Elo ≥ 1550), Skip Often. Empty groups are hidden; top 5 then
+  "Show all"; reason badge per file; header buttons on hover: Play (`Playlist.PlayOnly`), Tournament (random 64), Re-rate
+  (plays the group; rating a file moves on to the next one not yet re-rated, `RerateAfter`). **Home screen**: large cover cards
+  in the video area whenever a library is open and nothing plays (folder opened, q stop, end of the list); the mpv host is
+  hidden then (WPF can't draw over it). Covers: online thumbnail, else the first moment picture, else the Windows shell
+  thumbnail (`ShellThumb`, cached, 2 at a time). Clicking a cover plays its group from there. `i` (command `home`) toggles it
+  over a playing video (pauses, and resumes on the way back). The side panel has a Playlist / Insight switch (compact rows).
+  A folder opens to the home screen; `Settings.PlayOnOpen` (Preferences, default off) plays at once; a file opened directly
+  always plays, then an OSD line sums up Insight. Space with nothing loaded plays the first file in scope.
 - **Trophy Room** (menu next to Arena, O; `TrophyRoomWindow`, pages 1-3 by number key): Hall of Fame (`CentralDb.HallOfFame`, id → At, Why
   s-tier/champion, Name, Note; permanent): a tournament winner with 4+ entries (`TournamentWindow.ShowResult`), or a file whose last
   tier change put it in the top tier at least `Settings.HallOfFameDays` (30, settings.json only) ago, checked when the room opens.
@@ -245,7 +258,7 @@ Done and verified in the app unless marked otherwise:
   Queued (Sean approved): arena entrant filters from YouTube data (channel, top N by views/likes, dates, length,
   hashtag/search, seeding); covers; Center drop-down still light-themed. Installer: ask about yt-dlp/Deno ("online
   video support", on by default); yt-dlp should update itself.
-- **Insight**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
+- **Statistics**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 
 ## Hotkeys (defaults, rebindable in Preferences)
@@ -259,7 +272,7 @@ Done and verified in the app unless marked otherwise:
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
 - **Online**: Ctrl+L open address · Ctrl+V open the address on the clipboard.
-- **Tools**: T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
+- **Tools**: i Insight home · T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
   / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 
 ## Untested / known gaps

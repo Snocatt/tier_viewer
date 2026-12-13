@@ -126,7 +126,7 @@ public partial class PlaylistView : UserControl
     // ---------------- groups ----------------
 
     /// <summary>The library's items in this list: online videos only when added to the list (the rest stay in the Streaming Center).</summary>
-    IEnumerable<MediaItem> Shown => (_library?.Items ?? new List<MediaItem>()).Where(i => i.Online is not { Listed: false });
+    public IEnumerable<MediaItem> Shown => (_library?.Items ?? new List<MediaItem>()).Where(i => i.Online is not { Listed: false });
 
     IEnumerable<MediaItem> SortedItems()
     {
@@ -814,6 +814,21 @@ public partial class PlaylistView : UserControl
     public void ShowStreaming(bool on)
     {
         FoldersTab.Content = on ? "Sources" : "Folders";
+    }
+
+    /// <summary>Insight tab chosen or left (the main window fills <see cref="InsightHost"/>).</summary>
+    public event Action<bool>? InsightModeChanged;
+    public bool InsightShown => InsightMode.IsChecked == true;
+    public void SetInsightContent(UIElement content) => InsightHost.Content = content;
+    public void ShowInsight(bool on) { if (on) InsightMode.IsChecked = true; else PlaylistMode.IsChecked = true; }
+
+    void Mode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded && sender == PlaylistMode) return;
+        bool on = sender == InsightMode;
+        InsightHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        PlaylistContent.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        InsightModeChanged?.Invoke(on);
     }
 
     void Tab_Checked(object sender, RoutedEventArgs e)

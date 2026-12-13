@@ -27,6 +27,7 @@ public partial class MainWindow
     /// <summary>The current item got a tier: in "unrated only", go on to the next one after a moment.</summary>
     void AfterRating(MediaItem item)
     {
+        if (RerateAfter(item)) return;
         if (!_unratedOnly || item != _current) return;
         _afterRating?.Stop();
         _afterRating = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };

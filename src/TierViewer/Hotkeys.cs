@@ -74,6 +74,7 @@ public static class Hotkeys
         new("search", "Search the list", new[] { "/" }),
         new("selectall", "Select everything in the list", new[] { "Ctrl+a" }),
         new("filters", "Filters and clean-up menu", new[] { "F" }),
+        new("home", "Insight home screen on / off", new[] { "i" }),
         new("collections", "Collections (saved filters)…", new[] { "w" }),
         new("trophy", "Trophy Room: Hall of Fame…", new[] { "O" }),
         new("trophy:tags", "Trophy Room: tags of the week / month…", Array.Empty<string>()),

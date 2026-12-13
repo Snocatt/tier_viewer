@@ -119,29 +119,6 @@ public partial class MainWindow
         new FolderReorganizeWindow(_library, HoldDir) { Owner = this }.ShowDialog();
     }
 
-    void TierMigration_Click(object sender, RoutedEventArgs e)
-    {
-        if (_library == null) { Osd("Open a folder first"); return; }
-        if (!_library.NeedsTierMigration) { Osd("Tiers in this library already live in the database"); return; }
-        MigrateTiers(_library);
-    }
-
-    /// <summary>Move a library's tiers out of folder names. Nothing to write: done quietly. Otherwise show the plan
-    /// and run it only on Sean's OK (on opening, "Not now" keeps the old behaviour and asks again next time).</summary>
-    void MigrateTiers(Library lib)
-    {
-        if (!lib.NeedsTierMigration) return;
-        var plan = lib.PlanTierMigration();
-        if (plan.Writes.Count > 0 && !Dialogs.AskTierMigration(this, lib, plan)) return;
-        try
-        {
-            var backups = lib.RunTierMigration(plan);
-            if (plan.Writes.Count > 0)
-                Osd($"Tiers moved into the database: {plan.Writes.Count} files written. Backups: {string.Join(", ", backups.Select(Path.GetFileName))}");
-        }
-        catch (Exception ex) { Osd("Could not back up the databases, nothing was changed: " + ex.Message); }
-    }
-
     void ImportFolderTags()
     {
         if (_library == null) return;

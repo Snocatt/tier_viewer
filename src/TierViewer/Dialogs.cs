@@ -97,47 +97,4 @@ public static class Dialogs
         dialog.Loaded += (_, _) => box.FocusInput();
         return dialog.ShowDialog() == true ? result : null;
     }
-
-    /// <summary>Show the plan for moving tiers out of folder names. True = run it.</summary>
-    public static bool AskTierMigration(Window owner, Library library, Library.TierMigrationPlan plan)
-    {
-        var dialog = NewDialog(owner, "Move tiers into the database", 640);
-        string L(int? s) => s is { } v && Config.ByStars(v) is { } t ? t.Label : "unrated";
-        var lines = plan.Writes
-            .OrderBy(w => w.Saved == null ? 1 : 0).ThenBy(w => w.Item.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(w => w.Saved == null
-                ? $"{L(w.Stars)}   {library.RelativeFolder(w.Item)}\\{w.Item.Name}"
-                : $"{L(w.Stars)}   (database had {L(w.Saved)})   {library.RelativeFolder(w.Item)}\\{w.Item.Name}");
-        var list = new TextBox
-        {
-            Text = string.Join("\n", lines), IsReadOnly = true, Height = 260, FontFamily = new FontFamily("Consolas"),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Margin = new Thickness(0, 8, 0, 0),
-        };
-        var text = $"Tiers will live only in the database from now on. Folder names such as 1_S or 2_A will no longer give a file its tier, " +
-                   $"and rating will never move files.\n\n" +
-                   $"Nothing changes on screen: every file keeps the tier it shows now.\n" +
-                   $"  •  {plan.Missing} files get their tier from their folder written into the database\n" +
-                   (plan.Conflicts > 0 ? $"  •  {plan.Conflicts} files had a different tier in the database; the folder's tier (the one shown) wins\n" : "") +
-                   $"  •  {plan.Agree} files already match their folder" +
-                   (plan.FolderIgnored > 0 ? $", {plan.FolderIgnored} keep the database tier over their folder (as shown now)" : "") + "\n\n" +
-                   "No file is moved or renamed. Both databases (library.json and this library's .tags.json) are backed up first.";
-        var ok = new Button { Content = "Move tiers", IsDefault = true };
-        var later = new Button { Content = "Not now", IsCancel = true };
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(14),
-            Children =
-            {
-                new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = "Files that get a tier written:", Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.SemiBold },
-                list,
-                new TextBlock { Text = "Not now: this library keeps reading tiers from folders, and rating is off until the tiers are moved (Tiers menu).",
-                                TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 8, 0, 0) },
-                Buttons(ok, later),
-            },
-        };
-        return dialog.ShowDialog() == true;
-    }
 }

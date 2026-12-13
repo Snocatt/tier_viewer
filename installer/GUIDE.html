@@ -55,9 +55,8 @@
 </ul>
 <h3>Sorting files on disk</h3>
 <ul>
-  <li>Tiers live only in the database. Rating never moves a file.</li>
-  <li>The first time you open a library that still uses <code>1_S</code>, <code>2_A</code> … folders, Tier Player offers to move those tiers into the database (with a list first, and both databases backed up). Tiers → Move tiers into the database does it later.</li>
-  <li><kbd>R</kbd> (Tools → Reorganize folders): rebuild the folder tree from a template of tag categories and file facts (<code>{Artist}/{Series}</code>, <code>{Channel}/{year}</code>). Files without a value go to <code>_Unsorted</code>. The tree now and after are shown side by side, same names and empty values are flagged, and each file can be left out or given another path. Optional: a file-name pattern (<code>[{Code}] {title} ({year})</code>), merging single-file folders, removing empty folders. A move log is kept; "Undo last reorganize" puts everything back.</li>
+  <li>Tiers live only in the database. Rating never moves a file. A file in an old <code>1_S</code>, <code>2_A</code> … folder with no saved tier still shows the folder's tier, and that tier is saved when the file is moved.</li>
+  <li><kbd>R</kbd> (Tools → Reorganize folders): pick a mother folder with <b>Browse</b>, then build <code>Mother \ [Artist ▾] \ [Series ▾] \ [▾]</code> one dropdown per level; choosing a level adds the next dropdown, leaving it empty ends the tree. Files without a value go to <code>_Unsorted</code>. The tree now and after are shown side by side; untick a file to leave it out or double-click it for another path. "Undo last reorganize" puts everything back.</li>
   <li>Select several (<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+<kbd>A</kbd>) and press a number to rate them all at once, undone as one step.</li>
 </ul>
 <h3>Clean-up tools</h3>

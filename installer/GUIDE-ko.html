@@ -55,9 +55,8 @@
 </ul>
 <h3>파일 정리</h3>
 <ul>
-  <li>등급은 데이터베이스에만 저장됩니다. 등급을 매겨도 파일은 움직이지 않아요.</li>
-  <li>예전처럼 <code>1_S</code>, <code>2_A</code> … 폴더에 든 라이브러리를 처음 열면, 폴더 이름의 등급을 데이터베이스로 옮길지 묻습니다 (목록 미리보기, 두 데이터베이스 백업 후 실행). Tiers → Move tiers into the database로 나중에 해도 돼요.</li>
-  <li><kbd>R</kbd> (Tools → Reorganize folders): 태그 분류와 파일 정보로 만든 틀(예: <code>{Artist}/{Series}</code>, <code>{Channel}/{year}</code>)대로 폴더를 다시 짭니다. 값이 없는 파일은 <code>_Unsorted</code>로. 지금/정리 후 폴더 트리를 나란히 보여 주고, 같은 이름·빈 값은 표시, 파일마다 빼거나 경로를 고칠 수 있어요. 파일 이름 틀(예: <code>[{Code}] {title} ({year})</code>), 파일 하나뿐인 폴더 합치기, 빈 폴더 정리도 고를 수 있습니다. 이동 기록이 남아 "Undo last reorganize" 한 번이면 모두 원래대로.</li>
+  <li>등급은 데이터베이스에만 저장됩니다. 등급을 매겨도 파일은 움직이지 않아요. 예전 <code>1_S</code>, <code>2_A</code> … 폴더에 든 파일은 저장된 등급이 없으면 폴더 이름의 등급을 그대로 보여 주고, 파일을 옮길 때 그 등급을 저장합니다.</li>
+  <li><kbd>R</kbd> (Tools → Reorganize folders): <b>Browse</b>로 상위 폴더를 고르고, <code>상위폴더 \ [Artist ▾] \ [Series ▾] \ [▾]</code>처럼 단계마다 드롭다운에서 고릅니다. 고르면 다음 드롭다운이 생기고, 비워 두면 거기까지. 값이 없는 파일은 <code>_Unsorted</code>로. 지금/정리 후 폴더 트리를 나란히 보여 주고, 파일마다 체크를 빼거나 더블클릭으로 경로를 고칠 수 있어요. "Undo last reorganize" 한 번이면 모두 원래대로.</li>
   <li>여러 개 선택(<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+클릭, <kbd>Ctrl</kbd>+<kbd>A</kbd>) 후 숫자키로 한 번에 등급, 한 번에 되돌리기.</li>
 </ul>
 <h3>정리 도구</h3>

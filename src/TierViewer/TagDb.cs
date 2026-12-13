@@ -116,17 +116,6 @@ public sealed class TagDb
     public void StoreRemoved() =>
         Settings["removed"] = new JsonArray(Removed.Order(StringComparer.Ordinal).Select(k => (JsonNode?)k).ToArray());
 
-    /// <summary>The old "auto-move into tier folders" switch. Only read to work out what a library showed
-    /// before its tiers moved into the database (<see cref="TiersInDb"/>).</summary>
-    public bool MoveOnRate => Settings["move"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-
-    /// <summary>Tiers live only in the database: tier folder names (1_S, 6_X…) no longer give a file its tier.</summary>
-    public bool TiersInDb
-    {
-        get => Settings["tiersInDb"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-        set => Settings["tiersInDb"] = value;
-    }
-
     /// <summary>Folder (relative to the library root) each held file came from, so "return" puts it back.</summary>
     public JsonObject HeldFrom => Settings["heldFrom"] as JsonObject ?? (JsonObject)(Settings["heldFrom"] = new JsonObject());
 

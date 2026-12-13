@@ -20,14 +20,16 @@ public sealed partial class Library
     public sealed class FolderMove
     {
         public required MediaItem Item { get; init; }
-        public required string From { get; init; }          // relative to the root
-        public string To { get; set; } = "";                  // relative to the root
+        public required string From { get; init; }          // relative to the library folder
+        public required string Base { get; init; }          // the mother folder the new tree is built in
+        public string To { get; set; } = "";                  // relative to Base
         public bool Include { get; set; } = true;
         public bool Edited { get; set; }
         public List<string> Missing { get; } = new();         // template words with no value
         public List<string> Several { get; } = new();         // categories with more than one tag (the first was used)
         public bool Conflict { get; set; }                    // another file ends up with the same path
-        public bool Unchanged => string.Equals(From, To, StringComparison.OrdinalIgnoreCase);
+        public string ToFull => Path.Combine(Base, To);
+        public bool Unchanged => string.Equals(Item.FullPath, ToFull, StringComparison.OrdinalIgnoreCase);
 
         public string Note
         {
@@ -45,8 +47,9 @@ public sealed partial class Library
 
     public sealed record FolderOptions(string Template, string NamePattern, bool MergeSingle);
 
-    /// <summary>Every local file under the library folder (not the hold folder) with where the template puts it.</summary>
-    public List<FolderMove> PlanFolders(FolderOptions opt, string? holdDir)
+    /// <summary>Every local file under the library folder (not the hold folder) with where the template puts it
+    /// under the mother folder.</summary>
+    public List<FolderMove> PlanFolders(FolderOptions opt, string mother, string? holdDir)
     {
         var plan = new List<FolderMove>();
         var segments = opt.Template.Split('/', '\\').Select(s => s.Trim()).Where(s => s != "").ToList();
@@ -54,7 +57,7 @@ public sealed partial class Library
         {
             if (item.IsOnline || !IsUnder(item.FullPath, Root)) continue;
             if (holdDir != null && IsUnder(item.FullPath, holdDir)) continue;
-            var m = new FolderMove { Item = item, From = Path.GetRelativePath(Root, item.FullPath) };
+            var m = new FolderMove { Item = item, From = Path.GetRelativePath(Root, item.FullPath), Base = mother };
             var dirs = new List<string>();
             foreach (var seg in segments)
             {
@@ -105,15 +108,15 @@ public sealed partial class Library
         var used = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in plan)
         {
-            var at = m.Include ? m.To : m.From;
+            var at = m.Include ? m.ToFull : m.Item.FullPath;
             used[at] = used.GetValueOrDefault(at) + 1;
         }
-        var planned = new HashSet<string>(plan.Select(p => Path.Combine(Root, p.From)), StringComparer.OrdinalIgnoreCase);
+        var planned = new HashSet<string>(plan.Select(p => p.Item.FullPath), StringComparer.OrdinalIgnoreCase);
         foreach (var m in plan)
         {
-            var full = Path.Combine(Root, m.To);
+            var full = m.ToFull;
             m.Conflict = m.Include && !m.Unchanged &&
-                         (used[m.To] > 1 || (File.Exists(full) && !planned.Contains(full)));
+                         (used[full] > 1 || (File.Exists(full) && !planned.Contains(full)));
         }
     }
 
@@ -194,7 +197,7 @@ public sealed partial class Library
         foreach (var fm in plan.Where(p => p.Include && !p.Unchanged))
         {
             if (fm.Item == Playing || !File.Exists(fm.Item.FullPath)) { skipped++; continue; }
-            var to = Path.Combine(Root, fm.To);
+            var to = fm.ToFull;
             var move = new Move { Item = fm.Item, From = fm.Item.FullPath, ToDir = Path.GetDirectoryName(to)!, Db = Db, NewName = Path.GetFileName(to) };
             if (DoMove(move, out _))
             {
@@ -203,6 +206,15 @@ public sealed partial class Library
             }
             else failed++;
         }
+        // A mother folder outside the library gets its own database, so tiers and tags go along.
+        var outside = plan.Where(p => log.Moves.Any(mv => Same(mv[1], p.Item.FullPath)) && !IsUnder(p.Item.FullPath, Root)).ToList();
+        if (outside.Count > 0)
+            foreach (var g in outside.GroupBy(p => p.Base, StringComparer.OrdinalIgnoreCase))
+            {
+                var dest = TagDb.Load(g.Key);
+                foreach (var p in g) if (Db.Get(p.Item.Key) is { } e) dest.Files[p.Item.Key] = e.Clone();
+                dest.Save();
+            }
         if (removeEmpty)
             foreach (var dir in oldDirs.OrderByDescending(d => d.Length))
                 RemoveEmptyUp(dir, log.RemovedDirs);

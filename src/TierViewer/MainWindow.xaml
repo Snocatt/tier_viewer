@@ -120,8 +120,6 @@
                         <MenuItem Header="Clear rating" InputGestureText="0" Tag="key:rate:clear" Click="Command_Click" />
                         <MenuItem Header="Tier history..." Tag="key:tierhistory" Click="Command_Click" />
                         <Separator />
-                        <MenuItem Header="Move tiers into the database…" Click="TierMigration_Click"
-                                  ToolTip="Tiers used to come from tier folders (1_S, 2_A…). Now they live only in the database." />
                         <MenuItem Header="Tier in file names…" Click="RenameTier_Click" />
                         <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
                     </MenuItem>

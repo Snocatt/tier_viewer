@@ -245,77 +245,11 @@ public sealed partial class Library
         return dir != null && IsUnder(item.FullPath, Root) && !Same(dir, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
     }
 
-    int? EffectiveStars(MediaItem item)
-    {
-        var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
-        return Db.TiersInDb ? saved : LegacyStars(item, saved);
-    }
-
-    /// <summary>What a library showed before its tiers moved into the database: with the old auto-move on,
-    /// the tier folder was the truth; otherwise the saved rating won and the folder filled in.</summary>
-    int? LegacyStars(MediaItem item, int? saved) =>
-        Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
-
-    // ---------------- moving tiers out of folder names ----------------
-
-    /// <summary>Files whose shown tier came from a tier folder and must be written into the database
-    /// (Saved = what the database held, null if nothing), plus counts of files that need nothing.</summary>
-    public sealed record TierMigrationPlan(List<(MediaItem Item, int? Saved, int Stars)> Writes, int Agree, int FolderIgnored)
-    {
-        public int Missing => Writes.Count(w => w.Saved == null);
-        public int Conflicts => Writes.Count(w => w.Saved != null);
-    }
-
-    /// <summary>Is this library still reading tiers from folder names?</summary>
-    public bool NeedsTierMigration => !Db.TiersInDb && !IsStreaming;
-
-    /// <summary>Plan: write every file's currently shown tier into the database, so nothing changes on screen
-    /// once folder names stop counting.</summary>
-    public TierMigrationPlan PlanTierMigration()
-    {
-        var writes = new List<(MediaItem, int?, int)>();
-        int agree = 0, ignored = 0;
-        foreach (var item in Items)
-        {
-            if (FolderStars(item) is not { } folder) continue;
-            var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
-            var shown = LegacyStars(item, saved)!.Value;
-            if (shown == saved) { if (saved == folder) agree++; else ignored++; continue; }
-            writes.Add((item, saved, shown));
-        }
-        return new TierMigrationPlan(writes, agree, ignored);
-    }
-
-    /// <summary>Run the plan: back up both databases, write the tiers, and stop reading folder names.
-    /// Returns the backup files made (none when nothing had to be written).</summary>
-    public List<string> RunTierMigration(TierMigrationPlan plan)
-    {
-        var backups = new List<string>();
-        if (plan.Writes.Count > 0)
-        {
-            Flush();
-            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            foreach (var file in new[] { CentralDb.FilePath, Db.Path })
-            {
-                if (!File.Exists(file)) continue;
-                var copy = $"{file}.before-tier-move-{stamp}.bak";
-                File.Copy(file, copy, overwrite: false); // throws if it fails: then nothing is changed
-                backups.Add(copy);
-            }
-        }
-        foreach (var (item, _, stars) in plan.Writes)
-        {
-            var e = Db.GetOrCreate(item.Key);
-            e.Tier = Config.ByStars(stars)!.Folder;
-            Db.Set(item.Key, e);
-        }
-        Db.TiersInDb = true;
-        _saveDirty = true;
-        Flush();
-        foreach (var item in Items) Refresh(item);
-        RaiseChanged();
-        return backups;
-    }
+    /// <summary>The saved tier; a file with none saved still takes the tier of an old tier folder it sits in
+    /// (1_S, 2_A…), so ratings from before tiers lived only in the database stay. An explicitly cleared
+    /// rating is saved as "" and shows unrated even there.</summary>
+    int? EffectiveStars(MediaItem item) =>
+        Db.Get(item.Key)?.Tier is { } saved ? Config.StarsOf(saved) : FolderStars(item);
 
     /// <summary>What a tier change shown by <see cref="Refresh"/> is recorded as (see <see cref="CentralDb.TierChange.Src"/>).</summary>
     public string TierSource { get; private set; } = "manual";
@@ -587,15 +521,10 @@ public sealed partial class Library
     {
         var tier = stars is { } s ? Config.ByStars(s) : null;
         if (stars != null && tier == null) { Say($"{stars} stars has no tier in the config"); return; }
-        if (NeedsTierMigration && !item.IsOnline)
-        {
-            Say("Tiers here still come from folder names. Tiers menu → Move tiers into the database… first.");
-            return;
-        }
 
         var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var entry = Db.GetOrCreate(item.Key);
-        entry.Tier = tier?.Folder;
+        entry.Tier = tier?.Folder ?? (FolderStars(item) != null ? "" : null);
         Db.Set(item.Key, entry);
         var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : "Rating cleared";
         Save();
@@ -1021,6 +950,13 @@ public sealed partial class Library
             Directory.CreateDirectory(m.ToDir);
             var dest = UniqueDest(m.ToDir, m.NewName ?? Path.GetFileName(m.From));
             var oldKey = m.Item.Key;
+            // A tier that only came from an old tier folder is saved before the file leaves it.
+            if (FolderStars(m.Item) is { } fs && m.Db.Get(oldKey)?.Tier == null && Config.ByStars(fs) is { } ft)
+            {
+                var e0 = m.Db.GetOrCreate(oldKey);
+                e0.Tier = ft.Folder;
+                m.Db.Set(oldKey, e0);
+            }
             File.Move(m.From, dest);
             m.To = dest;
             m.Done = true;

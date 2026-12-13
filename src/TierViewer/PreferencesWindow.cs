@@ -19,6 +19,7 @@ public sealed class PreferencesWindow : Window
     readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
     readonly CheckBox _reopen = new() { Content = "Open the last folder when Tier Player starts", IsChecked = Settings.Current.ReopenLast };
     readonly CheckBox _playOnOpen = new() { Content = "Play immediately when a folder is opened (off: show Insight first)", IsChecked = Settings.Current.PlayOnOpen };
+    readonly CheckBox _insightPreview = new() { Content = "Insight: play a short muted preview when the mouse rests on a cover", IsChecked = Settings.Current.InsightPreview };
     /// <summary>A tier as edited here. Old is the tier before this window (null for one added here).</summary>
     sealed class TierRow
     {
@@ -78,6 +79,7 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Spaced(_resume));
         body.Children.Add(Spaced(_reopen));
         body.Children.Add(Spaced(_playOnOpen));
+        body.Children.Add(Spaced(_insightPreview));
 
         body.Children.Add(Heading("Tiers and tags"));
         body.Children.Add(Note("Tier names are what the list shows; folder names on disk (1_S, 2_A, …) stay the same. " +
@@ -202,6 +204,7 @@ public sealed class PreferencesWindow : Window
         s.Resume = _resume.IsChecked == true;
         s.ReopenLast = _reopen.IsChecked == true;
         s.PlayOnOpen = _playOnOpen.IsChecked == true;
+        s.InsightPreview = _insightPreview.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
 
         s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));

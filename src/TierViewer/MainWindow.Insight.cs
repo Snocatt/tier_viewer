@@ -14,7 +14,7 @@ public partial class MainWindow
 
     void InitInsight()
     {
-        _home = new InsightView(compact: false) { Visibility = Visibility.Collapsed };
+        _home = new InsightView(compact: false) { Visibility = Visibility.Collapsed, Preview = new CardPreview() };
         System.Windows.Controls.Grid.SetRow(_home, 0);
         System.Windows.Controls.Grid.SetColumn(_home, 0);
         MainGrid.Children.Add(_home);

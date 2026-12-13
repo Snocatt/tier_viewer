@@ -114,6 +114,10 @@ public sealed class InsightView : UserControl
     public event Action<InsightGroup>? TournamentRequested;
     public event Action<InsightGroup>? RerateRequested;
 
+    /// <summary>Hover preview for the cover cards (large view only); null = none.</summary>
+    public CardPreview? Preview { get; set; }
+    public void StopPreview() => Preview?.Stop();
+
     /// <summary>The hotkey shown in the hints ("i").</summary>
     public string HomeKey { get; set; } = "";
 
@@ -124,7 +128,10 @@ public sealed class InsightView : UserControl
         Foreground = Find("TextBrush");
         Focusable = false;
         _body.Margin = compact ? new Thickness(14, 6, 10, 16) : new Thickness(36, 26, 24, 36);
-        Content = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var scroll = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0) StopPreview(); };
+        Content = scroll;
+        IsVisibleChanged += (_, _) => { if (!IsVisible) StopPreview(); };
     }
 
     static Brush Find(string key) => (Brush)Application.Current.FindResource(key);
@@ -134,6 +141,7 @@ public sealed class InsightView : UserControl
 
     void Render()
     {
+        StopPreview();
         var groups = _groups;
         int fileCount = _fileCount;
         _generation++;
@@ -286,6 +294,8 @@ public sealed class InsightView : UserControl
         card.MouseEnter += (_, _) => card.BorderBrush = accent;
         card.MouseLeave += (_, _) => card.BorderBrush = Find("BorderBrush");
         card.MouseLeftButtonUp += (_, _) => PlayRequested?.Invoke(g, item);
+        card.MouseEnter += (_, _) => Preview?.Enter(card, coverBox, item, () => PlayRequested?.Invoke(g, item));
+        card.MouseLeave += (_, _) => Preview?.Leave(card);
         LoadCover(item, cover);
         return card;
     }

@@ -42,7 +42,8 @@ public sealed class Mpv : IDisposable
     /// <summary>An observed property changed: name and value (string, bool, double, or null when unavailable).</summary>
     public event Action<string, object?>? PropertyChanged;
 
-    public Mpv(IntPtr windowHandle)
+    /// <param name="configure">Extra options set before mpv starts (e.g. a muted preview player).</param>
+    public Mpv(IntPtr windowHandle, Action<Mpv>? configure = null)
     {
         _ctx = mpv_create();
         if (_ctx == IntPtr.Zero) throw new InvalidOperationException("mpv_create failed");
@@ -70,6 +71,7 @@ public sealed class Mpv : IDisposable
             SetOption("log-file", log);
             SetOption("msg-level", "all=v,input=debug");
         }
+        configure?.Invoke(this);
         Check(mpv_initialize(_ctx), "initialize");
 
         _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv events" };

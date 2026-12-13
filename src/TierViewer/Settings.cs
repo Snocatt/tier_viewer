@@ -96,6 +96,8 @@ public sealed class Settings
     public bool ReopenLast { get; set; }
     /// <summary>Start playing right away when a folder is opened (off: show the Insight home screen first).</summary>
     public bool PlayOnOpen { get; set; }
+    /// <summary>Insight cover cards play a short muted preview on mouse-over.</summary>
+    public bool InsightPreview { get; set; } = true;
     /// <summary>What was open at the last close: the paths given to the last open.</summary>
     public List<string> LastOpened { get; set; } = new();
     /// <summary>Playlist layout at the last close.</summary>

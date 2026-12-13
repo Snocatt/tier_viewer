@@ -118,6 +118,7 @@
                         <MenuItem Header="One tier up" InputGestureText="Shift+Up" Tag="key:rate:up" Click="Command_Click" />
                         <MenuItem Header="One tier down" InputGestureText="Shift+Down" Tag="key:rate:down" Click="Command_Click" />
                         <MenuItem Header="Clear rating" InputGestureText="0" Tag="key:rate:clear" Click="Command_Click" />
+                        <MenuItem Header="Tier history..." Tag="key:tierhistory" Click="Command_Click" />
                         <Separator />
                         <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Tag="key:reorganize" Click="Reorganize_Click" />
                         <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M" Tag="key:move"

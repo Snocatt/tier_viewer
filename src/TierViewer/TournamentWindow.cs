@@ -338,7 +338,7 @@ public sealed class TournamentWindow : Window
             int stars = tier.Stars;
             b.Click += (_, _) =>
             {
-                _library.Rate(item, item.Stars == stars ? null : stars);
+                using (_library.Source("arena")) _library.Rate(item, item.Stars == stars ? null : stars);
                 after();
             };
             panel.Children.Add(b);
@@ -419,7 +419,7 @@ public sealed class TournamentWindow : Window
                     Foreground = Theme.TierBrush(to), Focusable = false,
                     ToolTip = up ? $"Beat a higher tier here. Click to move to {tier.Label}." : $"Lost to a lower tier here. Click to move to {tier.Label}.",
                 };
-                void Apply() { if (!b.IsEnabled) return; _library.Rate(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
+                void Apply() { if (!b.IsEnabled) return; using (_library.Source("arena")) _library.Rate(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
                 b.Click += (_, _) => Apply();
                 tiers.Children.Add(b);
                 suggestions.Add((b, Apply));

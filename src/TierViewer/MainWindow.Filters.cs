@@ -96,7 +96,7 @@ public partial class MainWindow
         }, tip: "Back to their tier folder (unrated: the library folder)"));
         AddAct(Item("_Look up tags online, one by one…", () => LookUpTagsBatch(matching),
             tip: "Tag search for each file in turn. Exact matches are added by themselves; Esc skips a file, Stop ends."));
-        AddAct(Item("One tier lo_wer", () => { foreach (var i in matching) StepTier(i, -1); }));
+        AddAct(Item("One tier lo_wer", () => { using (_library.Source("cleanup")) foreach (var i in matching) StepTier(i, -1); }));
         AddAct(Item("Add a _tag…", () =>
         {
             var text = Dialogs.AskTag(this, $"{matching.Count} files", _library.TagCounts(), Array.Empty<string>());

@@ -839,6 +839,7 @@ public partial class PlaylistView : UserControl
         menu.Items.Add(RateMenu(many ? $"Rate {items.Count} files" : "Rate", items, Run));
         menu.Items.Add(MenuItem("One tier up", () => Run("rate:up"), Glyph.Up, KeyOf("rate:up")));
         menu.Items.Add(MenuItem("One tier down", () => Run("rate:down"), Glyph.Down, KeyOf("rate:down")));
+        if (!many) menu.Items.Add(MenuItem("Tier history…", () => Run("tierhistory"), Glyph.Up, KeyOf("tierhistory")));
         menu.Items.Add(new Separator());
 
         // Top level, so tagging a whole selection is one click away (search box with autocomplete).

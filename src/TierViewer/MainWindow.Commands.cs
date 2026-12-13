@@ -110,6 +110,10 @@ public partial class MainWindow
             case "group:last": JumpInGroup(first: false); return;
             case "rate:up": StepTier(item, +1); return;
             case "rate:down": StepTier(item, -1); return;
+            case "tierhistory":
+                if (item == null) { Osd("Play or pick a file first"); return; }
+                new TierHistoryWindow(item) { Owner = this }.ShowDialog();
+                return;
         }
         if (_library == null || item == null) { Osd("Play something first"); return; }
 

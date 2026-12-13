@@ -153,7 +153,7 @@ public sealed class DuplicatesWindow : Window
             // Pass a rating on to a kept copy that has none.
             if (item.Stars is { } stars)
                 foreach (var keep in _library.Items.Where(i => i.Fingerprint == item.Fingerprint && i.Stars == null && !items.Contains(i)))
-                    _library.Rate(keep, stars);
+                    using (_library.Source("duplicates")) _library.Rate(keep, stars);
             _recycle(item);
         }
         Dispatcher.BeginInvoke(Fill, System.Windows.Threading.DispatcherPriority.Background);

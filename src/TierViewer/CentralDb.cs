@@ -268,6 +268,58 @@ public sealed class CentralDb
 
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+
+    // ---------------- tier history ----------------
+
+    /// <summary>One tier change. Tiers are stored as folder names ("1_S"; null = unrated) so they stay valid
+    /// when tiers are renamed and when ratings later move out of folders into this database.</summary>
+    public sealed class TierChange
+    {
+        /// <summary>When it happened (UTC).</summary>
+        public DateTime At { get; set; }
+        public string? From { get; set; }
+        public string? To { get; set; }
+        /// <summary>What changed it: manual, arena, undo, cleanup, duplicates, tier deleted, outside (moved by another program).</summary>
+        public string Src { get; set; } = "manual";
+    }
+
+    /// <summary>Tier changes, oldest first, by the same id as <see cref="Stats"/> (content fingerprint, so moves keep it).</summary>
+    public Dictionary<string, List<TierChange>> TierHistory { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>The file's tier changes, oldest first (also those saved before its fingerprint was known).</summary>
+    public List<TierChange> TierHistoryOf(MediaItem item)
+    {
+        var list = new List<TierChange>(TierHistory.GetValueOrDefault(StatsId(item)) ?? new());
+        if (item.Fingerprint != null && TierHistory.GetValueOrDefault("key:" + item.Key) is { } early) list.AddRange(early);
+        return list.OrderBy(c => c.At).ToList();
+    }
+
+    /// <summary>Record a tier change. Changes within a minute from the same source fold into one
+    /// (rating keys pressed in a row), and one that ends where it started disappears.</summary>
+    public void RecordTier(MediaItem item, string? from, string? to, string src)
+    {
+        if (from == to) return;
+        var id = StatsId(item);
+        if (!TierHistory.TryGetValue(id, out var list)) TierHistory[id] = list = new();
+        var now = DateTime.UtcNow;
+        if (list.Count > 0 && list[^1] is { } last && last.Src == src && last.To == from && now - last.At < TimeSpan.FromMinutes(1))
+        {
+            last.To = to;
+            last.At = now;
+            if (last.From == last.To) list.RemoveAt(list.Count - 1);
+        }
+        else list.Add(new TierChange { At = now, From = from, To = to, Src = src });
+        if (list.Count == 0) TierHistory.Remove(id);
+        _dirty = true;
+    }
+
+    /// <summary>On opening: a file whose tier differs from its last recorded one was changed elsewhere (moved by hand).</summary>
+    public void CheckTier(MediaItem item, string? now)
+    {
+        var list = TierHistoryOf(item);
+        if (list.Count > 0 && list[^1].To != now) RecordTier(item, list[^1].To, now, "outside");
+    }
+
     public static CentralDb Current { get; } = Load();
 
     static CentralDb Load()
@@ -283,6 +335,7 @@ public sealed class CentralDb
                     db.Hashes = new(db.Hashes, StringComparer.OrdinalIgnoreCase);
                     db.Stats = new(db.Stats ?? new(), StringComparer.Ordinal);
                     db.Moments = new(db.Moments ?? new(), StringComparer.Ordinal);
+                    db.TierHistory = new(db.TierHistory ?? new(), StringComparer.Ordinal);
                     if (db.Tags != null) db.Tags = new(db.Tags, StringComparer.Ordinal);
                     db.TagRenames = new(db.TagRenames ?? new(), StringComparer.Ordinal);
                     return db;

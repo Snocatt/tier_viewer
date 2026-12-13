@@ -80,6 +80,8 @@ public sealed class MediaItem : INotifyPropertyChanged
     // ---- rating and tags (copied from the database by Library.Refresh) ----
 
     int? _stars;
+    /// <summary>Set after the library first works out the tier, so later changes can be told from loading.</summary>
+    public bool StarsKnown { get; set; }
     public int? Stars
     {
         get => _stars;

@@ -60,6 +60,13 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   libraries' .tags.json when they next open). `Library.TagCounts()` lists registry tags too;
   `GlobalTagCounts()` counts across libraries. `Usage` per file: Plays, Seconds, LastPlayed, Wins, Losses,
   Opens, Skips, Finished, Elo (K=32, starts at 1500). Moments are stored here too.
+  **Tier history** (`TierHistory`, same id as Stats: fingerprint, else `key:name|size`): every tier change as `{At (UTC), From, To, Src}`,
+  tiers as folder names (`1_S`, null = unrated) so renames and a later move of ratings out of folders keep it valid. Recorded in
+  `Library.Refresh` whenever an item's shown tier changes (rating, batches, undo, tier from folder all count); `using (lib.Source("arena"))`
+  sets the source (manual, arena, undo, cleanup, duplicates, tier deleted). On opening, a file whose tier differs from its last recorded
+  one gets an `outside` entry (`CheckTier`); files with no history get none. Same-source changes within a minute fold into one.
+  `TierHistoryWindow` (H, Tiers menu, file right-click) shows the chain B → A → S, "S since <date>" and each change. Meant to feed a
+  later Trophy Room (time held in S, monthly promotions/demotions).
 - `%APPDATA%\TierPlayer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
   and recent files. It also keeps the "as last closed" state: main window placement (Win32 placement, device pixels;

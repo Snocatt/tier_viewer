@@ -259,9 +259,28 @@ public sealed class Library
         return Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
     }
 
+    /// <summary>What a tier change shown by <see cref="Refresh"/> is recorded as (see <see cref="CentralDb.TierChange.Src"/>).</summary>
+    public string TierSource { get; private set; } = "manual";
+
+    /// <summary>Record tier changes made inside the using block under another source: using (lib.Source("arena")) …</summary>
+    public IDisposable Source(string src)
+    {
+        var before = TierSource;
+        TierSource = src;
+        return new Restore(() => TierSource = before);
+    }
+
+    sealed class Restore(Action undo) : IDisposable { public void Dispose() => undo(); }
+
     public void Refresh(MediaItem item)
     {
+        var old = item.Stars;
+        bool first = !item.StarsKnown;
         item.Stars = EffectiveStars(item);
+        item.StarsKnown = true;
+        string? Folder(int? s) => s is { } v ? Config.ByStars(v)?.Folder : null;
+        if (first) CentralDb.Current.CheckTier(item, Folder(item.Stars));
+        else if (old != item.Stars) CentralDb.Current.RecordTier(item, Folder(old), Folder(item.Stars), TierSource);
         item.Tags = Db.Get(item.Key)?.Tags.ToArray() ?? Array.Empty<string>();
     }
 
@@ -755,6 +774,12 @@ public sealed class Library
     /// <summary>Undo the last change. Returns the item it touched (to show it), if any.</summary>
     public MediaItem? Undo()
     {
+        using var _ = Source("undo");
+        return UndoCore();
+    }
+
+    MediaItem? UndoCore()
+    {
         if (_undo.Count == 0) { Say("Nothing to undo"); return null; }
         var rec = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
@@ -808,6 +833,12 @@ public sealed class Library
     /// <summary>Undo every change down to and including the n-th newest (0 = the last one).</summary>
     public void UndoTo(int index)
     {
+        using var _ = Source("undo");
+        UndoToCore(index);
+    }
+
+    void UndoToCore(int index)
+    {
         for (int i = 0; i <= index && _undo.Count > 0; i++)
         {
             int before = _undo.Count;
@@ -818,6 +849,12 @@ public sealed class Library
 
     /// <summary>Redo the last undone rating or tag change. Files are not moved again.</summary>
     public MediaItem? Redo()
+    {
+        using var _ = Source("undo");
+        return RedoCore();
+    }
+
+    MediaItem? RedoCore()
     {
         if (_redo.Count == 0) { Say("Nothing to redo"); return null; }
         var r = _redo[^1];

@@ -347,7 +347,7 @@ public sealed class PreferencesWindow : Window
                 .ToList();
             if (moves.Count > 0)
                 _library.Batch("Delete tier " + string.Join(", ", _deletedTiers.Select(d => d.Tier.Label)),
-                    () => { foreach (var (item, to) in moves) _library.Rate(item, to); });
+                    () => { using (_library.Source("tier deleted")) foreach (var (item, to) in moves) _library.Rate(item, to); });
         }
 
         s.TierNames.Clear();

@@ -76,6 +76,7 @@ public sealed class StreamingCenter : Window
         head.Children.Add(_title);
 
         var grid = new GridView();
+        grid.Columns.Add(CoverCol());
         grid.Columns.Add(Col("Tier", nameof(MediaItem.TierLabel), 50));
         grid.Columns.Add(Col("In list", nameof(MediaItem.ListedMark), 55));
         grid.Columns.Add(Col("Title", nameof(MediaItem.Name), 420));
@@ -177,6 +178,36 @@ public sealed class StreamingCenter : Window
 
     static GridViewColumn Col(string header, string path, double width) =>
         new() { Header = header, Width = width, DisplayMemberBinding = new Binding(path) };
+
+    /// <summary>The video's thumbnail, downloaded in the background and decoded small.</summary>
+    static GridViewColumn CoverCol()
+    {
+        var img = new FrameworkElementFactory(typeof(Image));
+        img.SetValue(Image.WidthProperty, 96.0);
+        img.SetValue(Image.HeightProperty, 54.0);
+        img.SetValue(Image.StretchProperty, Stretch.UniformToFill);
+        img.SetBinding(Image.SourceProperty, new Binding(nameof(MediaItem.CoverUrl)) { Converter = new CoverConverter() });
+        return new() { Header = "", Width = 106, CellTemplate = new DataTemplate { VisualTree = img } };
+    }
+
+    sealed class CoverConverter : IValueConverter
+    {
+        public object? Convert(object value, Type t, object p, System.Globalization.CultureInfo c)
+        {
+            if (value is not string url || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
+            try
+            {
+                var b = new System.Windows.Media.Imaging.BitmapImage();
+                b.BeginInit();
+                b.UriSource = uri;
+                b.DecodePixelWidth = 192;
+                b.EndInit(); // a web address downloads asynchronously; the cell fills in when it arrives
+                return b;
+            }
+            catch { return null; }
+        }
+        public object ConvertBack(object v, Type t, object p, System.Globalization.CultureInfo c) => throw new NotSupportedException();
+    }
 
     string Account => _account.SelectedItem is string s && s != NoAccount && s != Manage && s != SignIn ? s : "";
 

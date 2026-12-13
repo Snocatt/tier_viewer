@@ -46,11 +46,16 @@ public sealed class TagSearchWindow : Window
         foreach (var (box, _) in _boxes) box.IsChecked = on;
     }
 
-    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height)
+    /// <summary>In a batch ("3 / 12"): Close skips to the next file, Stop ends the batch.</summary>
+    public bool StopBatch { get; private set; }
+    readonly bool _batch;
+
+    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height, string? batch = null)
     {
         _parsed = ParsedName.From(item.Name);
         _have = currentTags;
-        Title = "Tag search · " + item.Name;
+        _batch = batch != null;
+        Title = (batch != null ? $"Tag search {batch} · " : "Tag search · ") + item.Name;
         Width = 820;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -160,14 +165,16 @@ public sealed class TagSearchWindow : Window
         middle.Children.Add(left);
         middle.Children.Add(right);
 
-        var cancel = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = _batch ? "Skip  (Esc)" : "Close", IsCancel = true, MinWidth = 90 };
+        var stop = new Button { Content = "Stop", MinWidth = 70, Margin = new Thickness(8, 0, 0, 0), Visibility = _batch ? Visibility.Visible : Visibility.Collapsed };
+        stop.Click += (_, _) => { StopBatch = true; DialogResult = false; };
         var note = new TextBlock
         {
             Text = "Tags go into categories (genre, actor, studio, series…). Nothing is written into the file.",
             Foreground = muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
         };
         var footer = new DockPanel { Margin = new Thickness(14, 8, 14, 14) };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _add, cancel } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _add, cancel, stop } };
         DockPanel.SetDock(buttons, Dock.Right);
         footer.Children.Add(buttons);
         footer.Children.Add(note);
@@ -316,7 +323,11 @@ public sealed class TagSearchWindow : Window
             if (ct.IsCancellationRequested || !IsVisible) return;
             Chosen.Clear();
             Chosen.AddRange(tags.Where(t => t.Checked && !_have.Any(h => TagCleanup.Key(h) == TagCleanup.Key(t.Name))));
-            if (Chosen.Count == 0) { Status("Exact match, but it has no new tags for this file."); return; }
+            if (Chosen.Count == 0)
+            {
+                if (_batch) { DialogResult = false; return; } // nothing to add: on to the next file
+                Status("Exact match, but it has no new tags for this file."); return;
+            }
             AddedWithoutAsking = true;
             DialogResult = true;
         }

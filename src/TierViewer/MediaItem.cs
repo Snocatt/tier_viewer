@@ -87,6 +87,9 @@ public sealed class MediaItem : INotifyPropertyChanged
     }
 
     /// <summary>"✓" when an online video is in the player's list (Streaming Center column).</summary>
+    /// <summary>Cover picture address for an online video: YouTube's small fixed thumbnail, else the saved one.</summary>
+    public string CoverUrl => Online == null ? "" : Key.StartsWith("yt:") ? $"https://i.ytimg.com/vi/{Key[3..]}/mqdefault.jpg" : Online.Thumb;
+
     public string ListedMark => Online is { Listed: true } ? "✓" : "";
     public string TierLabel => _stars is { } s ? Config.ByStars(s)?.Label ?? "" : "";
     public string RatingText => _stars is { } s ? $"{TierLabel}  {Config.StarsText(s)}" : "";

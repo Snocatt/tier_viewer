@@ -171,7 +171,8 @@ Done and verified in the app unless marked otherwise:
   Undo restores the library entries, `CentralDb.SaveTagState/RestoreTagState`, IgnoredMerges and tag colours/categories.
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`; ThePornDB was removed in Dec 2026, it never worked): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text
-  (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet. Batch lookup is planned later.
+  (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet.
+  **Missing info / batch lookup**: filter word `no:<category>` (no tag in that category, e.g. `no:actor`); F preset "Missing info" = `?|untagged|no:actor`. F › "Look up tags online, one by one…" runs `LookUpTagsBatch` (MainWindow.Info.cs): the tag search opens for each matching file with "n / N" in the title; exact matches add themselves and move on, Esc skips, Stop ends. Local files have no cover/date fields, so gaps are tier and tag categories only.
 - **Online videos** (`OnlineVideo.cs`, `MainWindow.Online.cs`): YouTube / Dailymotion addresses open with Ctrl+L
   (File → Open address), Ctrl+V, a dropped link or a command-line URL. One video is added and played at once (details
   fill in after); a playlist / channel is read with `yt-dlp -J --flat-playlist` and added in one go. With no library
@@ -188,7 +189,8 @@ Done and verified in the app unless marked otherwise:
   yt-dlp.exe + deno.exe live in `lib/` (gitignored, `tools/get-ytdlp.ps1`, copied to the output and installed).
   Tag search source "YouTube / Dailymotion" (`OnlineVideoProvider`): a known id is an exact match (channel, category,
   #hashtags ticked; site tags unticked); else file-name words are searched on both sites (YouTube via `ytsearch`,
-  Dailymotion public API, no key), same length first. Covers not shown yet.
+  Dailymotion public API, no key), same length first.
+  **Covers**: Streaming Center shows a thumbnail column (`MediaItem.CoverUrl`: YouTube `i.ytimg.com/vi/<id>/mqdefault.jpg`, else the saved `thumb`), downloaded by WPF and decoded at 192 px.
   **Streaming library** (Sean: a library, not a YouTube tab): every online video goes to `%APPDATA%\TierPlayer\Online`
   (`Library.StreamingRoot`, `IsStreaming`). **Streaming Center** (`StreamingCenter.cs`; menu bar "Streaming" before
   Arena, V): account drop-down (none = public videos), sections (account: Liked, Watch later, own playlists; none:

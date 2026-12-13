@@ -21,6 +21,7 @@ public partial class MainWindow
         ("Untagged", "untagged"),
         ("Unrated", "?"),
         ("In the hold folder", "held"),
+        ("Missing info (unrated, untagged or no actor)", "?|untagged|no:actor"),
     };
 
     string? HoldDir => _library == null ? null : Path.Combine(_library.Root, Settings.Current.HoldFolder);
@@ -93,6 +94,8 @@ public partial class MainWindow
             var held = matching.Where(i => PlaylistView.WordMatches(i, "held")).ToList();
             foreach (var g in held.GroupBy(_library.HomeFolder)) _library.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
         }, tip: "Back to their tier folder (unrated: the library folder)"));
+        AddAct(Item("_Look up tags online, one by one…", () => LookUpTagsBatch(matching),
+            tip: "Tag search for each file in turn. Exact matches are added by themselves; Esc skips a file, Stop ends."));
         AddAct(Item("One tier lo_wer", () => { foreach (var i in matching) StepTier(i, -1); }));
         AddAct(Item("Add a _tag…", () =>
         {
@@ -112,6 +115,7 @@ public partial class MainWindow
             "  S, A … / ?          a tier / unrated\n" +
             "  #action             has the tag\n" +
             "  untagged, held      no tags / in the hold folder\n" +
+            "  no:actor            no tag in that category (genre, studio …)\n" +
             "  a|b                 either one\n" +
             "  -word               not\n\n" +
             "  plays  watched (min)  marks  w  l  win (%)  elo\n" +

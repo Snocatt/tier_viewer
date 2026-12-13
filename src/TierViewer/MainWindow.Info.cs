@@ -191,6 +191,29 @@ public partial class MainWindow
     void OpenTagSearch()
     {
         if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
+        int.TryParse(_mpv?.GetString("width"), out var w);
+        int.TryParse(_mpv?.GetString("height"), out var h);
+        LookUpTags(item, w, h, null);
+    }
+
+    /// <summary>Filter action: tag search for each file in turn (exact matches add themselves; Esc skips, Stop ends).</summary>
+    void LookUpTagsBatch(List<MediaItem> items)
+    {
+        int added = 0, done = 0;
+        foreach (var item in items)
+        {
+            done++;
+            var win = LookUpTags(item, 0, 0, $"{done} / {items.Count}");
+            if (win?.DialogResult == true) added++;
+            if (win?.StopBatch == true) break;
+        }
+        Osd($"Tag search: tags added to {added} of {done} files");
+    }
+
+    /// <summary>Opens the tag search for one file and adds what was picked; returns the closed window (null if none opened).</summary>
+    TagSearchWindow? LookUpTags(MediaItem item, int w, int h, string? batch)
+    {
+        if (_library == null) return null;
         // Context for Rule34: the folder the file sits in (unless it is the library root, a tier or hold folder)
         // and tags already filed as Artist; the video size ranks same-size posts first.
         var hints = item.Tags.Where(t => string.Equals(TagStyle.CategoryOf(t), "Artist", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -200,16 +223,15 @@ public partial class MainWindow
             && !Config.Tiers.Any(t => string.Equals(t.Folder, folderName, StringComparison.OrdinalIgnoreCase))
             && !string.Equals(folderName, Settings.Current.HoldFolder, StringComparison.OrdinalIgnoreCase))
             hints.Add(folderName);
-        int.TryParse(_mpv?.GetString("width"), out var w);
-        int.TryParse(_mpv?.GetString("height"), out var h);
-        var win = new TagSearchWindow(item, item.Tags, hints, w, h) { Owner = this };
-        if (win.ShowDialog() != true || win.Chosen.Count == 0) return;
+        var win = new TagSearchWindow(item, item.Tags, hints, w, h, batch) { Owner = this };
+        if (win.ShowDialog() != true || win.Chosen.Count == 0) return win;
         // Categories only for tags that don't have one yet (the user's own choice wins).
         foreach (var t in win.Chosen)
             if (TagStyle.CategoryOf(t.Name) == null) Settings.Current.TagCategories[TagDb.AsciiLower(t.Name)] = t.Category;
         Settings.Current.Save();
         _library.AddTags(item, string.Join(",", win.Chosen.Select(t => t.Name)));
         UpdateInfo();
+        return win;
     }
 
     void TagManager_Click(object sender, RoutedEventArgs e)

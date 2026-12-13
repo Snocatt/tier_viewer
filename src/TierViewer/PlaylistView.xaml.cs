@@ -681,7 +681,7 @@ public partial class PlaylistView : UserControl
 
     /// <summary>
     /// Every word must match (AND). Words:
-    ///   name or tag text, a tier ("S", "s-tier"), "?" / "unrated", "untagged",
+    ///   name or tag text, a tier ("S", "s-tier"), "?" / "unrated", "untagged", "no:actor" (no tag in that category),
     ///   "#tag" (exact tag), "a|b" (either), "-word" (not),
     ///   numbers: plays, watched (minutes), marks, w, l, win (%), elo, skips, finish (%), days (since last played),
     ///   len (minutes), size (MB) with &lt; &gt; = &lt;= &gt;=, e.g. "win&lt;40 plays&gt;2".
@@ -718,6 +718,9 @@ public partial class PlaylistView : UserControl
         if (word.Length > 1 && word[0] == '-') return !WordMatches(item, word[1..]);
         if (word is "?" or "unrated") return item.Stars == null;
         if (word.Equals("untagged", StringComparison.OrdinalIgnoreCase)) return item.Tags.Count == 0;
+        // no:actor = no tag filed under that category (Genre, Actor, Studio, Series, Director, Label, Keyword, Artist …).
+        if (word.Length > 3 && word.StartsWith("no:", StringComparison.OrdinalIgnoreCase))
+            return !item.Tags.Any(t => string.Equals(TagStyle.CategoryOf(t), word[3..], StringComparison.OrdinalIgnoreCase));
         if (word.Equals("held", StringComparison.OrdinalIgnoreCase))
             return HoldDir != null && item.FullPath.StartsWith(HoldDir + "\\", StringComparison.OrdinalIgnoreCase);
         if (word.Length > 1 && word[0] == '#') return item.Tags.Any(t => t.Equals(word[1..], StringComparison.OrdinalIgnoreCase));

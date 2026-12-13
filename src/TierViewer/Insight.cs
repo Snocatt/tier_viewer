@@ -251,8 +251,42 @@ public sealed class InsightView : UserControl
         return row;
     }
 
+    /// <summary>A card without pictures (Preferences: file names only): tier, reason and length on top, the name below.</summary>
+    UIElement NameCard(InsightGroup g, MediaItem item, string why, Brush accent)
+    {
+        var top = new DockPanel { Margin = new Thickness(8, 8, 8, 0) };
+        var badge = TierBadge(item, 12);
+        badge.Margin = new Thickness(0, 0, 8, 0);
+        DockPanel.SetDock(badge, Dock.Left);
+        top.Children.Add(badge);
+        if (item.DurationText != "")
+        {
+            var len = new TextBlock { Text = item.DurationText, Foreground = Find("MutedBrush"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(len, Dock.Right);
+            top.Children.Add(len);
+        }
+        top.Children.Add(new TextBlock { Text = why, Foreground = Find("MutedBrush"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var stack = new StackPanel();
+        stack.Children.Add(top);
+        stack.Children.Add(new TextBlock
+        {
+            Text = item.Name, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Height = 40, FontSize = 14,
+            Margin = new Thickness(8, 6, 8, 8), ToolTip = item.Name,
+        });
+        var card = new Border
+        {
+            Width = CardWidth + 2, Margin = new Thickness(0, 0, 14, 14), Background = Find("PanelBrush"), BorderBrush = Find("BorderBrush"),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Child = stack,
+        };
+        card.MouseEnter += (_, _) => card.BorderBrush = accent;
+        card.MouseLeave += (_, _) => card.BorderBrush = Find("BorderBrush");
+        card.MouseLeftButtonUp += (_, _) => PlayRequested?.Invoke(g, item);
+        return card;
+    }
+
     UIElement Card(InsightGroup g, MediaItem item, string why, Brush accent)
     {
+        if (!Settings.Current.InsightThumbnails) return NameCard(g, item, why, accent);
         var cover = new Image { Stretch = Stretch.UniformToFill, Width = CardWidth, Height = CoverHeight };
         var coverBox = new Grid { Width = CardWidth, Height = CoverHeight, Background = Find("CardBrush"), ClipToBounds = true };
         coverBox.Children.Add(new TextBlock

@@ -88,6 +88,8 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   moment, else 20-80 %; clips <= 6 s loop whole) in one shared small mpv (no audio/OSD/keys, hwdec, skip loop filter). The video
   window takes the mouse, so a 120 ms cursor check ends it; a click on it plays like the card. Local files only.
   `Settings.InsightPreview` (Preferences, default on).
+  Preferences "Insight cards show": Thumbnails (default) or File names only (`Settings.InsightThumbnails`; text cards with tier,
+  reason and length, no pictures and no hover preview).
 - **Trophy Room** (menu next to Arena, O; `TrophyRoomWindow`, pages 1-3 by number key): Hall of Fame (`CentralDb.HallOfFame`, id → At, Why
   s-tier/champion, Name, Note; permanent): a tournament winner with 4+ entries (`TournamentWindow.ShowResult`), or a file whose last
   tier change put it in the top tier at least `Settings.HallOfFameDays` (30, settings.json only) ago, checked when the room opens.

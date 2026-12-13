@@ -97,6 +97,8 @@ public sealed class Settings
     /// <summary>Start playing right away when a folder is opened (off: show the Insight home screen first).</summary>
     public bool PlayOnOpen { get; set; }
     /// <summary>Insight cover cards play a short muted preview on mouse-over.</summary>
+    /// <summary>Insight cards show pictures (thumbnails); off = file names only (and no hover preview).</summary>
+    public bool InsightThumbnails { get; set; } = true;
     public bool InsightPreview { get; set; } = true;
     /// <summary>What was open at the last close: the paths given to the last open.</summary>
     public List<string> LastOpened { get; set; } = new();

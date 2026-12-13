@@ -74,6 +74,7 @@ public static class Hotkeys
         new("search", "Search the list", new[] { "/" }),
         new("selectall", "Select everything in the list", new[] { "Ctrl+a" }),
         new("filters", "Filters and clean-up menu", new[] { "F" }),
+        new("collections", "Collections (saved filters)…", new[] { "w" }),
         new("dashboard", "Dashboard: tiers, favourite tags, clean-up candidates", new[] { "D" }),
         new("tagpick", "Quick tag: the 9 most used tags, then 1-9", new[] { "KP_DIVIDE" }),
         new("reorganize", "Reorganize into tier folders…", new[] { "R" }),

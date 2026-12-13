@@ -154,6 +154,7 @@
                     </MenuItem>
                     <MenuItem Header="T_ools">
                         <MenuItem Header="Clean-up filters…" InputGestureText="F" Tag="key:filters" Click="Command_Click" />
+                        <MenuItem Header="Collections…" InputGestureText="w" Tag="key:collections" Click="Command_Click" />
                         <MenuItem Header="Statistics…" Click="Stats_Click" />
                         <MenuItem Header="Dashboard…" InputGestureText="D" Tag="key:dashboard" Click="Dashboard_Click" />
                         <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />

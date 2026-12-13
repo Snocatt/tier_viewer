@@ -684,7 +684,8 @@ public partial class PlaylistView : UserControl
     ///   name or tag text, a tier ("S", "s-tier"), "?" / "unrated", "untagged", "no:actor" (no tag in that category),
     ///   "#tag" (exact tag), "a|b" (either), "-word" (not),
     ///   numbers: plays, watched (minutes), marks, w, l, win (%), elo, skips, finish (%), days (since last played),
-    ///   len (minutes), size (MB) with &lt; &gt; = &lt;= &gt;=, e.g. "win&lt;40 plays&gt;2".
+    ///   len (minutes), size (MB), up / down / tierdays (days since promoted / demoted / since the current tier)
+    ///   with &lt; &gt; = &lt;= &gt;=, e.g. "win&lt;40 plays&gt;2".
     /// Items that don't match are left out of the list and of play.
     /// </summary>
     bool Matches(MediaItem item)
@@ -706,9 +707,10 @@ public partial class PlaylistView : UserControl
     public event Action<FrameworkElement>? FilterMenuRequested;
     void FilterButton_Click(object sender, RoutedEventArgs e) => FilterMenuRequested?.Invoke((FrameworkElement)sender);
     public void OpenFilterMenu() => FilterMenuRequested?.Invoke(FilterButton);
+    public FrameworkElement FilterAnchor => FilterButton;
 
     static readonly System.Text.RegularExpressions.Regex RuleRx =
-        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
+        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size|up|down|tierdays)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static bool WordMatches(MediaItem item, string word)
@@ -758,8 +760,31 @@ public partial class PlaylistView : UserControl
             "days" => u?.LastPlayed is { } last ? (DateTime.Now - last).TotalDays : 100000,
             "len" => item.Duration?.TotalMinutes,
             "size" => item.Size / 1048576.0,
+            "up" or "down" or "tierdays" => TierDays(item, what),
             _ => null,
         };
+    }
+
+    /// <summary>Days since the last promotion (up), demotion (down) or since the file got its current tier (tierdays);
+    /// null when the tier history has no such change.</summary>
+    static double? TierDays(MediaItem item, string what)
+    {
+        static int Rank(string? folder) => Config.StarsOf(folder) ?? int.MinValue;
+        var list = CentralDb.Current.TierHistoryOf(item);
+        CentralDb.TierChange? hit = what switch
+        {
+            "up" => list.LastOrDefault(c => Rank(c.To) > Rank(c.From)),
+            "down" => list.LastOrDefault(c => Rank(c.To) < Rank(c.From)),
+            _ => list.LastOrDefault(),
+        };
+        return hit == null ? null : (DateTime.UtcNow - hit.At).TotalDays;
+    }
+
+    /// <summary>How many of these items a filter text matches (for collection counts).</summary>
+    public static int CountMatching(IEnumerable<MediaItem> items, string query)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return items.Count(i => words.All(w => WordMatches(i, w)));
     }
 
     static bool TextHit(MediaItem item, string word) =>

@@ -66,7 +66,11 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   sets the source (manual, arena, undo, cleanup, duplicates, tier deleted). On opening, a file whose tier differs from its last recorded
   one gets an `outside` entry (`CheckTier`); files with no history get none. Same-source changes within a minute fold into one.
   `TierHistoryWindow` (H, Tiers menu, file right-click) shows the chain B → A → S, "S since <date>" and each change. Meant to feed a
-  later Trophy Room (time held in S, monthly promotions/demotions).
+  later Trophy Room (time held in S, monthly promotions/demotions). Filter words `up<31`, `down<31`, `tierdays>90` read it
+  (`PlaylistView.TierDays`; files with no such change never match); F presets "Promoted / Demoted this month".
+- **Collections** (smart collections = `Settings.Filters`, the saved filters): w (`ShowCollections`, Tools menu) lists them numbered
+  1–9 with live counts (`PlaylistView.CountMatching`); a number applies one as the list filter (play follows), the active one again
+  or 0 turns it off; "Save the current filter as a collection…" (also in F). No separate engine: any search words work.
 - `%APPDATA%\TierPlayer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
   and recent files. It also keeps the "as last closed" state: main window placement (Win32 placement, device pixels;

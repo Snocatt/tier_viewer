@@ -22,6 +22,8 @@ public partial class MainWindow
         ("Unrated", "?"),
         ("In the hold folder", "held"),
         ("Missing info (unrated, untagged or no actor)", "?|untagged|no:actor"),
+        ("Promoted this month", "up<31"),
+        ("Demoted this month", "down<31"),
     };
 
     string? HoldDir => _library == null ? null : Path.Combine(_library.Root, Settings.Current.HoldFolder);
@@ -56,20 +58,12 @@ public partial class MainWindow
         }
 
         menu.Items.Add(new Separator());
-        var save = Item("_Save this filter…", () =>
-        {
-            var name = Dialogs.AskText(this, "Save filter", $"Name for the filter \"{current}\":", current);
-            if (string.IsNullOrWhiteSpace(name)) return;
-            Settings.Current.Filters.RemoveAll(f => f.Name == name);
-            Settings.Current.Filters.Add(new Settings.SavedFilter(name, current));
-            Settings.Current.Save();
-            Osd($"Saved filter: {name}");
-        });
+        var save = Item("_Save as a collection…", () => SaveCollection(current));
         save.IsEnabled = current != "";
         menu.Items.Add(save);
         if (Settings.Current.Filters.Count > 0)
         {
-            var del = new MenuItem { Header = "_Delete a saved filter" };
+            var del = new MenuItem { Header = "_Delete a collection" };
             foreach (var f in Settings.Current.Filters.ToList())
                 del.Items.Add(Item(f.Name, () => { Settings.Current.Filters.Remove(f); Settings.Current.Save(); }));
             menu.Items.Add(del);
@@ -120,9 +114,61 @@ public partial class MainWindow
             "  -word               not\n\n" +
             "  plays  watched (min)  marks  w  l  win (%)  elo\n" +
             "  skips  finish (%)  days (since played)  len (min)  size (MB)\n" +
+            "  up  down  tierdays   days since promoted / demoted / in this tier\n" +
             "  with < > = <= >=,  e.g.  win<40 plays>2 -#rewatch",
             "Filter words")));
         menu.IsOpen = true;
+    }
+
+
+    /// <summary>w: the saved collections (auto-updating filters), numbered for one hand. Picking the active one turns it off.</summary>
+    void ShowCollections()
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        var anchor = Playlist.FilterAnchor;
+        var menu = anchor.IsVisible
+            ? new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom }
+            : new ContextMenu { PlacementTarget = this, Placement = PlacementMode.Center };
+        var current = Playlist.FilterText.Trim();
+        menu.Items.Add(new MenuItem { Header = "Collections", IsEnabled = false });
+        int n = 0;
+        foreach (var f in Settings.Current.Filters)
+        {
+            string key = ++n <= 9 ? $"_{n} " : "";
+            bool on = current == f.Query;
+            var mi = new MenuItem
+            {
+                Header = $"{key}{f.Name}   ({PlaylistView.CountMatching(_library.Items, f.Query)})",
+                IsCheckable = on, IsChecked = on, ToolTip = f.Query,
+            };
+            mi.Click += (_, _) =>
+            {
+                Playlist.FilterText = on ? "" : f.Query;
+                Osd(on ? "Collection off: all files" : $"Collection: {f.Name}  ({Playlist.MatchingItems().Count} files)");
+            };
+            menu.Items.Add(mi);
+        }
+        if (n == 0) menu.Items.Add(new MenuItem { Header = "None yet: set a filter (F or /), then save it here", IsEnabled = false });
+        menu.Items.Add(new Separator());
+        var save = new MenuItem { Header = "_Save the current filter as a collection…", IsEnabled = current != "" };
+        save.Click += (_, _) => SaveCollection(current);
+        menu.Items.Add(save);
+        var all = new MenuItem { Header = "_0 All files (no collection)", IsEnabled = current != "" };
+        all.Click += (_, _) => Playlist.FilterText = "";
+        menu.Items.Add(all);
+        menu.IsOpen = true;
+    }
+
+    void SaveCollection(string query)
+    {
+        if (query == "") return;
+        var name = Dialogs.AskText(this, "Save collection",
+            $"Name for the collection \"{query}\".\nIt stays up to date: files join and leave it as they change.", query);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        Settings.Current.Filters.RemoveAll(f => f.Name == name);
+        Settings.Current.Filters.Add(new Settings.SavedFilter(name, query));
+        Settings.Current.Save();
+        Osd($"Saved collection: {name}");
     }
 
     void Dashboard_Click(object sender, RoutedEventArgs e) => ShowDashboard();

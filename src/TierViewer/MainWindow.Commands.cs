@@ -104,6 +104,7 @@ public partial class MainWindow
             case "volume:up": VolumeSlider.Value = Math.Min(VolumeSlider.Maximum, VolumeSlider.Value + 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
             case "filters": Playlist.OpenFilterMenu(); return;
+            case "collections": ShowCollections(); return;
             case "dashboard": ShowDashboard(); return;
             case "tagpick": StartTagPick(); return;
             case "group:first": JumpInGroup(first: true); return;

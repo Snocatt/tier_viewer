@@ -98,60 +98,46 @@ public static class Dialogs
         return dialog.ShowDialog() == true ? result : null;
     }
 
-    /// <summary>Choose where tier folders go and confirm. Returns the plan to run, or null.</summary>
-    public static Library.ReorganizePlan? AskReorganize(Window owner, Library library)
+    /// <summary>Show the plan for moving tiers out of folder names. True = run it.</summary>
+    public static bool AskTierMigration(Window owner, Library library, Library.TierMigrationPlan plan)
     {
-        var dialog = NewDialog(owner, "Reorganize by tier", 560);
-        string main = library.Root;
-        Library.ReorganizePlan plan = library.PlanReorganize(main);
-
-        var useRoot = new RadioButton { Content = "Library folder:  " + library.Root, IsChecked = true, Foreground = Brushes.Gainsboro, Margin = new Thickness(0, 4, 0, 0) };
-        var useOther = new RadioButton { Content = "Another folder...", Foreground = Brushes.Gainsboro, Margin = new Thickness(0, 4, 0, 0) };
-        var summary = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
-        var ok = new Button { Content = "Move", IsDefault = true };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-
-        void Update()
+        var dialog = NewDialog(owner, "Move tiers into the database", 640);
+        string L(int? s) => s is { } v && Config.ByStars(v) is { } t ? t.Label : "unrated";
+        var lines = plan.Writes
+            .OrderBy(w => w.Saved == null ? 1 : 0).ThenBy(w => w.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(w => w.Saved == null
+                ? $"{L(w.Stars)}   {library.RelativeFolder(w.Item)}\\{w.Item.Name}"
+                : $"{L(w.Stars)}   (database had {L(w.Saved)})   {library.RelativeFolder(w.Item)}\\{w.Item.Name}");
+        var list = new TextBox
         {
-            plan = library.PlanReorganize(main);
-            var stay = $"{plan.Unrated} unrated";
-            if (plan.InPlace > 0) stay += $", {plan.InPlace} already in place";
-            if (plan.Outside > 0) stay += $", {plan.Outside} outside the library";
-            summary.Text = plan.Moves.Count == 0
-                ? $"Nothing to move ({stay})."
-                : $"Move {plan.Moves.Count} rated items into tier folders under:\n{main}\\\n\n" +
-                  $"Tier folders: {string.Join(", ", Config.Tiers.Select(t => t.Folder))}\n" +
-                  $"{stay} stay where they are.\n\nYou can undo this with u.";
-            ok.IsEnabled = plan.Moves.Count > 0;
-        }
-
-        useRoot.Checked += (_, _) => { main = library.Root; Update(); };
-        useOther.Click += (_, _) =>
-        {
-            var pick = new OpenFolderDialog { Title = "Main folder for the tier folders", InitialDirectory = library.Root };
-            if (pick.ShowDialog(dialog) == true)
-            {
-                main = pick.FolderName;
-                useOther.Content = "Another folder:  " + main;
-            }
-            else useRoot.IsChecked = true;
-            Update();
+            Text = string.Join("\n", lines), IsReadOnly = true, Height = 260, FontFamily = new FontFamily("Consolas"),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Margin = new Thickness(0, 8, 0, 0),
         };
+        var text = $"Tiers will live only in the database from now on. Folder names such as 1_S or 2_A will no longer give a file its tier, " +
+                   $"and rating will never move files.\n\n" +
+                   $"Nothing changes on screen: every file keeps the tier it shows now.\n" +
+                   $"  •  {plan.Missing} files get their tier from their folder written into the database\n" +
+                   (plan.Conflicts > 0 ? $"  •  {plan.Conflicts} files had a different tier in the database; the folder's tier (the one shown) wins\n" : "") +
+                   $"  •  {plan.Agree} files already match their folder" +
+                   (plan.FolderIgnored > 0 ? $", {plan.FolderIgnored} keep the database tier over their folder (as shown now)" : "") + "\n\n" +
+                   "No file is moved or renamed. Both databases (library.json and this library's .tags.json) are backed up first.";
+        var ok = new Button { Content = "Move tiers", IsDefault = true };
+        var later = new Button { Content = "Not now", IsCancel = true };
         ok.Click += (_, _) => dialog.DialogResult = true;
-
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(14),
             Children =
             {
-                new TextBlock { Text = "Where should the tier folders go?", FontWeight = FontWeights.SemiBold },
-                useRoot,
-                useOther,
-                summary,
-                Buttons(ok, cancel),
+                new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = "Files that get a tier written:", Margin = new Thickness(0, 10, 0, 0), FontWeight = FontWeights.SemiBold },
+                list,
+                new TextBlock { Text = "Not now: this library keeps reading tiers from folders, and rating is off until the tiers are moved (Tiers menu).",
+                                TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray, Margin = new Thickness(0, 8, 0, 0) },
+                Buttons(ok, later),
             },
         };
-        Update();
-        return dialog.ShowDialog() == true ? plan : null;
+        return dialog.ShowDialog() == true;
     }
 }

@@ -12,7 +12,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>tierp</AssemblyName>
     <Product>Tier Player</Product>
-    <Version>1.0.0-beta.2</Version>
+    <Version>1.0.0-beta.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Copyright>Copyright (C) 2026 Snocatt</Copyright>
     <ApplicationIcon>..\..\assets\brand\tierp.ico</ApplicationIcon>

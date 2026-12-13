@@ -7,7 +7,7 @@ namespace TierViewer;
 /// An opened library: its root folder, database and items, plus everything that changes them
 /// (rating, tags, moving files into tier folders, undo).
 /// </summary>
-public sealed class Library
+public sealed partial class Library
 {
     public string Root { get; }
     public TagDb Db { get; }
@@ -245,18 +245,76 @@ public sealed class Library
         return dir != null && IsUnder(item.FullPath, Root) && !Same(dir, Root) ? Config.StarsOf(Path.GetFileName(dir)) : null;
     }
 
-    /// <summary>Where tier folders go for this file: next to its current tier folder (Travel\Italy\2_A → Travel\Italy),
-    /// otherwise the library folder.</summary>
-    string TierBase(MediaItem item) =>
-        FolderStars(item) != null ? Path.GetDirectoryName(Path.GetDirectoryName(item.FullPath)!)! : Root;
-
     int? EffectiveStars(MediaItem item)
     {
         var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
-        // Waiting to be moved (it is playing): show the new rating, not the folder it still sits in.
-        if (_pending.Any(m => m.Item == item)) return saved;
-        // With auto-move on, the folder a file sits in is the truth; otherwise the saved rating wins.
-        return Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
+        return Db.TiersInDb ? saved : LegacyStars(item, saved);
+    }
+
+    /// <summary>What a library showed before its tiers moved into the database: with the old auto-move on,
+    /// the tier folder was the truth; otherwise the saved rating won and the folder filled in.</summary>
+    int? LegacyStars(MediaItem item, int? saved) =>
+        Db.MoveOnRate ? FolderStars(item) ?? saved : saved ?? FolderStars(item);
+
+    // ---------------- moving tiers out of folder names ----------------
+
+    /// <summary>Files whose shown tier came from a tier folder and must be written into the database
+    /// (Saved = what the database held, null if nothing), plus counts of files that need nothing.</summary>
+    public sealed record TierMigrationPlan(List<(MediaItem Item, int? Saved, int Stars)> Writes, int Agree, int FolderIgnored)
+    {
+        public int Missing => Writes.Count(w => w.Saved == null);
+        public int Conflicts => Writes.Count(w => w.Saved != null);
+    }
+
+    /// <summary>Is this library still reading tiers from folder names?</summary>
+    public bool NeedsTierMigration => !Db.TiersInDb && !IsStreaming;
+
+    /// <summary>Plan: write every file's currently shown tier into the database, so nothing changes on screen
+    /// once folder names stop counting.</summary>
+    public TierMigrationPlan PlanTierMigration()
+    {
+        var writes = new List<(MediaItem, int?, int)>();
+        int agree = 0, ignored = 0;
+        foreach (var item in Items)
+        {
+            if (FolderStars(item) is not { } folder) continue;
+            var saved = Config.StarsOf(Db.Get(item.Key)?.Tier);
+            var shown = LegacyStars(item, saved)!.Value;
+            if (shown == saved) { if (saved == folder) agree++; else ignored++; continue; }
+            writes.Add((item, saved, shown));
+        }
+        return new TierMigrationPlan(writes, agree, ignored);
+    }
+
+    /// <summary>Run the plan: back up both databases, write the tiers, and stop reading folder names.
+    /// Returns the backup files made (none when nothing had to be written).</summary>
+    public List<string> RunTierMigration(TierMigrationPlan plan)
+    {
+        var backups = new List<string>();
+        if (plan.Writes.Count > 0)
+        {
+            Flush();
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            foreach (var file in new[] { CentralDb.FilePath, Db.Path })
+            {
+                if (!File.Exists(file)) continue;
+                var copy = $"{file}.before-tier-move-{stamp}.bak";
+                File.Copy(file, copy, overwrite: false); // throws if it fails: then nothing is changed
+                backups.Add(copy);
+            }
+        }
+        foreach (var (item, _, stars) in plan.Writes)
+        {
+            var e = Db.GetOrCreate(item.Key);
+            e.Tier = Config.ByStars(stars)!.Folder;
+            Db.Set(item.Key, e);
+        }
+        Db.TiersInDb = true;
+        _saveDirty = true;
+        Flush();
+        foreach (var item in Items) Refresh(item);
+        RaiseChanged();
+        return backups;
     }
 
     /// <summary>What a tier change shown by <see cref="Refresh"/> is recorded as (see <see cref="CentralDb.TierChange.Src"/>).</summary>
@@ -500,9 +558,21 @@ public sealed class Library
         RaiseChanged();
     }
 
-    /// <summary>Where a file belongs by its rating: its tier folder, or the library folder when unrated.</summary>
-    public string HomeFolder(MediaItem item) =>
-        item.Stars is { } s && Config.ByStars(s) is { } t ? Path.Combine(Root, t.Folder) : Root;
+    /// <summary>Remember where files sat before they go to the hold folder.</summary>
+    public void RememberHeldFrom(IEnumerable<MediaItem> items)
+    {
+        foreach (var item in items.Where(i => !i.IsOnline))
+            Db.HeldFrom[item.Key] = RelativeFolder(item);
+        Save();
+    }
+
+    /// <summary>Where a held file goes back to: the folder it came from, else the library folder.</summary>
+    public string HomeFolder(MediaItem item)
+    {
+        var rel = Db.HeldFrom[item.Key]?.GetValue<string>() ?? "";
+        var dir = rel == "" ? Root : Path.IsPathRooted(rel) ? rel : Path.Combine(Root, rel);
+        return dir;
+    }
 
     void PushUndo(object rec)
     {
@@ -517,28 +587,17 @@ public sealed class Library
     {
         var tier = stars is { } s ? Config.ByStars(s) : null;
         if (stars != null && tier == null) { Say($"{stars} stars has no tier in the config"); return; }
+        if (NeedsTierMigration && !item.IsOnline)
+        {
+            Say("Tiers here still come from folder names. Tiers menu → Move tiers into the database… first.");
+            return;
+        }
 
         var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var entry = Db.GetOrCreate(item.Key);
         entry.Tier = tier?.Folder;
         Db.Set(item.Key, entry);
         var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : "Rating cleared";
-
-        // A newer rating replaces a move still waiting for the file to stop playing.
-        if (Db.MoveOnRate) _pending.RemoveAll(m => m.Item == item && m.NewName == null);
-        if (Db.MoveOnRate && !item.IsOnline && !_pending.Any(m => m.Item == item))
-        {
-            var home = TierBase(item);
-            var target = tier != null ? Path.Combine(home, tier.Folder) : home;
-            // Clearing a rating only moves an item out of a tier folder, never out of a topic folder.
-            if (!Same(Path.GetDirectoryName(item.FullPath)!, target) && (tier != null || FolderStars(item) != null))
-            {
-                var move = new Move { Item = item, From = item.FullPath, ToDir = target, Db = Db };
-                _pending.Add(move);
-                rec.Move = move;
-                note += $"  →  {Path.GetFileName(target)}/";
-            }
-        }
         Save();
         PushUndo(rec);
         Refresh(item);
@@ -610,16 +669,6 @@ public sealed class Library
     public void RefreshAll()
     {
         foreach (var item in Items) Refresh(item);
-    }
-
-    public void ToggleMoveOnRate()
-    {
-        Db.MoveOnRate = !Db.MoveOnRate;
-        Save();
-        foreach (var item in Items) Refresh(item);
-        Say(Db.MoveOnRate ? "This library: rating moves the file to its tier folder"
-                          : "This library: rating is recorded only (files stay put)");
-        RaiseChanged();
     }
 
     /// <summary>A folder name that could become a tag, with the files that would get it.</summary>
@@ -784,6 +833,7 @@ public sealed class Library
         var rec = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
+        if (rec is ActionUndo action) { _redo.Clear(); action.Run(); return null; }
         if (rec is GroupUndo group) { UndoGroup(group); return null; }
         if (rec is OnlineUndo online) return UndoOnline(online);
 
@@ -1003,78 +1053,6 @@ public sealed class Library
             if (!File.Exists(dest)) return dest;
         }
         throw new IOException("Too many files with the same name");
-    }
-
-    // ---------------- reorganize ----------------
-
-    public sealed record ReorganizePlan(string Main, List<(MediaItem Item, Config.Tier Tier)> Moves,
-        int Unrated, int InPlace, int Outside);
-
-    public ReorganizePlan PlanReorganize(string main)
-    {
-        var moves = new List<(MediaItem, Config.Tier)>();
-        int unrated = 0, inPlace = 0, outside = 0;
-        foreach (var item in Items)
-        {
-            if (!IsUnder(item.FullPath, Root)) { outside++; continue; }
-            if (item.Stars is not { } s || Config.ByStars(s) is not { } tier) { unrated++; continue; }
-            if (Same(Path.GetDirectoryName(item.FullPath)!, Path.Combine(main, tier.Folder))) inPlace++;
-            else moves.Add((item, tier));
-        }
-        return new ReorganizePlan(main, moves, unrated, inPlace, outside);
-    }
-
-    public void RunReorganize(ReorganizePlan plan)
-    {
-        var prevs = new Dictionary<string, Entry?>();
-        var moves = new List<Move>();
-        foreach (var (item, tier) in plan.Moves)
-        {
-            prevs.TryAdd(item.Key, Db.Get(item.Key)?.Clone());
-            // Record the tier explicitly: outside the library root the folder alone won't imply it.
-            Db.GetOrCreate(item.Key).Tier = tier.Folder;
-            moves.Add(new Move { Item = item, From = item.FullPath, ToDir = Path.Combine(plan.Main, tier.Folder), Db = Db });
-        }
-        Save();
-
-        int moved = 0, waiting = 0, failed = 0;
-        var emptied = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var m in moves)
-        {
-            var src = Path.GetDirectoryName(m.From)!;
-            if (m.Item == Playing) { _pending.Add(m); waiting++; }
-            else if (DoMove(m, out _))
-            {
-                moved++;
-                // A tier folder under an old name (e.g. "S" once tiers became "1_S") may now be empty.
-                var name = Path.GetFileName(src);
-                if (Config.StarsOf(name) is { } s && TagDb.AsciiLower(name) != TagDb.AsciiLower(Config.ByStars(s)!.Folder))
-                    emptied[src] = src;
-            }
-            else failed++;
-        }
-        foreach (var dir in emptied.Values)
-            try { Directory.Delete(dir, recursive: false); } catch (Exception) { /* not empty: keep it */ }
-
-        // A main folder outside the library gets its own database so tags follow the files.
-        TagDb? dest = null;
-        var destKeys = new List<string>();
-        if (!IsUnder(plan.Main, Root) && !Same(plan.Main, Root))
-        {
-            dest = TagDb.Load(plan.Main);
-            foreach (var m in moves.Where(m => m.Done))
-            {
-                var k = m.Item.Key;
-                if (Db.Get(k) is { } e) { dest.Files[k] = e.Clone(); destKeys.Add(k); }
-            }
-            dest.Save();
-        }
-
-        PushUndo(new BatchUndo(moves, prevs, dest, destKeys));
-        foreach (var item in Items) Refresh(item);
-        Say($"Moved {moved} items" + (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
-            (failed > 0 ? $", {failed} failed" : "") + ".  u = undo all");
-        RaiseChanged();
     }
 
     // ---------------- play times ----------------

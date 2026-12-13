@@ -24,6 +24,9 @@ public sealed class Settings
     public Dictionary<string, string> TagCategories { get; set; } = new();
     /// <summary>Folder (inside the library) where clean-up candidates are set aside.</summary>
     public string HoldFolder { get; set; } = "_Hold";
+    /// <summary>Last folder template and file-name pattern of the folder reorganizer.</summary>
+    public string? ReorganizeTemplate { get; set; }
+    public string? ReorganizeNames { get; set; }
     /// <summary>Days a file must stay in the top tier to enter the Hall of Fame (Trophy Room).</summary>
     public int HallOfFameDays { get; set; } = 30;
     /// <summary>Folder names (lowercase) the user said not to offer as tags again.</summary>

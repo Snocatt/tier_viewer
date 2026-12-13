@@ -34,7 +34,7 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 
 ## Versions
 Sean (2026-12-12): first installer = 1.0.0-alpha (GitHub release/tag v1.0), the build he had installed = 1.0.0-beta,
-the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the image/comic viewer works.
+the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-beta.3 (2026-12-13). The official 1.0.0 comes only after the image/comic viewer works.
 `<Version>` in the .csproj carries the label (About shows the informational version); the .iss has `AppVersion`
 (label) and `AppNumVersion` (numeric, for Windows file version fields).
 
@@ -120,8 +120,9 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
   - `State` (save/restore the last-closed layout), `Controls` (tooltips with keys, speaker-icon mute, time click,
     seek-bar hover time, emergency key).
 - `Library.cs`: items, rating, moves (pending while a file plays), undo/redo (`EntryUndo`,
-  `BatchUndo`), reorganize, tag ops, folder→tag candidates, tier from folder (`FolderStars`;
-  nested tier folders count).
+  `BatchUndo`), tag ops, folder→tag candidates, tier migration (`PlanTierMigration` / `RunTierMigration`; `FolderStars`
+  is only read for libraries not migrated yet). `Library.Folders.cs`: folder reorganizer (`PlanFolders`, `RunFolders`,
+  `UndoFolders`, move logs). `FolderReorganizeWindow.cs`: its dialog.
 - `TagDb.cs`: .tags.json. `CentralDb.cs`: library.json. `Fingerprint.cs`. `Settings.cs`. `Config.cs` (tiers).
 - `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language
   (`WordMatches`: `a|b`, `-x`, `?`, `untagged`, `held`, `#tag`, rules such as
@@ -134,8 +135,22 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
 
 ## Features
 Done and verified in the app unless marked otherwise:
-- **Library**: open folders or files, play, tiers S–D with rating keys 1–5. Auto-move into tier
-  folders (M). Reorganize (R). Folder names → tags (I) with a preview and a level choice; new names are offered once when a
+- **Library**: open folders or files, play, tiers S–D with rating keys 1–5. **Tiers live only in the DB** (since
+  1.0.0-beta.3): auto-move (M) and the tier-folder reorganize are gone. A library with `"tiersInDb": true` in its .tags.json
+  settings ignores tier folder names. Opening one without it: if any file's shown tier comes from a tier folder
+  (1_S…, extras 6_…9_, nested Topic\2_A too) and differs from the saved tier, a plan dialog lists them; "Move tiers" backs up
+  library.json and .tags.json (`*.before-tier-move-<stamp>.bak`) and writes the *currently shown* tier (old rule: with the old
+  `move` setting on the folder wins, else saved wins). Nothing to write → flag set quietly. "Not now" keeps the old reading
+  and blocks rating in that library (Tiers → Move tiers into the database… later). Files are never moved by it.
+  Tier history needs no change (same folder-name tier ids). Hold folder: "return" now uses `heldFrom` (origin folder per key
+  in .tags.json settings) instead of the tier folder.
+  **Reorganize folders (R, Tools)**: template of `{Category}` (tag categories, first tag used, "several" flagged) and facts
+  `{year} {month} {ext} {folder} {title}`; a missing value → `_Unsorted` at that level. Optional file-name pattern (missing
+  words drop out, empty brackets removed), merge single-file folders, remove emptied folders. Dry run: Now/After folder trees
+  + file list (Changes / Problems / All), Space leaves out, F2/double-click edits a path; conflicts get " (1)" on run. Run
+  writes `%APPDATA%\TierPlayer\MoveLogs\reorganize-<stamp>.json`; "Undo last reorganize" (also u in the session) moves back,
+  recreates removed folders, rekeys renamed files. Playing files are skipped. Online items and the hold folder are left out.
+  Folder names → tags (I) with a preview and a level choice; new names are offered once when a
   library opens, and declined names are remembered.
 - **Multi-select** in the list: Ctrl/Shift+click, drag, Ctrl+A. Rating, tier step, tags, Del and
   Shift+Del (asks first) act on all selected files, undone as one step (`Library.Batch`, `GroupUndo`).
@@ -169,7 +184,7 @@ Done and verified in the app unless marked otherwise:
 - **Menus**: right-click on the video (`ShowVideoContextMenu`, Tracks.cs) shows display-only items shared with the Video menu (`AddPictureItems`: aspect, crop, zoom, rotate, flip via mpv `vf` hflip/vflip, brightness/contrast) plus fullscreen and reset; Ctrl+R also clears `vf`. With nothing playing it shows open items (`ShowEmptyVideoMenu`, `AddOpenItems` in Opening.cs: files, folder, address, recent), Streaming Center, tournament, fullscreen, preferences. The list's empty-area menu (`BuildListMenu`) adds the same open items, go to the playing video, select all / clear selection, fold, View and Sort by submenus, filters, and Clear the list (asks; takes all out of the list, u undoes). List right-click has file / selection / group / empty-area menus with icons and live keys
   (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key
   (and `Command_Click` runs that command). Menu bar: File · Edit (undo, history, search) · Playback ·
-  Audio · Video · Tiers (rate, tier steps, reorganize, auto-move, tier names, image, tier history) · Tags (add, quick
+  Audio · Video · Tiers (rate, tier steps, move tiers into the DB, tier names, image, tier history) · Tags (add, quick
   tag, manage, folder names) · Arena (tournament, tag vs tag, unrated only, skim) · Trophy Room (Hall of Fame, tags of the
   week/month, promotions/demotions, statistics, dashboard) · Tools (filters, collections,
   duplicates, preferences) · Help.
@@ -278,7 +293,7 @@ Done and verified in the app unless marked otherwise:
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
 - **Online**: Ctrl+L open address · Ctrl+V open the address on the clipboard.
-- **Tools**: i Insight home · T tournament · F filters · D dashboard · R reorganize · M auto-move · I folder tags · v view ·
+- **Tools**: i Insight home · T tournament · F filters · D dashboard · R reorganize folders · I folder tags · v view ·
   / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 
 ## Untested / known gaps

@@ -9,7 +9,7 @@ namespace TierViewer;
 
 /// <summary>
 /// Preferences: playback, tiers and tags, shortcuts. Changes apply on Save.
-/// App-wide values go to <see cref="Settings"/>; auto-move belongs to the open library.
+/// App-wide values go to <see cref="Settings"/>.
 /// </summary>
 public sealed class PreferencesWindow : Window
 {
@@ -49,7 +49,6 @@ public sealed class PreferencesWindow : Window
     readonly TextBox _downloadFolder = new() { Text = Settings.Current.DownloadFolder, Width = 380 };
     readonly ComboBox _quality = new() { Width = 160 };
     static readonly int[] QualityChoices = { 0, 2160, 1440, 1080, 720, 480, 360 };
-    readonly CheckBox _move = new() { Content = "Rating moves the file into its tier folder (this library)" };
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
     /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
     public bool ShortcutsChanged { get; private set; }
@@ -66,9 +65,6 @@ public sealed class PreferencesWindow : Window
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
 
-        _move.IsChecked = library?.Db.MoveOnRate == true;
-        _move.IsEnabled = library != null;
-        if (library == null) _move.ToolTip = "Open a library first";
 
         var body = new StackPanel { Margin = new Thickness(18, 8, 18, 18) };
 
@@ -104,7 +100,6 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(_addTier);
         body.Children.Add(Muted("Quick-tag keys (key:tag, separated by commas)", top: 8));
         body.Children.Add(_tagKeys);
-        body.Children.Add(Spaced(_move));
 
         body.Children.Add(Heading("Tag search"));
         body.Children.Add(Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
@@ -227,7 +222,6 @@ public sealed class PreferencesWindow : Window
         Config.Apply(s);
         s.Save();
 
-        if (_library != null && _library.Db.MoveOnRate != (_move.IsChecked == true)) _library.ToggleMoveOnRate();
         DialogResult = true;
     }
 

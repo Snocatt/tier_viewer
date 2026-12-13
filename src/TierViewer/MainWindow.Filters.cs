@@ -81,13 +81,13 @@ public partial class MainWindow
         });
         void AddAct(MenuItem mi) { mi.IsEnabled = matching.Count > 0; menu.Items.Add(mi); }
         AddAct(Item($"Move to the _hold folder ({Settings.Current.HoldFolder})", () =>
-            _library.MoveToFolder(matching, HoldDir!, "Moved to hold folder"),
+            { var free = matching.Where(i => !PlaylistView.WordMatches(i, "held")).ToList(); _library.RememberHeldFrom(free); _library.MoveToFolder(free, HoldDir!, "Moved to hold folder"); },
             tip: "Set them aside instead of deleting. They stay in the list; the \"held\" filter shows them. u undoes."));
         AddAct(Item("_Return from the hold folder", () =>
         {
             var held = matching.Where(i => PlaylistView.WordMatches(i, "held")).ToList();
             foreach (var g in held.GroupBy(_library.HomeFolder)) _library.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
-        }, tip: "Back to their tier folder (unrated: the library folder)"));
+        }, tip: "Back to the folder each file came from"));
         AddAct(Item("_Look up tags online, one by one…", () => LookUpTagsBatch(matching),
             tip: "Tag search for each file in turn. Exact matches are added by themselves; Esc skips a file, Stop ends."));
         AddAct(Item("One tier lo_wer", () => { using (_library.Source("cleanup")) foreach (var i in matching) StepTier(i, -1); }));

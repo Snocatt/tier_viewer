@@ -57,7 +57,7 @@ public sealed class FolderTagsWindow : Window
         top.Children.Add(new TextBlock
         {
             Text = offer ? "Some folders in this library have names that aren't tags yet. Add them as tags?"
-                         : "Each file gets its folder names as tags. Tier folders and the hold folder are left out.",
+                         : "Each file gets its folder names as tags. Old tier folders and the hold folder are left out.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         top.Children.Add(_deepest);

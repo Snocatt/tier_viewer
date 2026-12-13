@@ -10,7 +10,7 @@
   2. 보면서 숫자키로 등급을 매깁니다: 5=S, 4=A, 3=B, 2=C, 1=D, 0=지우기
   3. 태그: t (직접 입력), a s d g h j (빠른 태그), u (되돌리기)
   4. 목록에서 등급/태그 머리글을 더블클릭하면 그 그룹만 재생합니다.
-  5. R: 파일을 등급 폴더로 정리 (미리보기와 되돌리기 있음)
+  5. R: 태그로 폴더 다시 정리 (미리보기와 되돌리기 있음)
   F1 을 누르면 단축키 전체를 보고 바꿀 수 있습니다.
 
 알아두기
@@ -31,7 +31,7 @@ Getting started
   2. Rate while watching: 5=S, 4=A, 3=B, 2=C, 1=D, 0 clears.
   3. Tags: t (type one), a s d g h j (quick tags), u (undo).
   4. Double-click a tier or tag header in the list to play only that group.
-  5. R moves files into tier folders (with a preview and undo).
+  5. R rebuilds folders from tags (with a preview and undo).
   Press F1 to see and change every shortcut.
 
 Notes

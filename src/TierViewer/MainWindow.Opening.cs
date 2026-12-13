@@ -133,11 +133,13 @@ public partial class MainWindow
 
         Playlist.Library = _library;
         Playlist.ShowStreaming(_library.IsStreaming);
-        MoveToggle.IsChecked = _library.Db.MoveOnRate;
         StatusText.Text = status;
         UpdateBadges();
         Activate();
 
+        // After the window is up: a dialog owned by a window not shown yet opens minimized.
+        var opened = _library;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => { if (_library == opened) MigrateTiers(opened); });
         var order = Playlist.PlayOrder();
         if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
         else if (order.Count == 0) Osd("No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)");
@@ -152,7 +154,6 @@ public partial class MainWindow
         InsightChanged();
         Playlist.Rebuild();
         if (_current != null) Playlist.ShowCurrent(_current);
-        MoveToggle.IsChecked = _library?.Db.MoveOnRate == true;
         UpdateInfo();
     }
 

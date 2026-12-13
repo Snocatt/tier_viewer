@@ -57,9 +57,8 @@ public partial class MainWindow
             case "moment:remove": RemoveNearestMoment(); return;
             case "tournament": StartTournament(); return;
             case "tournament:tags": StartTournament(TournamentMode.Tags); return;
-            case "move": _library?.ToggleMoveOnRate(); return;
             case "import": ImportFolderTags(); return;
-            case "reorganize": Reorganize(); return;
+            case "reorganize": ReorganizeFolders(); return;
             case "fullscreen": SetFullscreen(!_fullscreen); return;
             case "exitfs": SetFullscreen(false); return;
             case "search": Playlist.FocusSearch(); return;
@@ -146,7 +145,7 @@ public partial class MainWindow
         {
             case "hold":
                 var free = items.Where(i => !PlaylistView.WordMatches(i, "held")).ToList();
-                if (free.Count > 0) lib.MoveToFolder(free, HoldDir!, "Moved to hold folder");
+                if (free.Count > 0) { lib.RememberHeldFrom(free); lib.MoveToFolder(free, HoldDir!, "Moved to hold folder"); }
                 return;
             case "unhold":
                 foreach (var g in items.Where(i => PlaylistView.WordMatches(i, "held")).GroupBy(lib.HomeFolder))

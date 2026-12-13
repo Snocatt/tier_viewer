@@ -120,9 +120,8 @@
                         <MenuItem Header="Clear rating" InputGestureText="0" Tag="key:rate:clear" Click="Command_Click" />
                         <MenuItem Header="Tier history..." Tag="key:tierhistory" Click="Command_Click" />
                         <Separator />
-                        <MenuItem Header="Reorganize into tier folders..." InputGestureText="R" Tag="key:reorganize" Click="Reorganize_Click" />
-                        <MenuItem x:Name="MoveToggle" Header="Auto-move after rating" InputGestureText="M" Tag="key:move"
-                                  Click="MoveToggle_Click" />
+                        <MenuItem Header="Move tiers into the database…" Click="TierMigration_Click"
+                                  ToolTip="Tiers used to come from tier folders (1_S, 2_A…). Now they live only in the database." />
                         <MenuItem Header="Tier in file names…" Click="RenameTier_Click" />
                         <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
                     </MenuItem>
@@ -164,6 +163,7 @@
                         <MenuItem Header="Clean-up filters…" InputGestureText="F" Tag="key:filters" Click="Command_Click" />
                         <MenuItem Header="Collections…" InputGestureText="w" Tag="key:collections" Click="Command_Click" />
                         <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
+                        <MenuItem Header="Reorganize folders…" InputGestureText="R" Tag="key:reorganize" Click="Command_Click" />
                         <Separator />
                         <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Tag="key:prefs" Click="Preferences_Click" />
                         <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Tag="key:reset" Click="ResetSettings_Click" />

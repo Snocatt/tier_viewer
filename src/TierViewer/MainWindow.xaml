@@ -152,11 +152,17 @@
                         <MenuItem x:Name="UnratedMenu" Header="Unrated only (rating moves on)" InputGestureText="U" Tag="key:unrated" Click="UnratedMenu_Click" />
                         <MenuItem x:Name="SkimMenu" Header="Quick skim" InputGestureText="k" Tag="key:skim" Click="SkimMenu_Click" />
                     </MenuItem>
+                    <MenuItem Header="Trophy Roo_m">
+                        <MenuItem Header="Hall of Fame…" InputGestureText="O" Tag="key:trophy" Click="Command_Click" />
+                        <MenuItem Header="Tags of the week / month…" Tag="key:trophy:tags" Click="Command_Click" />
+                        <MenuItem Header="Promotions and demotions…" Tag="key:trophy:moves" Click="Command_Click" />
+                        <Separator />
+                        <MenuItem Header="Statistics…" Click="Stats_Click" />
+                        <MenuItem Header="Dashboard…" InputGestureText="D" Tag="key:dashboard" Click="Dashboard_Click" />
+                    </MenuItem>
                     <MenuItem Header="T_ools">
                         <MenuItem Header="Clean-up filters…" InputGestureText="F" Tag="key:filters" Click="Command_Click" />
                         <MenuItem Header="Collections…" InputGestureText="w" Tag="key:collections" Click="Command_Click" />
-                        <MenuItem Header="Statistics…" Click="Stats_Click" />
-                        <MenuItem Header="Dashboard…" InputGestureText="D" Tag="key:dashboard" Click="Dashboard_Click" />
                         <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
                         <Separator />
                         <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Tag="key:prefs" Click="Preferences_Click" />

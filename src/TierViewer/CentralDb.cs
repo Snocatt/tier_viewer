@@ -123,6 +123,7 @@ public sealed class CentralDb
             Stats[id] = u ??= new Usage();
         }
         u.Seconds = Math.Round(u.Seconds + seconds, 1);
+        AddDaily(id, seconds);
         if (countsAsPlay) { u.Plays++; u.LastPlayed = DateTime.Now; }
         _dirty = true;
     }
@@ -320,6 +321,59 @@ public sealed class CentralDb
         if (list.Count > 0 && list[^1].To != now) RecordTier(item, list[^1].To, now, "outside");
     }
 
+
+    // ---------------- trophy room ----------------
+
+    /// <summary>Seconds watched per day ("yyyy-MM-dd" → id → seconds), for tags of the week / month. Kept 400 days.</summary>
+    public Dictionary<string, Dictionary<string, double>> Daily { get; set; } = new(StringComparer.Ordinal);
+
+    void AddDaily(string id, double seconds)
+    {
+        var day = DateTime.Now.ToString("yyyy-MM-dd");
+        if (!Daily.TryGetValue(day, out var d))
+        {
+            Daily[day] = d = new(StringComparer.Ordinal);
+            var cut = DateTime.Now.AddDays(-400).ToString("yyyy-MM-dd");
+            foreach (var old in Daily.Keys.Where(k => string.CompareOrdinal(k, cut) < 0).ToList()) Daily.Remove(old);
+        }
+        d[id] = Math.Round(d.GetValueOrDefault(id) + seconds, 1);
+    }
+
+    /// <summary>Seconds watched per id from this day on (local date).</summary>
+    public Dictionary<string, double> WatchedSince(DateTime from)
+    {
+        var start = from.ToString("yyyy-MM-dd");
+        var sum = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (day, d) in Daily)
+            if (string.CompareOrdinal(day, start) >= 0)
+                foreach (var (id, s) in d) sum[id] = sum.GetValueOrDefault(id) + s;
+        return sum;
+    }
+
+    /// <summary>A Hall of Fame place: once in, a file stays (it keeps its place even if it drops out of S).</summary>
+    public sealed class Fame
+    {
+        public DateTime At { get; set; }
+        /// <summary>"s-tier" (held S long enough) or "champion" (won a tournament).</summary>
+        public string Why { get; set; } = "";
+        /// <summary>The name when it got in, to show it even when the file is gone or in another library.</summary>
+        public string Name { get; set; } = "";
+        public string Note { get; set; } = "";
+    }
+
+    /// <summary>Hall of Fame by the same id as <see cref="Stats"/>.</summary>
+    public Dictionary<string, Fame> HallOfFame { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Puts a file in the Hall of Fame (first reason wins). True when it is new there.</summary>
+    public bool Induct(MediaItem item, string why, string note)
+    {
+        var id = StatsId(item);
+        if (HallOfFame.ContainsKey(id) || (item.Fingerprint != null && HallOfFame.ContainsKey("key:" + item.Key))) return false;
+        HallOfFame[id] = new Fame { At = DateTime.UtcNow, Why = why, Name = item.Name, Note = note };
+        _dirty = true;
+        return true;
+    }
+
     public static CentralDb Current { get; } = Load();
 
     static CentralDb Load()
@@ -336,6 +390,8 @@ public sealed class CentralDb
                     db.Stats = new(db.Stats ?? new(), StringComparer.Ordinal);
                     db.Moments = new(db.Moments ?? new(), StringComparer.Ordinal);
                     db.TierHistory = new(db.TierHistory ?? new(), StringComparer.Ordinal);
+                    db.Daily = new(db.Daily ?? new(), StringComparer.Ordinal);
+                    db.HallOfFame = new(db.HallOfFame ?? new(), StringComparer.Ordinal);
                     if (db.Tags != null) db.Tags = new(db.Tags, StringComparer.Ordinal);
                     db.TagRenames = new(db.TagRenames ?? new(), StringComparer.Ordinal);
                     return db;

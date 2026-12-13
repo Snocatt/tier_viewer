@@ -71,6 +71,13 @@ the tier-editor build = 1.0.0-beta.2. The official 1.0.0 comes only after the im
 - **Collections** (smart collections = `Settings.Filters`, the saved filters): w (`ShowCollections`, Tools menu) lists them numbered
   1–9 with live counts (`PlaylistView.CountMatching`); a number applies one as the list filter (play follows), the active one again
   or 0 turns it off; "Save the current filter as a collection…" (also in F). No separate engine: any search words work.
+- **Trophy Room** (menu next to Arena, O; `TrophyRoomWindow`, pages 1-3 by number key): Hall of Fame (`CentralDb.HallOfFame`, id → At, Why
+  s-tier/champion, Name, Note; permanent): a tournament winner with 4+ entries (`TournamentWindow.ShowResult`), or a file whose last
+  tier change put it in the top tier at least `Settings.HallOfFameDays` (30, settings.json only) ago, checked when the room opens.
+  Tags of the week / month: most watched tag per category over the last 7 / 30 days from `CentralDb.Daily` (day → id → seconds,
+  filled by `AddWatch`, kept 400 days; starts empty), each with a Tournament button (that tag's files, random, up to 64).
+  Promotions and demotions: net tier change this month per file from the tier history. Statistics and Dashboard moved here from Tools.
+  Newly added tags are not tracked (no tag timestamps), so tags are ranked by watch time only.
 - `%APPDATA%\TierPlayer\settings.json` holds Settings: seek steps (short/long/huge), hotkeys, tiers,
   quick tags, saved filters, HoldFolder ("_Hold"), TagColors, TagCategories, IgnoredFolderTags,
   and recent files. It also keeps the "as last closed" state: main window placement (Win32 placement, device pixels;
@@ -143,9 +150,10 @@ Done and verified in the app unless marked otherwise:
 - **Menus**: right-click on the video (`ShowVideoContextMenu`, Tracks.cs) shows display-only items shared with the Video menu (`AddPictureItems`: aspect, crop, zoom, rotate, flip via mpv `vf` hflip/vflip, brightness/contrast) plus fullscreen and reset; Ctrl+R also clears `vf`. With nothing playing it shows open items (`ShowEmptyVideoMenu`, `AddOpenItems` in Opening.cs: files, folder, address, recent), Streaming Center, tournament, fullscreen, preferences. The list's empty-area menu (`BuildListMenu`) adds the same open items, go to the playing video, select all / clear selection, fold, View and Sort by submenus, filters, and Clear the list (asks; takes all out of the list, u undoes). List right-click has file / selection / group / empty-area menus with icons and live keys
   (`PlaylistView` BuildFileMenu etc.). Menu-bar entries tagged `key:<command>` show the current key
   (and `Command_Click` runs that command). Menu bar: File · Edit (undo, history, search) · Playback ·
-  Audio · Video · Tiers (rate, tier steps, reorganize, auto-move, tier names, image) · Tags (add, quick
-  tag, manage, folder names) · Arena (tournament, tag vs tag, unrated only, skim) · Tools (filters,
-  stats, dashboard, duplicates, preferences) · Help.
+  Audio · Video · Tiers (rate, tier steps, reorganize, auto-move, tier names, image, tier history) · Tags (add, quick
+  tag, manage, folder names) · Arena (tournament, tag vs tag, unrated only, skim) · Trophy Room (Hall of Fame, tags of the
+  week/month, promotions/demotions, statistics, dashboard) · Tools (filters, collections,
+  duplicates, preferences) · Help.
   Help → Keyboard shortcuts (F1, `ShortcutsWindow`) is the one place to see and change shortcuts.
 - **Windows integration**: Preferences → "Set as default player" registers per user (HKCU, `FileAssociations.cs`:
   ProgIDs TierPlayer.Video/Audio, Open with, Capabilities + RegisteredApplications, folder right-click

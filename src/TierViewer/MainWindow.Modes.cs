@@ -66,6 +66,21 @@ public partial class MainWindow
 
     // ---------------- tournament ----------------
 
+    // ---------------- trophy room ----------------
+
+    void ShowTrophyRoom(int page)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new TrophyRoomWindow(_library, page, (title, files) =>
+        {
+            var entries = files.OrderBy(_ => Random.Shared.Next()).Take(64).ToList();
+            if (_mpv != null && !_paused && _current != null) try { _mpv.SetString("pause", "yes"); } catch { }
+            new TournamentWindow(_library, entries, TournamentMode.Random, title) { Owner = this }.ShowDialog();
+            Playlist.Rebuild();
+            UpdateInfo();
+        }) { Owner = this }.ShowDialog();
+    }
+
     void StartTournament(TournamentMode start = TournamentMode.Random)
     {
         if (_library == null) { Osd("Open a folder first"); return; }

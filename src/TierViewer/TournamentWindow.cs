@@ -386,6 +386,12 @@ public sealed class TournamentWindow : Window
         {
             Text = $"Winner: {Display(_t.Champion!)}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
         });
+        // Winning a tournament of 4 or more puts the file in the Trophy Room's Hall of Fame for good.
+        if (ranking.Count >= 4 && CentralDb.Current.Induct(_t.Champion!, "champion", Title.Replace("Tournament · ", "")))
+        {
+            CentralDb.Current.SaveIfChanged();
+            list.Children.Add(new TextBlock { Text = "🏆 Enters the Hall of Fame (Trophy Room)", FontSize = 15, Foreground = Brushes.Gold, Margin = new Thickness(0, 0, 0, 6) });
+        }
         list.Children.Add(new TextBlock
         {
             Text = _mode switch

@@ -305,8 +305,10 @@ public sealed class Rule34Provider : ITagProvider
         bool raw = query.Contains(':') || query.Contains('*') || words.Any(w => w.StartsWith('-') || w.StartsWith('~'));
         if (raw || words.Count == 0) return await Posts(query, words, ct);
 
-        var known = (await Task.WhenAll(words.Select(w => Resolve(w, ct)))).Where(t => t != null).Select(t => t!.Value)
-            .OrderBy(t => t.Count).ToList();
+        var known = (await Task.WhenAll(words.Select(w => Resolve(w, words, ct)))).Where(t => t != null).Select(t => t!.Value)
+            .DistinctBy(t => t.Tag).OrderBy(t => t.Count).ToList();
+        // "suit" adds nothing once "zero_suit_samus" is in: drop tags whose words a longer tag already covers.
+        known = known.Where(t => !known.Any(o => o.Tag != t.Tag && Parts(o.Tag).Length > Parts(t.Tag).Length && Parts(t.Tag).All(Parts(o.Tag).Contains))).ToList();
         if (known.Count == 0) throw new InvalidOperationException("none of these words is a rule34 tag; try the artist or character name");
         for (int k = known.Count; k >= 1; k--)
         {
@@ -316,16 +318,30 @@ public sealed class Rule34Provider : ITagProvider
         return new();
     }
 
-    /// <summary>The tag a word names exactly, with its post count (autocomplete needs no key).</summary>
-    static async Task<(string Tag, int Count)?> Resolve(string word, CancellationToken ct)
+    /// <summary>
+    /// The tag a word stands for, with its post count (autocomplete needs no key). Autocomplete matches tag
+    /// beginnings, so "samus" offers samus_aran, samus, samus_aran_(metroid)…: a tag counts when every part of it
+    /// is one of the query's words, so file names split into words ("samus aran") still find "samus_aran".
+    /// The tag covering the most words wins, then the most used.
+    /// </summary>
+    static string[] Parts(string tag) => tag.ToLowerInvariant().Split(new[] { '_', '(', ')' }, StringSplitOptions.RemoveEmptyEntries);
+
+    static async Task<(string Tag, int Count)?> Resolve(string word, List<string> words, CancellationToken ct)
     {
         try
         {
             using var doc = await Http.GetJson(new HttpRequestMessage(HttpMethod.Get, "https://api.rule34.xxx/autocomplete.php?q=" + Uri.EscapeDataString(word)), ct);
             if (doc?.RootElement.ValueKind != JsonValueKind.Array) return null;
+            (string Tag, int Count, int Parts)? best = null;
             foreach (var e in doc.RootElement.EnumerateArray())
-                if (string.Equals(e.Str("value"), word, StringComparison.OrdinalIgnoreCase))
-                    return (e.Str("value"), Regex.Match(e.Str("label"), @"\((\d+)\)\s*$") is { Success: true } c ? int.Parse(c.Groups[1].Value) : int.MaxValue);
+            {
+                var tag = e.Str("value");
+                var parts = Parts(tag);
+                if (!parts.Contains(word) || !parts.All(p => words.Contains(p) || (p.Length <= 3 && StopWords.Contains(p)))) continue;
+                int count = Regex.Match(e.Str("label"), @"\((\d+)\)\s*$") is { Success: true } c ? int.Parse(c.Groups[1].Value) : int.MaxValue;
+                if (best is not { } b || parts.Length > b.Parts || (parts.Length == b.Parts && count > b.Count)) best = (tag, count, parts.Length);
+            }
+            return best is { } r ? (r.Tag, r.Count) : null;
         }
         catch (Exception) when (!ct.IsCancellationRequested) { }
         return null;
@@ -350,7 +366,7 @@ public sealed class Rule34Provider : ITagProvider
             var ext = Path.GetExtension(file).ToLowerInvariant();
             bool video = ext is ".mp4" or ".webm" or ".mkv" or ".mov";
             bool sameSize = Width > 0 && w == Width && h == Height;
-            var postTags = p.Str("tags");
+            var postTags = p.Str("tags") + " " + p.Str("source"); // the source is often the original title or link
             int shared = words.Count(x => postTags.Contains(x, StringComparison.OrdinalIgnoreCase));
             // More shared words first, then same size, then videos before pictures.
             int rank = i++ - shared * 10000 + (sameSize ? -1000 : 0) + (video ? 0 : 500);
@@ -423,6 +439,9 @@ public sealed class Rule34VideoProvider : ITagProvider
     static readonly TimeSpan Gap = TimeSpan.FromSeconds(2);
     static DateTime lastRequest, blockedUntil;
     static TimeSpan coolDown = TimeSpan.FromMinutes(10);
+
+    /// <summary>True while the site is refusing lookups (the search window then falls back to rule34.xxx).</summary>
+    public static bool Blocked => DateTime.UtcNow < blockedUntil;
 
     static string BlockedMessage() =>
         $"the site is refusing lookups for a while (too many in a short time); try again after {blockedUntil.ToLocalTime():HH:mm}";

@@ -208,7 +208,7 @@ public sealed class TagSearchWindow : Window
             1 => new ITagProvider[] { _tmdb },
             2 => new ITagProvider[] { _r18 },
             3 => new ITagProvider[] { _r34 },
-            4 => new ITagProvider[] { _r34v },
+            4 => new ITagProvider[] { _r34v, _r34 }, // rule34.xxx only while rule34video is refusing lookups
             5 => new ITagProvider[] { _stash },
             6 => new ITagProvider[] { _online },
             _ when VideoRef.FromUrl(query) != null => new ITagProvider[] { _online },
@@ -222,6 +222,12 @@ public sealed class TagSearchWindow : Window
             var q = p == _tmdb && order.Length > 1
                 ? (query == _parsed.Code ? _parsed.Title : System.Text.RegularExpressions.Regex.Replace(query, @"[A-Za-z]{2,6}[-_]?\d{2,5}", " ").Trim())
                 : query;
+            if (p == _r34 && order[0] == _r34v)
+            {
+                if (!Rule34VideoProvider.Blocked) continue;
+                // The typed text is a rule34video title search; rule34.xxx gets its own default unless the user edited it.
+                q = query == _r34vQuery ? _r34Query : query;
+            }
             if (q == "") { notes.Add($"{p.Name}: no title to search."); continue; }
             if (p.Unavailable is { } why) { notes.Add(why); continue; }
             Status($"Searching {p.Name} for \"{q}\"…");

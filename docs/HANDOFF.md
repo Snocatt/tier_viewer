@@ -203,7 +203,9 @@ Done and verified in the app unless marked otherwise:
   the commonest until something is found; hits sharing more words rank first. Posts have no titles, so file-name words only
   help when they are tags. The last picked source is remembered (`TagSearchSource`).
   Rule34video (`Rule34VideoProvider`): no API, reads public pages with the honest user agent (a browser-like one gets 403
-  from its DDoS-Guard). `/search/word-word/` (+`?from_videos=2`) matches titles; cards give id, time, title. Tags come from
+  from its DDoS-Guard). DDoS-Guard also answers 403 "Access denied." to an address that sent too many requests (batch
+  lookups did), so `Get` caches pages for the run, spaces requests 2 s apart, skips page 2 after an exact hit, and after a
+  403/429/503 stops asking for 10 min (doubling to 60) with a "try again after HH:mm" message. `/search/word-word/` (+`?from_videos=2`) matches titles; cards give id, time, title. Tags come from
   the video page's player settings `video_tags` / `video_models` (Artist) / `video_categories`; "name (series)" tags
   become Character + Series. Ranked by same title + length (±3 s), same length, shared words.
   **Exact matches** (`LookupCandidate.Exact`: R18 code from the file name, Rule34 md5, Rule34video same title and length)

@@ -414,11 +414,47 @@ public sealed class Rule34VideoProvider : ITagProvider
         string.Join(" ", Regex.Split(Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant(), @"[\s\-_.\[\]\(\)]+")
             .Where(w => w.Length > 0 && !Regex.IsMatch(w, @"^(\d{3,4}p|4k|\d+fps|hd|uhd|fhd|sound|mp4|webm)$")).Take(10));
 
+    // The site sits behind DDoS-Guard, which answers 403 "Access denied." to an address that sent too many
+    // requests in a short time (batch lookups used to do this) and keeps refusing it for a while. So: pages are
+    // cached for the run, requests are spaced out, and after a refusal we stop asking until a cool-down ends
+    // instead of hammering the site (which only makes the block last longer).
+    static readonly SemaphoreSlim Gate = new(1, 1);
+    static readonly Dictionary<string, string> Pages = new();
+    static readonly TimeSpan Gap = TimeSpan.FromSeconds(2);
+    static DateTime lastRequest, blockedUntil;
+    static TimeSpan coolDown = TimeSpan.FromMinutes(10);
+
+    static string BlockedMessage() =>
+        $"the site is refusing lookups for a while (too many in a short time); try again after {blockedUntil.ToLocalTime():HH:mm}";
+
     static async Task<string> Get(string url, CancellationToken ct)
     {
-        using var res = await Http.Client.GetAsync(url, ct);
-        if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"the site answered {(int)res.StatusCode} {res.ReasonPhrase}");
-        return await res.Content.ReadAsStringAsync(ct);
+        await Gate.WaitAsync(ct);
+        try
+        {
+            if (Pages.TryGetValue(url, out var cached)) return cached;
+            if (DateTime.UtcNow < blockedUntil) throw new InvalidOperationException(BlockedMessage());
+            var wait = lastRequest + Gap - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Accept.ParseAdd("text/html"); // these are pages, not the shared client's JSON
+            using var res = await Http.Client.SendAsync(req, ct);
+            lastRequest = DateTime.UtcNow;
+            if (res.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+            {
+                var retry = res.Headers.RetryAfter?.Delta;
+                blockedUntil = DateTime.UtcNow + (retry is { } r && r > coolDown ? r : coolDown);
+                coolDown = TimeSpan.FromMinutes(Math.Min(coolDown.TotalMinutes * 2, 60)); // longer each time it repeats
+                throw new InvalidOperationException(BlockedMessage());
+            }
+            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"the site answered {(int)res.StatusCode} {res.ReasonPhrase}");
+            var html = await res.Content.ReadAsStringAsync(ct);
+            coolDown = TimeSpan.FromMinutes(10);
+            if (Pages.Count > 300) Pages.Clear();
+            Pages[url] = html;
+            return html;
+        }
+        finally { Gate.Release(); }
     }
 
     static TimeSpan? ParseTime(string s)
@@ -459,6 +495,7 @@ public sealed class Rule34VideoProvider : ITagProvider
                 }, rank);
             }
             if (hits.Count - before < 24) break; // last page
+            if (hits.Values.Any(h => h.C.Exact)) break; // found it: spare the site a second page
         }
         return hits.Values.OrderBy(h => h.Rank).Select(h => h.C).ToList();
     }

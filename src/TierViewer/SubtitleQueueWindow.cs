@@ -59,13 +59,13 @@ public sealed class SubtitleQueueWindow : Window
         _pickShown.Content = $"Everything shown in the list ({_shown.Count})";
         _pickShown.IsEnabled = _shown.Count > 0;
         (_selected.Count > 1 ? _pickSelected : _current != null ? _pickCurrent : _selected.Count > 0 ? _pickSelected : _pickShown).IsChecked = true;
-        foreach (var r in new[] { _pickCurrent, _pickSelected, _pickShown }) { r.GroupName = "pick"; Style(r); top.Children.Add(r); }
+        foreach (var r in new[] { _pickCurrent, _pickSelected, _pickShown }) { r.GroupName = "pick"; Dress(r); top.Children.Add(r); }
 
         top.Children.Add(Heading("Translate the Japanese into"));
         _ko.IsChecked = Settings.Current.SubtitleLanguages.Contains("ko");
         _en.IsChecked = Settings.Current.SubtitleLanguages.Contains("en");
         var langs = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var c in new[] { _ko, _en }) { Style(c); c.Margin = new Thickness(0, 2, 18, 2); langs.Children.Add(c); }
+        foreach (var c in new[] { _ko, _en }) { Dress(c); c.Margin = new Thickness(0, 2, 18, 2); langs.Children.Add(c); }
         top.Children.Add(langs);
         var ai = Ai.ProviderFor("subtitles");
         top.Children.Add(new TextBlock
@@ -77,8 +77,8 @@ public sealed class SubtitleQueueWindow : Window
 
         top.Children.Add(Heading("Speed"));
         (Settings.Current.WhisperBatch > 1 ? _fast : _careful).IsChecked = true;
-        foreach (var r in new[] { _fast, _careful }) { r.GroupName = "speed"; Style(r); top.Children.Add(r); }
-        Style(_skip);
+        foreach (var r in new[] { _fast, _careful }) { r.GroupName = "speed"; Dress(r); top.Children.Add(r); }
+        Dress(_skip);
         _skip.Margin = new Thickness(0, 10, 0, 0);
         top.Children.Add(_skip);
         top.Children.Add(_estimate);
@@ -140,7 +140,7 @@ public sealed class SubtitleQueueWindow : Window
 
     TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) };
 
-    void Style(Control c) { c.Foreground = Foreground; if (c is RadioButton) c.Margin = new Thickness(0, 2, 0, 2); }
+    void Dress(Control c) { c.Foreground = Foreground; if (c is RadioButton) c.Margin = new Thickness(0, 2, 0, 2); }
 
     static Button Make(string text, string? key, Action click)
     {

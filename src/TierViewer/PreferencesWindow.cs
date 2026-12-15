@@ -46,7 +46,7 @@ public sealed partial class PreferencesWindow : Window
         Ui.Dress(this);
         _searchHint.Foreground = Ui.MutedBrush;
 
-        AddPage("General", "일반 시작 기본 플레이어 프라이버시 개인 모드 신뢰 폴더 바로가기 최근 보스 startup default player open with privacy personal trusted shortcut recent boss", BuildGeneral());
+        AddPage("General", "언어 language 言語 한국어 日本語 일반 시작 기본 플레이어 프라이버시 개인 모드 신뢰 폴더 바로가기 최근 보스 startup default player open with privacy personal trusted shortcut recent boss", BuildGeneral());
         AddPage("Playback", "재생 탐색 건너뛰기 이어보기 훑어보기 seek arrow skim resume", BuildPlayback());
         AddPage("Subtitles", "자막 번역 위스퍼 그래픽 온도 크기 whisper translate gpu size", BuildSubtitles());
         AddPage("Tiers", "티어 등급 색 이름 tier colour color name", BuildTiers());

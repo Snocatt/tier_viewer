@@ -155,7 +155,7 @@
                                        MouseLeftButtonUp="VolumeIcon_Click"
                                        VerticalAlignment="Center" Margin="0,0,8,0" />
                             <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="100" Value="100"
-                                    VerticalAlignment="Center" ToolTip="Volume" />
+                                    VerticalAlignment="Center" ToolTip="{local:T ctrl.volume, En=Volume}" />
                             <!-- Subtitles: the same list as the Subtitles menu. -->
                             <Button x:Name="CcButton" Style="{StaticResource FlatButton}" Content="CC" FontSize="12" FontWeight="Bold"
                                     Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center" Click="CcButton_Click" />

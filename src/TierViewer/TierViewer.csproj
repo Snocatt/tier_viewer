@@ -22,6 +22,9 @@
     <!-- Exe icon above; the same file as a resource for window title bars. -->
     <Resource Include="..\..\assets\brand\tierp.ico" Link="tierp.ico" />
     <Resource Include="..\..\assets\brand\logo_wide.png" Link="logo_wide.png" />
+    <!-- UI language files (key -> text); English is the fallback written in the code. -->
+    <None Remove="Lang\*.json" />
+    <EmbeddedResource Include="Lang\*.json" LogicalName="TierViewer.Lang.%(Filename).json" />
   </ItemGroup>
 
   <ItemGroup>

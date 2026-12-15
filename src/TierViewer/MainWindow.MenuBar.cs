@@ -61,7 +61,7 @@ public partial class MainWindow
         {
             if (header == "_Rate" || header == "_Help")
                 MainMenu.Items.Add(new Separator { Style = (Style)FindResource(ToolBar.SeparatorStyleKey), Margin = new Thickness(6, 3, 6, 3) });
-            var top = new MenuItem { Header = header };
+            var top = new MenuItem { Header = L.T("menu." + header.Replace("_", ""), header) };
             if (flow) top.Foreground = (Brush)FindResource("AccentBrush");
             top.Items.Add(new MenuItem()); // a placeholder so the menu can open; filled in on opening
             top.SubmenuOpened += (s, e) =>
@@ -81,10 +81,10 @@ public partial class MainWindow
         {
             if (entry == "-") target.Add(new Separator());
             else if (entry.StartsWith('#'))
-                target.Add(new MenuItem { Header = entry[1..], IsEnabled = false, FontSize = 11, Foreground = (Brush)FindResource("AccentBrush") });
+                target.Add(new MenuItem { Header = L.T("menu." + entry[1..], entry[1..]), IsEnabled = false, FontSize = 11, Foreground = (Brush)FindResource("AccentBrush") });
             else if (entry.EndsWith('>'))
             {
-                var sub = new MenuItem { Header = entry[..^1] };
+                var sub = new MenuItem { Header = L.T("menu." + entry[..^1], entry[..^1]) };
                 target.Add(sub);
                 stack.Push(target);
                 target = sub.Items;
@@ -104,7 +104,8 @@ public partial class MainWindow
         var (id, label) = entry.IndexOf('=') is var eq and > 0 ? (entry[..eq], entry[(eq + 1)..]) : (entry, null);
         var c = CommandsById[id];
         var on = c.On?.Invoke(this) == true;
-        return Item(label ?? c.Name, () => RunCommand(id), on, key: id);
+        // A menu label without its own translation falls back to the translated command name, then to the English label.
+        return Item(label != null ? L.T("menu." + id, L.Has("cmd." + id) ? c.Name : label) : c.Name, () => RunCommand(id), on, key: id);
     }
 
     void FillPart(ItemCollection items, string part)
@@ -112,7 +113,7 @@ public partial class MainWindow
         switch (part)
         {
             case "recent":
-                var recent = new MenuItem { Header = "Open recent" };
+                var recent = new MenuItem { Header = L.T("menu.Open recent", "Open recent") };
                 AddRecentItems(recent.Items);
                 recent.IsEnabled = recent.Items.Count > 0;
                 items.Add(recent);

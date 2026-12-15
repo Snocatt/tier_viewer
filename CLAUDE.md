@@ -79,3 +79,8 @@ The library database is `<library root>/.tags.json`, and existing user data must
 - In the Claude desktop app, writes to `%APPDATA%` / `%LOCALAPPDATA%` go to a private, redirected
   copy that user-launched programs never see. Put anything the user's real apps must read there
   via a script the user runs themselves (as `install.bat` does in the reference project).
+
+## UI text and languages
+All new UI text must go through the string system in `src/TierViewer/Loc.cs` (`L.T("area.what", "English")`,
+XAML `{local:T key, En=...}`), never a bare string, so the Korean/Japanese translation planned before 1.0 is a
+matter of filling `Lang/ko.json` / `Lang/ja.json`. This applies especially to the image/comic viewer.

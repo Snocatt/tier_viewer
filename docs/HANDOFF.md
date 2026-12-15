@@ -16,6 +16,7 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 - Tournaments never change tiers by themselves. They only record wins and losses.
 - Be token-lean: grep, then read only ranges. Keep idea discussion in the project chat, and give
   threads only work that is already decided.
+- **All new UI text goes through the string system** (`Loc.cs`, `L.T("area.what", "English")` in C#, `{local:T key, En=...}` in XAML), the image/comic viewer especially. Add only the English in code; Korean/Japanese go in `Lang/ko.json`, `Lang/ja.json`. Full translation is planned right before 1.0.
 
 ## Build and install
 - Brand assets: `assets/brand` (tierp.ico, icon PNGs, wordmark, logo_wide), built from `assets/design2.0` by
@@ -149,6 +150,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
     Settings search (Ctrl+F, focused on open; Korean page words in `AddPage`) shows matching rows of every page; `Section()` titles hide with
     their rows. Each page ends with RELATED links that run command ids (`subhelper` = AI subtitle helper). Exposes former json-only values:
     WhisperModel, WhisperBatch, GpuTempLimit, HoldFolder, HallOfFameDays, subtitle show/size. `OpenPreferences(page)` opens a page.
+  - `Loc.cs` (2026-12-15): UI language. `L.T(key, English)` / `L.F` (format) / `L.Cmd`; XAML `{local:T key, En=...}`. Files `Lang/<code>.json` (flat key → text, embedded resources, comments allowed); English is the fallback for any missing key. `Settings.Language` (Preferences › General › Language) applies on restart. Keys: `cmd.<id>` (Hotkeys.Command.Name, En = English), `menu.<id>` (MenuLayout "=label"; falls back to the translated command name), `menu.<Text>` (menu titles with an _ access key, #HEADINGS, submenus), `cmd.rate:n` / `cmd.rate:extra` / `cmd.tag:n`, `prefs.*`, `ctrl.*`. Converted so far: command names, menu bar, the language section and the volume tooltip; ko/ja have sample strings only.
   - `Ui.cs`: shared Heading / Section / Note / Row / Btn / Buttons / Link and `Ui.Dress(window)` (dark colours), used by most windows.
     App.xaml has dark implicit ComboBox (editable too) and PasswordBox styles.
   - Other: `HistoryWindow`, `DuplicatesWindow`, `RenameWindow`,

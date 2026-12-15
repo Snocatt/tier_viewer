@@ -12,6 +12,8 @@ public sealed partial class PreferencesWindow
     readonly CheckBox _titleName = new() { Content = "Show the playing file's name in the window title and taskbar", IsChecked = Settings.Current.TitleShowsName };
     readonly CheckBox _explorerMenu = new() { Content = $"Right-click menu in Explorer: \"{AppInfo.Name}\" > Play, Add to current playlist, Make AI subtitles", IsChecked = Settings.Current.ExplorerMenu };
     readonly ListBox _trusted = new();
+    readonly ComboBox _language = Choice(160, L.Languages.Select(l => l.Name),
+        Array.FindIndex(L.Languages, l => l.Code == Settings.Current.Language));
 
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
         _skim = Num(Settings.Current.SkimSeconds);
@@ -28,6 +30,9 @@ public sealed partial class PreferencesWindow
     StackPanel BuildGeneral()
     {
         var page = new StackPanel();
+        page.Children.Add(Section(L.T("prefs.language", "Language")));
+        page.Children.Add(Ui.Row(L.T("prefs.uiLanguage", "Menus and windows"), _language));
+        page.Children.Add(Ui.Note(L.T("prefs.languageNote", "Applies the next time Tier Player starts. Text that is not translated yet stays in English."), top: 4));
         page.Children.Add(Section("Privacy and personal mode"));
         page.Children.Add(Ui.Note($"Started from the desktop, the Start menu or Win+R, {AppInfo.Name} is in Privacy mode: nothing is reopened, " +
             "remembered or shown that you didn't open this time. Personal mode starts from a personal shortcut, or when you open " +
@@ -158,6 +163,7 @@ public sealed partial class PreferencesWindow
         s.KeepRecent = _keepRecent.IsChecked == true;
         if (!s.KeepRecent) s.Recent.Clear();
         s.TitleShowsName = _titleName.IsChecked == true;
+        s.Language = L.Languages[Math.Max(0, _language.SelectedIndex)].Code;
         s.TrustedFolders = _trusted.Items.Cast<string>().ToList();
         if (s.ExplorerMenu != (_explorerMenu.IsChecked == true))
         {

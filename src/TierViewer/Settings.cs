@@ -24,6 +24,8 @@ public sealed class Settings
     public Dictionary<string, string> TagCategories { get; set; } = new();
     /// <summary>Folder (inside the library) where clean-up candidates are set aside.</summary>
     public string HoldFolder { get; set; } = "_Hold";
+    /// <summary>UI language code (en, ko, ja; see <see cref="L"/>). Applies on the next start.</summary>
+    public string Language { get; set; } = "en";
     /// <summary>Last folder template and file-name pattern of the folder reorganizer.</summary>
     public string? ReorganizeTemplate { get; set; }
     public string? ReorganizeMother { get; set; }

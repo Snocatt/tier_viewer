@@ -10,8 +10,12 @@ public static class Hotkeys
 {
     /// <summary>One command: its id, its name in Preferences and the shortcut list, its menu group (one of
     /// <see cref="MainWindow.Groups"/>), default keys, what it does, whether it needs a file, and its on/off state.</summary>
-    public sealed record Command(string Id, string Name, string Group, string[] DefaultKeys,
-        Action<MainWindow, MediaItem?>? Run = null, bool NeedsItem = false, Func<MainWindow, bool>? On = null);
+    /// <remarks>En is the English name; Name is the name in the UI language (key cmd.&lt;id&gt;, see <see cref="L"/>).</remarks>
+    public sealed record Command(string Id, string En, string Group, string[] DefaultKeys,
+        Action<MainWindow, MediaItem?>? Run = null, bool NeedsItem = false, Func<MainWindow, bool>? On = null)
+    {
+        public string Name => L.Cmd(Id, En);
+    }
 
     /// <summary>All commands, in the order the Preferences window shows them.</summary>
     public static List<Command> All()
@@ -19,9 +23,9 @@ public static class Hotkeys
         var list = new List<Command>(MainWindow.CommandTable);
         int at = list.FindIndex(c => c.Id == "rate:clear");
         list.InsertRange(at, Config.Tiers.Select(t =>
-            new Command($"rate:{t.Stars}", t.Extra ? $"Rate {t.Label}" : $"Rate {t.Label} ({t.Stars} stars)", MainWindow.Groups.Rate,
+            new Command($"rate:{t.Stars}", t.Extra ? L.F("cmd.rate:extra", "Rate {0}", t.Label) : L.F("cmd.rate:n", "Rate {0} ({1} stars)", t.Label, t.Stars), MainWindow.Groups.Rate,
                 t.Key is >= 1 and <= 9 ? new[] { t.Key.ToString(), "KP" + t.Key } : Array.Empty<string>())));
-        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, $"Tag \"{k.Tag}\" on / off", MainWindow.Groups.Tag, new[] { k.Key })));
+        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, L.F("cmd.tag:n", "Tag \"{0}\" on / off", k.Tag), MainWindow.Groups.Tag, new[] { k.Key })));
         return list;
     }
 

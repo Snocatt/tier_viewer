@@ -64,7 +64,7 @@ public static class Srt
 
 /// <summary>
 /// Translates Japanese subtitle lines one by one into one target language (Korean and English are separate
-/// runs straight from the Japanese, no pivot language). Lines go to the AI in small numbered batches so each
+/// runs straight from the Japanese, no pivot language). Lines go to the AI in small numbered batches (driven by the caller, so lines show while the rest is still being made) so each
 /// line keeps its own timing; a line that comes back missing, blocked or still Japanese is retried alone, and
 /// if that fails too it keeps the Japanese original.
 /// </summary>
@@ -75,40 +75,31 @@ public static class SubtitleTranslator
         ["ko"] = "Korean", ["en"] = "English",
     };
 
-    const int BatchSize = 20, Context = 3;
+    public const int BatchSize = 20;
+    const int Context = 3;
 
-    public sealed record Result(List<Cue> Cues, int Kept, string? Error);
-
-    public static async Task<Result> TranslateAsync(IReadOnlyList<Cue> source, string lang, AiClient client,
-        IProgress<(int Done, int Total)>? progress, CancellationToken ct)
+    /// <summary>One batch: lines [from, from+count) of <paramref name="source"/>. Returns the translations by
+    /// index (lines that failed even alone are left out: they keep the Japanese) and the last error.</summary>
+    public static async Task<(Dictionary<int, string> Lines, string? Error)> TranslateBatchAsync(IReadOnlyList<Cue> source,
+        int from, int count, string lang, AiClient client, CancellationToken ct)
     {
         var name = Languages.GetValueOrDefault(lang, lang);
-        var output = source.Select(c => new Cue { Start = c.Start, End = c.End, Text = c.Text }).ToList();
-        var failed = new List<int>();
-        string? lastError = null;
-        int okLines = 0;
-        for (int start = 0; start < source.Count; start += BatchSize)
+        var ids = Enumerable.Range(from, count).ToList();
+        var got = await Ask(source, ids, name, client, ct);
+        var done = new Dictionary<int, string>();
+        foreach (var i in ids)
+            if (got.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) done[i] = t;
+        // Nothing came back at all and there was an error: the AI is not reachable, don't retry line by line.
+        if (done.Count == 0 && got.Error != null && got.Error != "blocked") return (done, got.Error);
+        string? error = got.Error;
+        foreach (var i in ids.Where(i => !done.ContainsKey(i)).ToList())
         {
             ct.ThrowIfCancellationRequested();
-            var ids = Enumerable.Range(start, Math.Min(BatchSize, source.Count - start)).ToList();
-            var got = await Ask(source, ids, name, client, ct);
-            if (got.Error != null) lastError = got.Error;
-            foreach (var i in ids)
-                if (got.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) { output[i].Text = t; okLines++; }
-                else failed.Add(i);
-            progress?.Report((start + ids.Count, source.Count));
-            // Nothing at all came back from the first batch: the AI is not reachable, stop early.
-            if (start == 0 && okLines == 0 && got.Error != null) return new Result(output, source.Count, got.Error);
+            var one = await Ask(source, new() { i }, name, client, ct);
+            if (one.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) done[i] = t;
+            else error = one.Error ?? error ?? "no usable answer";
         }
-        int kept = 0;
-        foreach (var i in failed)
-        {
-            ct.ThrowIfCancellationRequested();
-            var got = await Ask(source, new() { i }, name, client, ct);
-            if (got.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) output[i].Text = t;
-            else kept++;
-        }
-        return new Result(output, kept, kept > 0 ? lastError : null);
+        return (done, error);
     }
 
     /// <summary>A translation is usable when it is not empty and holds no kana (kana means it stayed Japanese).</summary>

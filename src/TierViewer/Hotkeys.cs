@@ -36,6 +36,8 @@ public static class Hotkeys
         new("loudnorm", "Even out loudness on / off", new[] { "N" }),
         new("sub:next", "Next subtitle track", new[] { "x" }),
         new("sub:toggle", "Subtitles on / off", new[] { "X" }),
+        new("sub:bigger", "Bigger subtitles", new[] { "Z" }),
+        new("sub:smaller", "Smaller subtitles", new[] { "z" }),
         new("aspect", "Next aspect ratio", new[] { "A" }),
         new("zoom:in", "Zoom in", new[] { "Ctrl+=" }),
         new("zoom:out", "Zoom out", new[] { "Ctrl+-" }),

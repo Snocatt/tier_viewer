@@ -83,6 +83,8 @@ public partial class MainWindow
             case "audio:next": NextTrack("aid", "Audio"); return;
             case "sub:next": NextTrack("sid", "Subtitles"); return;
             case "sub:toggle": ToggleSubtitles(); return;
+            case "sub:bigger": StepSubtitleScale(1); return;
+            case "sub:smaller": StepSubtitleScale(-1); return;
             case "loudnorm": ToggleLoudnorm(); return;
             case "aspect": NextAspect(); return;
             case "zoom:in": ZoomBy(+0.1); return;

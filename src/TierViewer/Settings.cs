@@ -68,6 +68,9 @@ public sealed class Settings
     /// <summary>AI subtitles: languages to translate the Japanese transcript into, and the one to show.</summary>
     public List<string> SubtitleLanguages { get; set; } = new() { "ko", "en" };
     public string SubtitleShow { get; set; } = "ko";
+    /// <summary>Subtitle size (mpv sub-scale, 1 = normal) and whether it grows and shrinks with the window.</summary>
+    public double SubtitleScale { get; set; } = 1;
+    public bool SubtitleAutoSize { get; set; } = true;
     /// <summary>AI subtitles: Whisper model for Faster-Whisper-XXL (large-v2 hallucinates less on Japanese; large-v3-turbo is faster).</summary>
     public string WhisperModel { get; set; } = "large-v2";
     /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 online video.</summary>

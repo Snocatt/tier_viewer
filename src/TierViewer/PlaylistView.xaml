@@ -225,6 +225,7 @@
                     </GridViewColumn>
                     <GridViewColumn x:Name="ColName" Header="Name" Width="200" DisplayMemberBinding="{Binding Item.Name}" />
                     <GridViewColumn x:Name="ColTags" Header="Tags" Width="80" DisplayMemberBinding="{Binding Item.TagsText}" />
+                    <GridViewColumn x:Name="ColSubs" Header="Subs" Width="64" DisplayMemberBinding="{Binding SubsText}" />
                     <GridViewColumn x:Name="ColTime" Header="Time" Width="60" DisplayMemberBinding="{Binding Item.DurationText}" />
                     <GridViewColumn x:Name="ColSize" Header="Size" Width="72" DisplayMemberBinding="{Binding Item.SizeText}" />
                     <GridViewColumn x:Name="ColModified" Header="Modified" Width="100"

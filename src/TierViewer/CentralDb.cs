@@ -42,6 +42,8 @@ public sealed class CentralDb
         public int Finished { get; set; }
         /// <summary>Tournament strength (Elo); null = never in a match (counts as 1500).</summary>
         public double? Elo { get; set; }
+        /// <summary>Subtitle tracks inside the file, seen when it last played; null = not known.</summary>
+        public int? Subs { get; set; }
         [System.Text.Json.Serialization.JsonIgnore] public double Rating => Elo ?? 1500;
         /// <summary>Share of opens watched to the end (90 %), or null before the first open.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public double? FinishRate => Opens > 0 ? 100.0 * Finished / Opens : null;
@@ -74,6 +76,15 @@ public sealed class CentralDb
         var id = StatsId(i);
         if (!Stats.TryGetValue(id, out var u)) Stats[id] = u = new Usage();
         return u;
+    }
+
+    /// <summary>Remember how many subtitle tracks are inside the file (read from mpv when it plays).</summary>
+    public void SetSubs(MediaItem item, int count)
+    {
+        var u = GetOrAdd(item);
+        if (u.Subs == count) return;
+        u.Subs = count;
+        _dirty = true;
     }
 
     /// <summary>Count a tournament match and move both Elo ratings. Returns the points that changed hands.</summary>

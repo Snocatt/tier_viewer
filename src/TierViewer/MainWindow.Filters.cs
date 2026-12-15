@@ -22,6 +22,8 @@ public partial class MainWindow
         ("Unrated", "?"),
         ("In the hold folder", "held"),
         ("Missing info (unrated, untagged or no actor)", "?|untagged|no:actor"),
+        ("No subtitles", "nosubs"),
+        ("No Korean subtitles", "nosubs:ko"),
         ("Promoted this month", "up<31"),
         ("Demoted this month", "down<31"),
     };
@@ -84,6 +86,8 @@ public partial class MainWindow
         }, tip: "Back to the folder each file came from"));
         AddAct(Item("_Look up tags online, one by one…", () => LookUpTagsBatch(matching),
             tip: "Tag search for each file in turn. Exact matches are added by themselves; Esc skips a file, Stop ends."));
+        AddAct(Item("Make AI _subtitles for them", () => QueueSubtitles(matching),
+            tip: "Adds the video files to the AI subtitle list (those that already have the subtitles are skipped)."));
         AddAct(Item("One tier lo_wer", () => { using (_library.Source("cleanup")) foreach (var i in matching) StepTier(i, -1); }));
         AddAct(Item("Add a _tag…", () =>
         {
@@ -104,6 +108,8 @@ public partial class MainWindow
             "  #action             has the tag\n" +
             "  untagged, held      no tags / in the hold folder\n" +
             "  no:actor            no tag in that category (genre, studio …)\n" +
+            "  nosubs, subs        no subtitles / has subtitles (files beside it or inside)\n" +
+            "  nosubs:ko, subs:ko  no / has a Korean subtitle file\n" +
             "  a|b                 either one\n" +
             "  -word               not\n\n" +
             "  plays  watched (min)  marks  w  l  win (%)  elo\n" +

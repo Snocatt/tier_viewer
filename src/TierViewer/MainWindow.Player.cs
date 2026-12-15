@@ -16,6 +16,16 @@ public partial class MainWindow
 {
     // ---------------- player state (mpv properties) ----------------
 
+    /// <summary>Count the subtitle tracks inside the playing file (not sidecars) for the Subs column and the nosubs filter.</summary>
+    void RememberEmbeddedSubs()
+    {
+        if (_current is not { IsOnline: false } item || _mpv == null) return;
+        int count = int.TryParse(_mpv.GetString("track-list/count"), out var c) ? c : 0, subs = 0;
+        for (int i = 0; i < count; i++)
+            if (_mpv.GetString($"track-list/{i}/type") == "sub" && _mpv.GetString($"track-list/{i}/external") != "yes") subs++;
+        CentralDb.Current.SetSubs(item, subs);
+    }
+
     /// <summary>Runs on mpv's event thread.</summary>
     void OnMpvProperty(string name, object? value)
     {
@@ -30,6 +40,7 @@ public partial class MainWindow
                     {
                         DrawMoments();
                         if (d > 0) ShowWorkSubtitles(true);
+                        if (d > 0) RememberEmbeddedSubs();
                         // An online video's length is known once it plays.
                         if (_current is { IsOnline: true, Duration: null } it && d > 0) { it.Duration = TimeSpan.FromSeconds(d); _library?.CacheSeconds(it, d); _library?.SaveMetaIfChanged(); }
                     });

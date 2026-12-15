@@ -190,7 +190,7 @@ public partial class PlaylistView
     }
 
     static readonly string[] SortKeys =
-        { "#", "Rating", "Name", "Tags", "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Skips", "Finish %", "Elo" };
+        { "#", "Rating", "Name", "Tags", "Subs", "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Skips", "Finish %", "Elo" };
 
     /// <summary>Unfold the item's group if needed, then select and scroll to it.</summary>
     void RevealItem(MediaItem item)

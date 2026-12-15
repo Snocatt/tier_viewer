@@ -39,6 +39,7 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public string SkipsText => Item != null && Usage is { Skips: > 0 } u ? u.Skips.ToString() : "";
     public string FinishText => Item != null && Usage?.FinishRate is { } f ? $"{f:0}%" : "";
     public string EloText => Item != null && Usage?.Elo is { } e ? e.ToString("0") : "";
+    public string SubsText => Item == null ? "" : SubtitleInfo.Text(Item);
 }
 
 public sealed class RowStyleSelector : StyleSelector
@@ -137,6 +138,7 @@ public partial class PlaylistView : UserControl
             "Rating" => Order(items, i => -(i.Stars ?? Config.UnratedRank)),
             "Name" => Order(items, i => i.NameSortKey),
             "Tags" => Order(items, i => i.TagsText),
+            "Subs" => Order(items, i => SubtitleInfo.Text(i)),
             "Time" => Order(items, i => i.Duration ?? TimeSpan.Zero),
             "Size" => Order(items, i => i.Size),
             "Modified" => Order(items, i => i.Modified),
@@ -785,7 +787,7 @@ public partial class PlaylistView : UserControl
         }
     }
 
-    GridViewColumn[] AllColumns => new[] { ColNumber, ColRating, ColName, ColTags, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
+    GridViewColumn[] AllColumns => new[] { ColNumber, ColRating, ColName, ColTags, ColSubs, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
 
     // ---------------- remembered layout ----------------
 
@@ -799,7 +801,8 @@ public partial class PlaylistView : UserControl
         {
             if (col.Header is not string h) continue;
             if (s.ColumnWidths.TryGetValue(h, out var w) && w >= 16) col.Width = w;
-            if (col != ColName && s.HiddenColumns.Contains(h))
+            // Subs is new (2026-12-15): hidden until the user turns it on.
+            if (col != ColName && (s.HiddenColumns.Contains(h) || (col == ColSubs && !s.ColumnWidths.ContainsKey(h))))
             {
                 Grid.Columns.Remove(col);
             }

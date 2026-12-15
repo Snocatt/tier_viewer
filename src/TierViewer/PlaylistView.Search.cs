@@ -24,6 +24,11 @@ public partial class PlaylistView
         // no:actor = no tag filed under that category (Genre, Actor, Studio, Series, Director, Label, Keyword, Artist …).
         if (word.Length > 3 && word.StartsWith("no:", StringComparison.OrdinalIgnoreCase))
             return !item.Tags.Any(t => string.Equals(TagStyle.CategoryOf(t), word[3..], StringComparison.OrdinalIgnoreCase));
+        // nosubs / subs = no subtitles at all (sidecar files or tracks inside); nosubs:ko / subs:ko = a sidecar in that language.
+        if (word.Equals("nosubs", StringComparison.OrdinalIgnoreCase)) return !item.IsOnline && !SubtitleInfo.Has(item);
+        if (word.Equals("subs", StringComparison.OrdinalIgnoreCase)) return SubtitleInfo.Has(item);
+        if (word.Length > 7 && word.StartsWith("nosubs:", StringComparison.OrdinalIgnoreCase)) return !item.IsOnline && !SubtitleInfo.HasLanguage(item, word[7..]);
+        if (word.Length > 5 && word.StartsWith("subs:", StringComparison.OrdinalIgnoreCase)) return SubtitleInfo.HasLanguage(item, word[5..]);
         if (word.Equals("held", StringComparison.OrdinalIgnoreCase))
             return HoldDir != null && item.FullPath.StartsWith(HoldDir + "\\", StringComparison.OrdinalIgnoreCase);
         if (word.Length > 1 && word[0] == '#') return item.Tags.Any(t => t.Equals(word[1..], StringComparison.OrdinalIgnoreCase));

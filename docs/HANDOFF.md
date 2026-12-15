@@ -141,7 +141,7 @@ Done and verified in the app unless marked otherwise:
   `DoMove` saves a folder-only tier before any move, so files keep it when they leave the folder. The old `move` setting is
   ignored. Hold folder: "return" uses `heldFrom` (origin folder per key in .tags.json settings).
   **Reorganize folders (R, Tools)**: Browse a mother folder (default the library folder, remembered), then
-  `Mother \ [level ▾] \ [▾]`: dropdown buttons (dark ContextMenu, not ComboBox) per level from tag categories + year/month/ext;
+  `Mother \ [level ▾] \ [▾]`: dropdown buttons (dark ContextMenu, not ComboBox) per level from tier (folder name such as 1_S) + tag categories + year/month/ext;
   choosing adds the next one, "(stop here)" ends the tree. First tag of the category is used ("several" noted); no value →
   `_Unsorted` at that level. Now/After folder trees + list of moving files (untick or Space leaves out, double-click/F2 edits a
   path); same names get " (1)" on run. Remove-empty-folders checkbox. Run writes `%APPDATA%\TierPlayer\MoveLogs\reorganize-<stamp>.json`;
@@ -167,7 +167,7 @@ Done and verified in the app unless marked otherwise:
 - **Playback**: random (r), repeat modes (l), unrated-only (U), quick skim (k), speed and frame steps,
   audio/video/subtitle menus, fullscreen with an overlay controller.
 - **Tags**: dropdown with counts ("+ new tag" row on top: Enter takes it unless an existing tag starts with the
-  typed text, then it is one ↑ away; list menu has "Add tag to N files…" at top level), chips fold after 3 lines into "+N", colours and categories,
+  typed text, then it is one ↑ away; `category:tag` gives the tag that category, made if missing, and limits suggestions to it; list menu has "Add tag to N files…" at top level), chips fold after 3 lines into "+N", colours and categories,
   look-alike merge, rename/merge/delete, quick tag Num / then 1–9. Manage Tags takes several tags
   (Ctrl/Shift+click, Shift+arrows) and merges them into one kept or typed name; Del deletes, Enter/F2 names.
 - **Clean-up** (F): 10 presets and saved filters. Actions: move to the hold folder and back, one tier

@@ -87,6 +87,7 @@ public sealed partial class Library
             if (item == null)
             {
                 var rec = new OnlineRecord { Title = v.Title, Channel = v.Channel, Thumb = v.Thumbnail, Playlist = playlist, Source = source, Account = account, Url = v.Ref.IsWeb ? v.Ref.Url : "", Listed = listed };
+                TakeNumbers(rec, v);
                 Db.Online[key] = rec;
                 if (v.Duration > 0) Db.Meta[key] = v.Duration;
                 item = new MediaItem(Items.Count + 1, v.Ref, rec, v.Duration > 0 ? v.Duration : null) { Fingerprint = key };
@@ -96,7 +97,7 @@ public sealed partial class Library
             }
             else
             {
-                UpdateOnline(item, v);
+                UpdateOnline(item, v, save: false);
                 if (listed && item.Online is { Listed: false } r) { r.Listed = true; added.Add(item); }
             }
             if (!result.Contains(item)) result.Add(item);
@@ -133,7 +134,7 @@ public sealed partial class Library
     }
 
     /// <summary>Fill in what the site says (title, channel, cover, length) where it is missing.</summary>
-    public void UpdateOnline(MediaItem item, VideoInfo v)
+    public void UpdateOnline(MediaItem item, VideoInfo v, bool save = true)
     {
         if (item.Online is not { } rec) return;
         bool changed = false;
@@ -142,7 +143,22 @@ public sealed partial class Library
         if (rec.Thumb == "" && v.Thumbnail != "") { rec.Thumb = v.Thumbnail; changed = true; }
         if (v.License != "" && rec.License != v.License) { rec.License = v.License; changed = true; }
         if (v.Duration > 0 && item.Duration == null) { item.Duration = TimeSpan.FromSeconds(v.Duration); Db.Meta[item.Key] = v.Duration; changed = true; }
+        if (TakeNumbers(rec, v)) changed = true;
+        if (!save) return;
         if (changed) Save();
+    }
+
+    /// <summary>Views, likes, upload day and hashtags for the arena filters; a full read also stamps <see cref="OnlineRecord.Checked"/>.</summary>
+    static bool TakeNumbers(OnlineRecord rec, VideoInfo v)
+    {
+        bool changed = false;
+        if (v.Views is { } views && rec.Views != views) { rec.Views = views; changed = true; }
+        if (v.Likes is { } likes && rec.Likes != likes) { rec.Likes = likes; changed = true; }
+        if (v.Uploaded != "" && rec.Uploaded != v.Uploaded) { rec.Uploaded = v.Uploaded; changed = true; }
+        var tags = v.Hashtags();
+        if (tags.Count > 0 && !tags.SequenceEqual(rec.Hashtags)) { rec.Hashtags = tags; changed = true; }
+        if (v.Full) { rec.Checked = DateTime.Now; changed = true; }
+        return changed;
     }
 
     /// <summary>
@@ -1084,7 +1100,7 @@ public sealed partial class Library
         RaiseChanged();
     }
 
-    void Save()
+    public void Save()
     {
         if (_batch > 0) { _batchSave = true; return; }
         _saveDirty = true;

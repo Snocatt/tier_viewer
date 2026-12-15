@@ -41,6 +41,13 @@ public sealed class OnlineRecord
     public string License { get; set; } = "";
     /// <summary>The streaming account it was read with (Liked videos, Watch later, private playlists).</summary>
     public string Account { get; set; } = "";
+    /// <summary>Site numbers for arena filters: views, likes (null = not known), upload day "yyyyMMdd", hashtags and site tags (lowercase).</summary>
+    public long? Views { get; set; }
+    public long? Likes { get; set; }
+    public string Uploaded { get; set; } = "";
+    public List<string> Hashtags { get; set; } = new();
+    /// <summary>When the full details (likes, upload day, hashtags) were last read from the site.</summary>
+    public DateTime? Checked { get; set; }
 }
 
 /// <summary>A list of online videos as the site has it: liked, Watch later, a playlist or channel.</summary>
@@ -186,6 +193,12 @@ public sealed class TagDb
                     Added = DateTime.TryParse(S("added"), System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.RoundtripKind, out var when) ? when : DateTime.Now,
                     Listed = o["listed"] is not JsonValue lv || !lv.TryGetValue<bool>(out var listed) || listed,
+                    Views = o["views"] is JsonValue vv && vv.TryGetValue<long>(out var views) ? views : null,
+                    Likes = o["likes"] is JsonValue kv && kv.TryGetValue<long>(out var likes) ? likes : null,
+                    Uploaded = S("uploaded"),
+                    Hashtags = o["hashtags"] is JsonArray ha ? ha.Select(h => h is JsonValue hv && hv.TryGetValue<string>(out var hs) ? hs : "").Where(h => h != "").ToList() : new(),
+                    Checked = DateTime.TryParse(S("checked"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out var chk) ? chk : null,
                 };
             }
         if (obj["lists"] is JsonArray lists)
@@ -245,6 +258,11 @@ public sealed class TagDb
                 if (o.Url != "") j["url"] = o.Url;
                 if (o.License != "") j["license"] = o.License;
                 if (!o.Listed) j["listed"] = false;
+                if (o.Views is { } ov) j["views"] = ov;
+                if (o.Likes is { } ol) j["likes"] = ol;
+                if (o.Uploaded != "") j["uploaded"] = o.Uploaded;
+                if (o.Hashtags.Count > 0) j["hashtags"] = new JsonArray(o.Hashtags.Select(h => (JsonNode?)JsonValue.Create(h)).ToArray());
+                if (o.Checked is { } oc) j["checked"] = oc.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
                 online[key] = j;
             }
             root["online"] = online;

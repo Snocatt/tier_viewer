@@ -244,10 +244,12 @@ public partial class MainWindow
     {
         var lib = Streaming;
         if (items.Count < 2) { Osd("The arena needs at least 2 videos"); return; }
+        // Choose the entrants by the site's numbers (channel, views, likes, upload day, length, hashtags) and the seeding.
+        var pick = new ArenaPickWindow(lib, items, title) { Owner = OwnedWindows.OfType<StreamingCenter>().FirstOrDefault(w => w.IsVisible) as Window ?? this };
+        if (pick.ShowDialog() != true || pick.Chosen is not { } chosen) return;
         if (_library != lib) UseLibrary(lib, "Streaming", play: false);
-        var entries = items.OrderBy(_ => Random.Shared.Next()).Take(64).ToList();
         if (_mpv != null && !_paused && _current != null) try { _mpv.SetString("pause", "yes"); } catch { }
-        new TournamentWindow(lib, entries, TournamentMode.Random, title) { Owner = this }.ShowDialog();
+        new TournamentWindow(lib, chosen.Entries, TournamentMode.Random, title, chosen.Labels, chosen.Seeded) { Owner = this }.ShowDialog();
         Playlist.Rebuild();
         UpdateInfo();
     }

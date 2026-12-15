@@ -58,12 +58,12 @@ public sealed class TournamentWindow : Window
         public int Activations;
     }
 
-    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null)
+    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null, bool seeded = false)
     {
         _labels = labels;
         _library = library;
         _mode = mode;
-        _t = new Tournament(entries);
+        _t = new Tournament(entries, seeded);
         _matchesTotal = Math.Max(1, entries.Count - 1);
         Title = $"Tournament · {title}";
         Width = 1280;

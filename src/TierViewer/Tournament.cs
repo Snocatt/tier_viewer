@@ -17,11 +17,25 @@ public sealed class Tournament
     readonly Dictionary<MediaItem, int> _out = new();
     readonly Stack<State> _history = new();
 
-    public Tournament(IEnumerable<MediaItem> entries)
+    /// <param name="seeded">Entries come best first: with a power of two they meet as in a seeded bracket (1 v 8, 4 v 5, 2 v 7, 3 v 6),
+    /// so the top seeds can only meet late. Otherwise the draw is random.</param>
+    public Tournament(IEnumerable<MediaItem> entries, bool seeded = false)
     {
-        _current = entries.OrderBy(_ => Random.Shared.Next()).ToList();
+        var list = entries.ToList();
+        _current = seeded && list.Count >= 4 && (list.Count & (list.Count - 1)) == 0
+            ? SeedOrder(list.Count).Select(s => list[s]).ToList()
+            : list.OrderBy(_ => Random.Shared.Next()).ToList();
         Size = _current.Count;
         SkipByes();
+    }
+
+    /// <summary>Bracket positions of seeds 0..n-1 (n a power of two): [0,7,3,4,1,6,2,5] for 8.</summary>
+    static List<int> SeedOrder(int n)
+    {
+        var order = new List<int> { 0 };
+        for (int size = 2; size <= n; size *= 2)
+            order = order.SelectMany(s => new[] { s, size - 1 - s }).ToList();
+        return order;
     }
 
     public int Size { get; }

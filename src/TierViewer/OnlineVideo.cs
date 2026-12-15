@@ -144,6 +144,20 @@ public sealed class VideoInfo
     public string Description { get; init; } = "";
     /// <summary>The license the site states, if any (e.g. "Creative Commons Attribution license (reuse allowed)").</summary>
     public string License { get; init; } = "";
+    /// <summary>Views and likes (null = not given; a flat playlist read has views at most), upload day "yyyyMMdd".</summary>
+    public long? Views { get; init; }
+    public long? Likes { get; init; }
+    public string Uploaded { get; init; } = "";
+    /// <summary>Read from the video's own page (not a playlist entry): likes, upload day and tags are as complete as the site gives.</summary>
+    public bool Full { get; set; }
+
+    public static long? Num(JsonElement r, string name) =>
+        r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt64(out var v) ? v : null;
+
+    /// <summary>The #hashtags of the title and description, then the site's tags; lowercase, no duplicates.</summary>
+    public List<string> Hashtags() =>
+        HashRx.Matches(Title + " " + Description).Select(m => m.Groups[1].Value).Where(h => !h.All(char.IsDigit))
+            .Concat(Tags).Select(t => t.Trim().ToLowerInvariant()).Where(t => t != "").Distinct().Take(40).ToList();
 
     public static VideoInfo FromYtDlp(JsonElement r, VideoRef? known = null)
     {
@@ -163,6 +177,9 @@ public sealed class VideoInfo
             Categories = r.Arr("categories").Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString()!).ToList(),
             Description = r.Str("description"),
             License = r.Str("license"),
+            Views = Num(r, "view_count"),
+            Likes = Num(r, "like_count"),
+            Uploaded = r.Str("upload_date"),
         };
     }
 
@@ -271,6 +288,7 @@ public static class YtDlp
             using var doc = JsonDocument.Parse(json);
             info = VideoInfo.FromYtDlp(doc.RootElement, v);
         }
+        info.Full = true;
         lock (InfoCache) InfoCache[v.Key] = info;
         return info;
     }
@@ -351,7 +369,7 @@ public static class YtDlp
 /// <summary>Dailymotion's public API: no key, JSON.</summary>
 static class Dailymotion
 {
-    const string Fields = "id,title,duration,tags,channel,owner.screenname,description,thumbnail_480_url";
+    const string Fields = "id,title,duration,tags,channel,owner.screenname,description,thumbnail_480_url,views_total,created_time";
 
     static VideoInfo From(JsonElement r) => new()
     {
@@ -363,6 +381,8 @@ static class Dailymotion
         Tags = r.Arr("tags").Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString()!).ToList(),
         Categories = r.Str("channel") is { Length: > 0 } c ? new List<string> { c } : new(),
         Description = r.Str("description"),
+        Views = VideoInfo.Num(r, "views_total"),
+        Uploaded = VideoInfo.Num(r, "created_time") is { } ct && ct > 0 ? DateTimeOffset.FromUnixTimeSeconds(ct).UtcDateTime.ToString("yyyyMMdd") : "",
     };
 
     public static async Task<VideoInfo?> Info(VideoRef v, CancellationToken ct)

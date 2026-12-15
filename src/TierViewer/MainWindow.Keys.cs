@@ -96,7 +96,9 @@ public partial class MainWindow
         }
 
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
-        var args = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToArray();
+        Modes.ClearJumpList();
+        if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
+        var args = Modes.Paths(Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths));
         _shellPaths.Clear();
         if (args.Length > 0) OpenArgs(args);
         else ReopenLast();
@@ -121,7 +123,7 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (paths.Length == 0) return;
-        _shellPaths.AddRange(paths);
+        _shellPaths.AddRange(Modes.Paths(paths));
         if (_mpv == null) return; // OnLoaded opens them
         _shellTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) =>
         {

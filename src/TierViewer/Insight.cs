@@ -335,7 +335,7 @@ public sealed class InsightView : UserControl
 
     UIElement Card(InsightGroup g, MediaItem item, string why, Brush accent)
     {
-        if (!Settings.Current.InsightThumbnails) return NameCard(g, item, why, accent);
+        if (!Modes.Thumbnails) return NameCard(g, item, why, accent);
         var cover = new Image { Stretch = Stretch.UniformToFill, Width = CardWidth, Height = CoverHeight };
         var coverBox = new Grid { Width = CardWidth, Height = CoverHeight, Background = Find("CardBrush"), ClipToBounds = true };
         coverBox.Children.Add(new TextBlock

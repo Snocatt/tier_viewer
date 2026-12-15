@@ -22,15 +22,34 @@ public partial class MainWindow
         UpdateTime();
     }
 
-    /// <summary>Emergency key: stop (the screen clears), mute, leave fullscreen and minimize.</summary>
+    /// <summary>The window title while a file plays: its name only when the mode allows (the taskbar shows the title).</summary>
+    string PlayingTitle(MediaItem item) => Modes.TitleShowsName ? $"{AppInfo.Name} — {item.Name}" : AppInfo.Name;
+
+    bool _bossHidden;
+
+    /// <summary>Boss key: pause, mute, leave fullscreen, blank the window (so the taskbar preview shows nothing)
+    /// and minimize. Coming back shows the window again, still paused and muted.</summary>
     void Panic()
     {
-        Stop();
+        if (_current != null && !_stopped && !_paused) TrySet("pause", "yes");
         TrySet("mute", "yes");
         if (_fullscreen) SetFullscreen(false);
         _playlistWindow?.Hide();
         if (_playlistWindow != null) PlaylistToggle.IsChecked = false;
-        WindowState = WindowState.Minimized;
+        if (Content is UIElement root) root.Visibility = Visibility.Hidden;
+        Title = AppInfo.Name;
+        _bossHidden = true;
+        // Minimize once the blank window has been drawn, so the taskbar keeps the blank picture.
+        Dispatcher.BeginInvoke(() => WindowState = WindowState.Minimized, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (!_bossHidden || WindowState == WindowState.Minimized) return;
+        _bossHidden = false;
+        if (Content is UIElement root) root.Visibility = Visibility.Visible;
+        if (_current != null && !_stopped) Title = PlayingTitle(_current);
     }
 
     // ---------------- seek bar: the time under the mouse ----------------

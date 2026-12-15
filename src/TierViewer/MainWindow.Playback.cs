@@ -56,7 +56,7 @@ public partial class MainWindow
         if (!_stopped) RememberPosition(); // after Stop it was saved already
         if (_homeVisible) ShowHome(false);
         _stopped = false;
-        double? start = Settings.Current.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
+        double? start = Modes.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
         ResetSkim();
@@ -69,7 +69,7 @@ public partial class MainWindow
         _mpv.Play(item.FullPath, start);
         if (start is { } resumeAt) Osd("Resumed at " + FormatTime(resumeAt, _duration));
         Playlist.ShowCurrent(item);
-        Title = $"{AppInfo.Name} — {item.Name}";
+        Title = PlayingTitle(item);
         UpdateInfo();
         // The previous file is closing now; moves waiting for it can run (they retry while it's locked).
         _library.ProcessPending();

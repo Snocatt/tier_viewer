@@ -49,6 +49,8 @@ public partial class App : Application
         // A second launch (e.g. a file double-clicked in Explorer) opens in the window already running.
         if (!SingleInstance.Claim(e.Args)) { Environment.Exit(0); return; }
         AppInfo.MigrateData(); // before anything reads settings or library.json
+        // Privacy unless started with --personal or on something inside a trusted folder (Modes.cs).
+        Modes.Decide(e.Args);
         SingleInstance.Listen(paths => Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.OpenFromShell(paths)));
 
         // Every window (main, detached playlist, dialogs) gets the dark title bar and the app icon.

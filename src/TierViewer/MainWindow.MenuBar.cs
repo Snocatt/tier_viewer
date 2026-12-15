@@ -26,7 +26,7 @@ public partial class MainWindow
             "Speed>", "speed:down", "speed:up", "speed:reset", "<", "Step>", "frame:prev=Previous frame", "frame:next=Next frame",
             "chapter:prev", "chapter:next", "<", "-",
             "random=Random", "@repeat", "clearscope", "-", "moment=Mark a moment", "moment:remove", "-",
-            "panic=Emergency (stop, mute, minimize)", "reset" }),
+            "panic=Boss key (pause, mute, minimize)", "reset" }),
         ("_Audio", false, new[] { "@audiotracks", "audio:next", "loudnorm=Even out loudness", "mute=Mute", "volume:up", "volume:down" }),
         ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
         ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),

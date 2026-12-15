@@ -31,7 +31,7 @@ public partial class MainWindow
 
     void RememberPosition()
     {
-        if (!Settings.Current.Resume || _current == null) return;
+        if (!Modes.Resume || _current == null) return;
         bool middle = _timePos > 10 && (_duration <= 0 || _duration - _timePos > 10);
         Settings.Current.SetPosition(_current.Fingerprint ?? _current.Key, middle ? _timePos : null);
         Settings.Current.Save();

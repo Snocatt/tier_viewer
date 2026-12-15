@@ -97,6 +97,7 @@ public sealed class Settings
 
     public void AddRecent(IEnumerable<string> paths)
     {
+        if (!Modes.KeepRecent) return;
         foreach (var p in paths.Reverse())
         {
             Recent.RemoveAll(r => string.Equals(r, p, StringComparison.OrdinalIgnoreCase));
@@ -124,6 +125,19 @@ public sealed class Settings
     /// <summary>Insight cards show pictures (thumbnails); off = file names only (and no hover preview).</summary>
     public bool InsightThumbnails { get; set; } = true;
     public bool InsightPreview { get; set; } = true;
+
+    // Personal mode (Modes.cs). In Privacy mode the items below and ReopenLast, Resume, InsightThumbnails count as off.
+    /// <summary>Opening something inside one of these starts Tier Player in personal mode.</summary>
+    public List<string> TrustedFolders { get; set; } = new();
+    /// <summary>Keep the "Open recent" list (and let open dialogs add to Windows' recent items).</summary>
+    public bool KeepRecent { get; set; } = true;
+    /// <summary>The playing file's name in the window title (and so on the taskbar).</summary>
+    public bool TitleShowsName { get; set; } = true;
+    /// <summary>The one-time note about Privacy and personal mode has been shown.</summary>
+    public bool ModesExplained { get; set; }
+
+    /// <summary>True when settings.json existed at start (an existing user, not a first install).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Existing { get; private set; }
     /// <summary>What was open at the last close: the paths given to the last open.</summary>
     public List<string> LastOpened { get; set; } = new();
     /// <summary>Playlist layout at the last close.</summary>
@@ -173,7 +187,11 @@ public sealed class Settings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
+            {
+                var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
+                s.Existing = true;
+                return s;
+            }
         }
         catch { /* a broken file falls back to defaults; it is rewritten on the next save */ }
         return new();

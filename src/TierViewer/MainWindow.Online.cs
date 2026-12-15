@@ -117,7 +117,7 @@ public partial class MainWindow
             {
                 var info = await YtDlp.Info(single, CancellationToken.None);
                 lib.UpdateOnline(item, info);
-                if (_current == item) { Title = $"{AppInfo.Name} — {item.Name}"; UpdateInfo(); }
+                if (_current == item) { Title = PlayingTitle(item); UpdateInfo(); }
                 Playlist.Rebuild();
             }
             catch (Exception ex) { Osd("Could not read the video's details: " + ex.Message); }

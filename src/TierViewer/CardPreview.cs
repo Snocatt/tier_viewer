@@ -32,7 +32,7 @@ public sealed class CardPreview
         _panel.MouseClick += (_, _) => { _click?.Invoke(); };
     }
 
-    public static bool Enabled => Settings.Current.InsightPreview && Settings.Current.InsightThumbnails;
+    public static bool Enabled => Modes.Preview;
 
     /// <param name="click">What a click on the playing preview does (the video window takes the mouse from the card).</param>
     public void Enter(FrameworkElement card, Grid cover, MediaItem item, Action click)

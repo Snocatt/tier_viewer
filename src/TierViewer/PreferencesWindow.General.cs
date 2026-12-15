@@ -8,10 +8,13 @@ namespace TierViewer;
 public sealed partial class PreferencesWindow
 {
     readonly CheckBox _reopen = new() { Content = "Open the last folder when Tier Player starts", IsChecked = Settings.Current.ReopenLast };
+    readonly CheckBox _keepRecent = new() { Content = "Keep a list of recently opened folders and files", IsChecked = Settings.Current.KeepRecent };
+    readonly CheckBox _titleName = new() { Content = "Show the playing file's name in the window title and taskbar", IsChecked = Settings.Current.TitleShowsName };
+    readonly ListBox _trusted = new();
 
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
         _skim = Num(Settings.Current.SkimSeconds);
-    readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
+    readonly CheckBox _resume = new() { Content = "Continue files where I left off (personal mode)", IsChecked = Settings.Current.Resume };
 
     readonly CheckBox _playOnOpen = new() { Content = "Play immediately when a folder is opened (off: show the home screen first)", IsChecked = Settings.Current.PlayOnOpen };
     readonly ComboBox _insightCards = Choice(200, new[] { "Thumbnails", "File names only" }, Settings.Current.InsightThumbnails ? 0 : 1);
@@ -22,8 +25,37 @@ public sealed partial class PreferencesWindow
     StackPanel BuildGeneral()
     {
         var page = new StackPanel();
-        page.Children.Add(Section("Starting"));
+        page.Children.Add(Section("Privacy and personal mode"));
+        page.Children.Add(Ui.Note($"Started from the desktop, the Start menu or Win+R, {AppInfo.Name} is in Privacy mode: nothing is reopened, " +
+            "remembered or shown that you didn't open this time. Personal mode starts from a personal shortcut, or when you open " +
+            "something inside a trusted folder. B (boss key) pauses, mutes and hides the player in either mode.", top: 4));
+        page.Children.Add(new TextBlock { Text = "This session: " + Modes.Name, Margin = new Thickness(0, 2, 0, 6), FontWeight = FontWeights.SemiBold });
+        var shortcut = Ui.Btn("Make a personal shortcut…", () => _error.Text = Modes.AskShortcut(this) ?? "",
+            "A shortcut that always starts in personal mode. You choose where it goes and what it's called.");
+        shortcut.HorizontalAlignment = HorizontalAlignment.Left;
+        page.Children.Add(shortcut);
+
+        page.Children.Add(Ui.Muted("Trusted folders (opening anything inside starts personal mode):", top: 10));
+        _trusted.Height = 90;
+        _trusted.Background = Ui.Res("CardBrush");
+        _trusted.Foreground = Ui.Res("TextBrush");
+        _trusted.BorderBrush = Ui.Res("BorderBrush");
+        _trusted.Margin = new Thickness(0, 0, 0, 4);
+        foreach (var t in Settings.Current.TrustedFolders) _trusted.Items.Add(t);
+        var addTrusted = Ui.Btn("Add…", () =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Trusted folder", AddToRecent = false };
+            if (dlg.ShowDialog(this) == true && !_trusted.Items.Contains(dlg.FolderName)) _trusted.Items.Add(dlg.FolderName);
+        });
+        var dropTrusted = Ui.Btn("Remove", () => { if (_trusted.SelectedItem is { } sel) _trusted.Items.Remove(sel); });
+        page.Children.Add(_trusted);
+        page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { addTrusted, dropTrusted } });
+
+        page.Children.Add(Section("In personal mode"));
         page.Children.Add(Ui.Spaced(_reopen));
+        page.Children.Add(Ui.Spaced(_keepRecent));
+        page.Children.Add(Ui.Spaced(_titleName));
+        page.Children.Add(Ui.Note("Also personal mode only: \"Continue files where I left off\" (Playback) and Insight cover pictures and previews (Library and Insight).", top: 4));
 
         page.Children.Add(Section("Default player"));
         page.Children.Add(Ui.Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
@@ -116,6 +148,10 @@ public sealed partial class PreferencesWindow
         s.Resume = _resume.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
         s.ReopenLast = _reopen.IsChecked == true;
+        s.KeepRecent = _keepRecent.IsChecked == true;
+        if (!s.KeepRecent) s.Recent.Clear();
+        s.TitleShowsName = _titleName.IsChecked == true;
+        s.TrustedFolders = _trusted.Items.Cast<string>().ToList();
     }
 
     void SaveLibrary(Settings s)

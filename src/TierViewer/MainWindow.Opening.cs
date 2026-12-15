@@ -18,13 +18,13 @@ public partial class MainWindow
 
     void AskFolder()
     {
-        var dialog = new OpenFolderDialog { Title = "Choose a video folder" };
+        var dialog = new OpenFolderDialog { Title = "Choose a video folder", AddToRecent = Modes.KeepRecent };
         if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
     }
 
     void OpenFiles()
     {
-        var dialog = new OpenFileDialog { Title = "Choose videos", Multiselect = true,
+        var dialog = new OpenFileDialog { Title = "Choose videos", Multiselect = true, AddToRecent = Modes.KeepRecent,
             Filter = "Videos|*.mp4;*.mkv;*.webm;*.avi;*.mov;*.wmv;*.flv;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts|All files|*.*" };
         if (dialog.ShowDialog(this) == true) OpenPaths(dialog.FileNames);
     }
@@ -36,7 +36,7 @@ public partial class MainWindow
         items.Add(Item("Open folder…", AskFolder));
         items.Add(Item("Open address…", AskAddress, key: "openurl"));
         var recent = new MenuItem { Header = "Open recent" };
-        foreach (var path in Settings.Current.Recent)
+        foreach (var path in Modes.KeepRecent ? Settings.Current.Recent : [])
         {
             var p = path;
             recent.Items.Add(Item(p, () => OpenPaths([p]), enabled: Directory.Exists(p) || File.Exists(p)));
@@ -62,7 +62,7 @@ public partial class MainWindow
     void AddRecentItems(ItemCollection recentItems)
     {
         recentItems.Clear();
-        foreach (var path in Settings.Current.Recent)
+        foreach (var path in Modes.KeepRecent ? Settings.Current.Recent : [])
         {
             var exists = Directory.Exists(path) || File.Exists(path);
             var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : "Not found" };
@@ -101,7 +101,7 @@ public partial class MainWindow
             return;
         }
 
-        Settings.Current.LastOpened = paths.ToList();
+        if (!Modes.Private) Settings.Current.LastOpened = paths.ToList(); // a private session never becomes "the last folder"
         Settings.Current.AddRecent(paths);
         // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
         UseLibrary(library, library.Root, play: Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists));

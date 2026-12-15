@@ -30,7 +30,7 @@ public partial class MainWindow
 
     void ReopenLast()
     {
-        if (!Settings.Current.ReopenLast) return;
+        if (!Modes.ReopenLast) return;
         var paths = Settings.Current.LastOpened.Where(p => Directory.Exists(p) || File.Exists(p)).ToList();
         if (paths.Count > 0) OpenPaths(paths);
     }

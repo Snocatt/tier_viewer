@@ -104,6 +104,13 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   Windows moves it back on screen if a monitor is gone), Volume, Mute, ShowRemaining, Playlist (width, visible,
   detached, view, sort, folded groups, column widths, hidden columns), PlaylistWindow, WindowSizes (other windows,
   via `WindowPlacement.RememberSize(this, name)`), ReopenLast + LastOpened (Preferences option). See `MainWindow.State.cs`.
+- **Privacy and personal mode** (`Modes.cs`, 2026-12-15): decided once per launch in `App.OnStartup` (`Modes.Decide`). A plain launch is Privacy:
+  `ReopenLast`, `KeepRecent`, `Resume`, `InsightThumbnails` (+ preview) and `TitleShowsName` count as off (`Modes.ReopenLast` etc.; stored
+  values untouched), `LastOpened`/`Recent` are not written, open dialogs don't add to Windows recent items. Personal mode = `--personal`
+  (shortcut made by Preferences › General "Make a personal shortcut…", a WScript.Shell .lnk; the user picks place and name) or a launch path
+  inside `Settings.TrustedFolders`. A later launch handed to a running window keeps that window's mode. The taskbar jump list is cleared at
+  every start and never filled (it would show folders in a plain launch). `ModesExplained`: one-time note at the first start after the update.
+  Tray notices of the subtitle worker are not mode-aware (counts only, no names).
 - `%APPDATA%\TierPlayer\moments\` holds the hover pictures for favourite moments.
 - The first run after the rename copies `%APPDATA%\TierViewer` to `%APPDATA%\TierPlayer` (`AppInfo.MigrateData`); the old folder stays as a fallback.
 
@@ -360,7 +367,7 @@ Done and verified in the app unless marked otherwise:
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).
 
 ## Hotkeys (defaults, rebindable in Preferences)
-- **Playback**: Space/Num0 play-pause · q stop (clears the screen; play starts it again) · b emergency (stop, mute, minimize) · m mute ·
+- **Playback**: Space/Num0 play-pause · q stop (clears the screen; play starts it again) · b boss key (pause, mute, blank the window, minimize; restoring shows it again, still paused and muted) · m mute ·
   ←/→, Shift+←/→, RightCtrl+←/→ three seek steps ·
   ↑/↓, Num+/Num- volume · [ ] Backspace speed · , . frame step · f fullscreen · Shift+PgUp/PgDn chapter ·
   y audio track · N even out loudness (dynaudnorm) · x subtitle track · X subtitles on/off · A aspect ratio ·

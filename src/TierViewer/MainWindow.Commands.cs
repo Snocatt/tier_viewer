@@ -42,7 +42,7 @@ public partial class MainWindow
     {
         Cmd("pause", "Play / pause", Groups.Playback, Ks("SPACE", "KP0"), w => w.TogglePause()),
         Cmd("stop", "Stop (clear the screen)", Groups.Playback, Ks("q"), w => w.Stop()),
-        Cmd("panic", "Emergency: stop, mute and minimize", Groups.Playback, Ks("b"), w => w.Panic()),
+        Cmd("panic", "Boss key: pause, mute and minimize", Groups.Playback, Ks("b"), w => w.Panic()),
         Cmd("mute", "Mute on / off", Groups.Audio, Ks("m"), w => w.TryCycle("mute")),
         Cmd("seek:back", "Seek back (short)", Groups.Playback, Ks("LEFT"), w => w.SeekBy(-Settings.Current.SeekStep)),
         Cmd("seek:fwd", "Seek forward (short)", Groups.Playback, Ks("RIGHT"), w => w.SeekBy(Settings.Current.SeekStep)),

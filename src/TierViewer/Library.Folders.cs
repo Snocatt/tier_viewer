@@ -15,7 +15,7 @@ public sealed partial class Library
     public const string Unsorted = "_Unsorted";
 
     /// <summary>Template words that are not tag categories.</summary>
-    public static readonly string[] FactWords = { "year", "month", "ext", "folder", "title" };
+    public static readonly string[] FactWords = { "tier", "year", "month", "ext", "folder", "title" };
 
     public sealed class FolderMove
     {
@@ -148,6 +148,7 @@ public sealed partial class Library
         }
         return word.ToLowerInvariant() switch
         {
+            "tier" => item.Stars is { } s ? Config.ByStars(s)?.Folder ?? "" : "",
             "year" => item.Modified.Year.ToString(),
             "month" => item.Modified.ToString("yyyy-MM"),
             "ext" => Path.GetExtension(item.Name).TrimStart('.').ToLowerInvariant(),

@@ -555,7 +555,27 @@ public sealed partial class Library
     /// <summary>Add free tags (comma separated).</summary>
     public void AddTags(MediaItem item, string text)
     {
-        var tags = text.Split(',').Select(CleanTag).Where(t => t != "").ToList();
+        var tags = new List<string>();
+        List<string>? known = null;
+        foreach (var part in text.Split(','))
+        {
+            var raw = part.Trim().TrimStart('#');
+            if (raw.Contains(':'))
+            {
+                // "category:tag" gives the tag that category (made if missing) unless the whole text is a known tag.
+                known ??= TagCounts().Select(c => c.Tag).ToList();
+                var (cat, name) = TagStyle.SplitTyped(raw, known);
+                if (cat != null)
+                {
+                    var clean = CleanTag(name);
+                    if (clean == "") continue;
+                    if (!string.Equals(TagStyle.CategoryOf(clean), cat, StringComparison.Ordinal)) TagStyle.SetCategory(clean, cat);
+                    tags.Add(clean);
+                    continue;
+                }
+            }
+            if (CleanTag(raw) is { Length: > 0 } t) tags.Add(t);
+        }
         if (tags.Count == 0) return;
         var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var e = Db.GetOrCreate(item.Key);

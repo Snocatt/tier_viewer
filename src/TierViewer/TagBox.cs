@@ -75,11 +75,14 @@ public sealed class TagBox : Grid
 
     void Fill()
     {
-        var typed = Current;
+        var all = _source();
+        // "category:tag" lists only that category's tags and gives a new tag that category.
+        var (category, typed) = TagStyle.SplitTyped(Current, all.Select(c => c.Tag));
         var taken = new HashSet<string>(_exclude().Select(TagDb.AsciiLower));
-        foreach (var t in _box.Text.Split(',').SkipLast(1)) taken.Add(TagDb.AsciiLower(t.Trim().TrimStart('#')));
-        var matches = _source()
+        foreach (var t in _box.Text.Split(',').SkipLast(1)) taken.Add(TagDb.AsciiLower(TagStyle.SplitTyped(t.Trim().TrimStart('#'), Array.Empty<string>()).Tag));
+        var matches = all
             .Where(c => !taken.Contains(TagDb.AsciiLower(c.Tag)))
+            .Where(c => category == null || string.Equals(TagStyle.CategoryOf(c.Tag), category, StringComparison.OrdinalIgnoreCase))
             .Where(c => typed == "" || c.Tag.Contains(typed, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(c => typed != "" && c.Tag.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(c => c.Count)
@@ -87,12 +90,22 @@ public sealed class TagBox : Grid
         _list.Items.Clear();
         // A new name goes on top, never a long scroll away: Enter picks it when no existing tag starts
         // with what was typed, otherwise it is one ↑ above the best match.
-        bool isNew = typed != "" && !_source().Any(c => string.Equals(c.Tag, typed, StringComparison.OrdinalIgnoreCase));
+        bool isNew = typed != "" && !all.Any(c => string.Equals(c.Tag, typed, StringComparison.OrdinalIgnoreCase));
         if (isNew)
+        {
+            var cat = category == null ? "" :
+                TagStyle.Categories().Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase)) ? $"  in {category}" : $"  in new category {category}";
             _list.Items.Add(new ListBoxItem
             {
-                Content = new TextBlock { Text = $"+ new tag  #{typed.Replace(' ', '_')}", FontStyle = FontStyles.Italic },
-                Tag = typed, Padding = new Thickness(6, 2, 6, 2), Focusable = false,
+                Content = new TextBlock { Text = $"+ new tag  #{typed.Replace(' ', '_')}{cat}", FontStyle = FontStyles.Italic },
+                Tag = category == null ? typed : category + ":" + typed, Padding = new Thickness(6, 2, 6, 2), Focusable = false,
+            });
+        }
+        else if (category != null && typed == "" && !TagStyle.Categories().Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase)))
+            _list.Items.Add(new ListBoxItem
+            {
+                Content = new TextBlock { Text = $"New category {category}: type the tag", FontStyle = FontStyles.Italic },
+                Padding = new Thickness(6, 2, 6, 2), Focusable = false, IsEnabled = false,
             });
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         foreach (var (tag, count) in matches)
@@ -190,6 +203,19 @@ public static class TagStyle
         if (string.IsNullOrWhiteSpace(category)) Settings.Current.TagCategories.Remove(Key(tag));
         else Settings.Current.TagCategories[Key(tag)] = category.Trim();
         Settings.Current.Save();
+    }
+
+    /// <summary>Split typed "category:tag" into its parts. Category is null when there is no colon, a side is
+    /// empty before the tag, or the whole text is already a known tag (such as "re:zero").</summary>
+    public static (string? Category, string Tag) SplitTyped(string typed, IEnumerable<string> known)
+    {
+        int at = typed.IndexOf(':');
+        if (at <= 0 || known.Any(k => string.Equals(k, typed, StringComparison.OrdinalIgnoreCase))) return (null, typed);
+        var cat = typed[..at].Trim();
+        if (cat == "") return (null, typed);
+        // Keep the spelling of a category that already exists.
+        cat = Categories().FirstOrDefault(c => string.Equals(c, cat, StringComparison.OrdinalIgnoreCase)) ?? cat;
+        return (cat, typed[(at + 1)..].Trim());
     }
 
     public static List<string> Categories() =>

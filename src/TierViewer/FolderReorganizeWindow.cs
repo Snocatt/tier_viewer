@@ -103,9 +103,9 @@ public sealed class FolderReorganizeWindow : Window
         };
     }
 
-    /// <summary>Tag categories in use, then file facts.</summary>
+    /// <summary>Tier, tag categories in use, then file facts.</summary>
     static IEnumerable<string> Choices() =>
-        Settings.Current.TagCategories.Values.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
+        new[] { "tier" }.Concat(Settings.Current.TagCategories.Values.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
             .Concat(new[] { "year", "month", "ext" });
 
     void Browse()

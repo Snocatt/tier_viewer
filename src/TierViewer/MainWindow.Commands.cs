@@ -106,7 +106,7 @@ public partial class MainWindow
         Cmd("view", "Switch list view (tiers / folders / tags)", Groups.View, Ks("v"), w => w.Playlist.CycleView()),
         Cmd("search", "Search the list", Groups.Edit, Ks("/"), w => w.Playlist.FocusSearch()),
         Cmd("selectall", "Select everything in the list", Groups.Edit, Ks("Ctrl+a"), w => w.Playlist.SelectAll()),
-        Cmd("filters", "Filters and clean-up menu", Groups.Organize, Ks("F"), w => w.Playlist.OpenFilterMenu()),
+        Cmd("filters", "Filters and clean-up…", Groups.Organize, Ks("F"), w => w.Playlist.OpenFilterMenu()),
         Cmd("home", "Insight home screen on / off", Groups.Enjoy, Ks("i"), w => w.ToggleHome()),
         Cmd("collections", "Collections (saved filters)…", Groups.Organize, Ks("w"), w => w.ShowCollections()),
         Cmd("trophy", "Trophy Room: Hall of Fame…", Groups.Enjoy, Ks("O"), w => w.ShowTrophyRoom(TrophyRoomWindow.HallOfFame)),

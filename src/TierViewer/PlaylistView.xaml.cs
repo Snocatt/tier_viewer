@@ -1008,7 +1008,7 @@ public partial class PlaylistView : UserControl
         sort.Items.Add(rev);
         menu.Items.Add(sort);
 
-        menu.Items.Add(MenuItem("Filters and presets…", OpenFilterMenu, Glyph.Search, KeyOf("filters")));
+        menu.Items.Add(MenuItem("Filters and clean-up…", OpenFilterMenu, Glyph.Search, KeyOf("filters")));
         menu.Items.Add(MenuItem("Search the list", FocusSearch, Glyph.Search, KeyOf("search")));
         AddHiddenMenu(menu);
         menu.Items.Add(new Separator());
@@ -1129,16 +1129,9 @@ public partial class PlaylistView : UserControl
         },
     };
 
-    static MenuItem MenuItem(string header, Action action, object? icon = null, string? key = null)
-    {
-        var mi = new MenuItem
-        {
-            Header = header, InputGestureText = key ?? "",
-            Icon = icon is string glyph ? Icon(glyph) : icon,
-        };
-        mi.Click += (_, _) => action();
-        return mi;
-    }
+    /// <summary>Shorthand for list menus: an icon glyph and the key text to show.</summary>
+    static MenuItem MenuItem(string header, Action action, object? icon = null, string? key = null) =>
+        Menus.Item(header, action, gesture: key, icon: icon is string glyph ? Icon(glyph) : icon);
 
     // ---------------- columns ----------------
 

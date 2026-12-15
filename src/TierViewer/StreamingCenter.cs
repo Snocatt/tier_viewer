@@ -164,8 +164,8 @@ public sealed class StreamingCenter : Window
         {
             _account.ContextMenu.Items.Clear();
             if (StreamingAccount.Find(Account) is not { } acc) { e.Handled = true; return; }
-            _account.ContextMenu.Items.Add(Mi("Rename this account…", () => { if (_main.RenameAccount(this, acc)) FillAccounts(acc.Name); }));
-            if (acc.WebProfile != "") _account.ContextMenu.Items.Add(Mi("Sign in again", () => YouTubeSignIn.SignInAgain(this, acc)));
+            _account.ContextMenu.Items.Add(Menus.Item("Rename this account…", () => { if (_main.RenameAccount(this, acc)) FillAccounts(acc.Name); }));
+            if (acc.WebProfile != "") _account.ContextMenu.Items.Add(Menus.Item("Sign in again", () => YouTubeSignIn.SignInAgain(this, acc)));
         };
     }
 
@@ -423,32 +423,25 @@ public sealed class StreamingCenter : Window
 
     // ---------------- right-click menus ----------------
 
-    static MenuItem Mi(string header, Action click, bool enabled = true, string? key = null)
-    {
-        var mi = new MenuItem { Header = header, IsEnabled = enabled, InputGestureText = key ?? "" };
-        mi.Click += (_, _) => click();
-        return mi;
-    }
-
     bool FillVideoMenu(ContextMenu menu)
     {
         menu.Items.Clear();
         var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
         if (picked.Count == 0) return false;
         var one = picked.Count == 1 ? picked[0] : null;
-        menu.Items.Add(Mi(one != null ? "Play from here" : $"Play these {picked.Count}", () =>
+        menu.Items.Add(Menus.Item(one != null ? "Play from here" : $"Play these {picked.Count}", () =>
         {
             if (one != null) Play(one);
             else _main.PlayStreaming(picked, picked[0], $"{picked.Count} picked");
         }, key: "Enter"));
-        if (picked.Count >= 2) menu.Items.Add(Mi($"Arena with these {picked.Count}", () => _main.ArenaStreaming(picked, $"{picked.Count} picked")));
+        if (picked.Count >= 2) menu.Items.Add(Menus.Item($"Arena with these {picked.Count}", () => _main.ArenaStreaming(picked, $"{picked.Count} picked")));
         var rate = new MenuItem { Header = "Rate" };
         foreach (var t in Config.Tiers)
-            rate.Items.Add(Mi(t.Label, () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, t.Stars); }), key: t.Stars.ToString()));
+            rate.Items.Add(Menus.Item(t.Label, () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, t.Stars); }), gesture: t.Stars.ToString()));
         rate.Items.Add(new Separator());
-        rate.Items.Add(Mi("Clear the rating", () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, null); }), key: "0"));
+        rate.Items.Add(Menus.Item("Clear the rating", () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, null); }), gesture: "0"));
         menu.Items.Add(rate);
-        menu.Items.Add(Mi("Add a tag…", () =>
+        menu.Items.Add(Menus.Item("Add a tag…", () =>
         {
             var text = Dialogs.AskTag(this, one?.Name ?? $"{picked.Count} videos", _lib.TagCounts(), Array.Empty<string>());
             if (!string.IsNullOrWhiteSpace(text)) _lib.Batch("Add tag", () => { foreach (var i in picked) _lib.AddTags(i, text); });
@@ -456,20 +449,20 @@ public sealed class StreamingCenter : Window
         menu.Items.Add(new Separator());
         bool allListed = picked.All(i => i.Online is { Listed: true });
         menu.Items.Add(allListed
-            ? Mi("Take out of the player's list", () => _lib.SetListed(picked, false))
-            : Mi("Add to the player's list", () => _lib.SetListed(picked, true)));
-        menu.Items.Add(Mi(picked.Count == 1 ? "Download" : $"Download {picked.Count}", Download, !_downloading));
+            ? Menus.Item("Take out of the player's list", () => _lib.SetListed(picked, false))
+            : Menus.Item("Add to the player's list", () => _lib.SetListed(picked, true)));
+        menu.Items.Add(Menus.Item(picked.Count == 1 ? "Download" : $"Download {picked.Count}", Download, enabled: !_downloading));
         if (one?.Video is { } v)
-            menu.Items.Add(Mi("Open on " + v.SiteName, () =>
+            menu.Items.Add(Menus.Item("Open on " + v.SiteName, () =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(one.FullPath) { UseShellExecute = true }); } catch { }
             }));
-        menu.Items.Add(Mi(picked.Count == 1 ? "Copy address" : "Copy addresses", () =>
+        menu.Items.Add(Menus.Item(picked.Count == 1 ? "Copy address" : "Copy addresses", () =>
         {
             try { Clipboard.SetText(string.Join(Environment.NewLine, picked.Select(i => i.FullPath))); } catch { }
         }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Mi("Remove from the Streaming Center", RemoveSelected, key: "Del"));
+        menu.Items.Add(Menus.Item("Remove from the Streaming Center", RemoveSelected, gesture: "Del"));
         return true;
     }
 
@@ -479,21 +472,21 @@ public sealed class StreamingCenter : Window
         if (Current is not { } s) return false;
         if (s.List != null)
         {
-            menu.Items.Add(Mi("Sync", () => SyncSelected(), !_syncing, "F5"));
+            menu.Items.Add(Menus.Item("Sync", () => SyncSelected(), enabled: !_syncing, gesture: "F5"));
         }
-        menu.Items.Add(Mi("Add all to the player's list", () => _lib.SetListed(ItemsOf(s), true)));
-        menu.Items.Add(Mi("Play all", () => Play(ItemsOf(s).FirstOrDefault())));
-        menu.Items.Add(Mi("Arena", Arena));
+        menu.Items.Add(Menus.Item("Add all to the player's list", () => _lib.SetListed(ItemsOf(s), true)));
+        menu.Items.Add(Menus.Item("Play all", () => Play(ItemsOf(s).FirstOrDefault())));
+        menu.Items.Add(Menus.Item("Arena", Arena));
         if (s.List is { } l)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(Mi("Open on the site", () =>
+            menu.Items.Add(Menus.Item("Open on the site", () =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(l.Url) { UseShellExecute = true }); } catch { }
             }));
-            menu.Items.Add(Mi("Copy address", () => { try { Clipboard.SetText(l.Url); } catch { } }));
+            menu.Items.Add(Menus.Item("Copy address", () => { try { Clipboard.SetText(l.Url); } catch { } }));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Mi("Remove this list", RemoveList, key: "Del"));
+            menu.Items.Add(Menus.Item("Remove this list", RemoveList, gesture: "Del"));
         }
         return true;
     }

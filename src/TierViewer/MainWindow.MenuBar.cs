@@ -36,7 +36,7 @@ public partial class MainWindow
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
             "#FILL IN MANY FILES", "tagnames", "tagspread", "import=Folder names to tags…", "-",
             "#KEEP TAGS TIDY", "tagmanager", "tagcleanup", "tagai" }),
-        ("_Organize", true, new[] { "filters=Filters and clean-up…", "collections=Collections…", "-", "hold", "unhold", "-",
+        ("_Organize", true, new[] { "filters", "collections=Collections…", "-", "hold", "unhold", "-",
             "duplicates", "reorganize=Reorganize folders…" }),
         ("E_njoy", true, new[] { "home=Insight home", "-", "#ARENA", "tournament=Tournament…", "tournament:tags=Tag vs tag…", "-",
             "#TROPHY ROOM", "trophy=Hall of Fame…", "trophy:tags=Tags of the week / month…", "trophy:moves=Promotions and demotions…", "-",

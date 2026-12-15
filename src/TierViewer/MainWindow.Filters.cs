@@ -34,12 +34,6 @@ public partial class MainWindow
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
         var current = Playlist.FilterText.Trim();
 
-        MenuItem Item(string header, Action action, bool on = false, string? tip = null)
-        {
-            var mi = new MenuItem { Header = header, IsCheckable = on, IsChecked = on, ToolTip = tip };
-            mi.Click += (_, _) => action();
-            return mi;
-        }
         void Apply(string query) { Playlist.FilterText = query; Osd($"Filter: {query}  ({Playlist.MatchingItems().Count} files)"); }
 
         // Presets, numbered for the keyboard (_1 … _9, _0).
@@ -47,18 +41,18 @@ public partial class MainWindow
         foreach (var (name, query) in FilterPresets)
         {
             string key = ++n <= 9 ? $"_{n} " : n == 10 ? "_0 " : "";
-            menu.Items.Add(Item($"{key}{name}", () => Apply(query), on: current == query, tip: query));
+            menu.Items.Add(Item($"{key}{name}", () => Apply(query), current == query, tip: query, accessKey: true));
         }
 
         if (Settings.Current.Filters.Count > 0)
         {
             menu.Items.Add(new Separator());
             foreach (var f in Settings.Current.Filters)
-                menu.Items.Add(Item(f.Name, () => Apply(f.Query), on: current == f.Query, tip: f.Query));
+                menu.Items.Add(Item(f.Name, () => Apply(f.Query), current == f.Query, tip: f.Query, accessKey: true));
         }
 
         menu.Items.Add(new Separator());
-        var save = Item("_Save as a collection…", () => SaveCollection(current));
+        var save = Item("_Save as a collection…", () => SaveCollection(current), accessKey: true);
         save.IsEnabled = current != "";
         menu.Items.Add(save);
         if (Settings.Current.Filters.Count > 0)
@@ -68,7 +62,7 @@ public partial class MainWindow
                 del.Items.Add(Item(f.Name, () => { Settings.Current.Filters.Remove(f); Settings.Current.Save(); }));
             menu.Items.Add(del);
         }
-        var clear = Item("_Clear filter", () => Playlist.FilterText = "");
+        var clear = Item("_Clear filter", () => Playlist.FilterText = "", accessKey: true);
         clear.IsEnabled = current != "";
         menu.Items.Add(clear);
 

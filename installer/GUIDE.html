@@ -56,14 +56,14 @@
 <h3>Sorting files on disk</h3>
 <ul>
   <li>Tiers live only in the database. Rating never moves a file. A file in an old <code>1_S</code>, <code>2_A</code> … folder with no saved tier still shows the folder's tier, and that tier is saved when the file is moved.</li>
-  <li><kbd>R</kbd> (Tools → Reorganize folders): pick a mother folder with <b>Browse</b>, then build <code>Mother \ [Artist ▾] \ [Series ▾] \ [▾]</code> one dropdown per level; choosing a level adds the next dropdown, leaving it empty ends the tree. Files without a value go to <code>_Unsorted</code>. The tree now and after are shown side by side; untick a file to leave it out or double-click it for another path. "Undo last reorganize" puts everything back.</li>
+  <li><kbd>R</kbd> (Organize → Reorganize folders): pick a mother folder with <b>Browse</b>, then build <code>Mother \ [Artist ▾] \ [Series ▾] \ [▾]</code> one dropdown per level; choosing a level adds the next dropdown, leaving it empty ends the tree. Files without a value go to <code>_Unsorted</code>. The tree now and after are shown side by side; untick a file to leave it out or double-click it for another path. "Undo last reorganize" puts everything back.</li>
   <li>Select several (<kbd>Ctrl</kbd>/<kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+<kbd>A</kbd>) and press a number to rate them all at once, undone as one step.</li>
 </ul>
 <h3>Clean-up tools</h3>
 <ul>
-  <li><kbd>F</kbd> (Tools → Clean-up filters): 10 presets such as "played 3+ times but never finished". Then move them to a hold folder, drop them a tier, tag them, or send them to the Recycle Bin.</li>
+  <li><kbd>F</kbd> (Organize → Filters and clean-up): 10 presets such as "played 3+ times but never finished". Then move them to a hold folder, drop them a tier, tag them, or send them to the Recycle Bin.</li>
   <li><kbd>/</kbd> search: mix <code>a|b</code> (or), <code>-x</code> (not), <code>#tag</code>, <code>untagged</code>, <code>plays&gt;=3</code>, <code>elo&lt;1450</code>, <code>days&gt;30</code> and more.</li>
-  <li>The Tiers menu can save your tier list as an <b>image</b> to share.</li>
+  <li>The Rate menu can save your tier list as an <b>image</b> to share.</li>
 </ul>
 
 <h2 id="tags">3. Tags</h2>
@@ -72,12 +72,12 @@
   <li><kbd>t</kbd>: add a tag (with autocomplete). The × on a tag chip removes it. <kbd>u</kbd> undoes.</li>
   <li>Quick-tag keys are set in Preferences (format <code>a:action, s:scenery</code>).</li>
   <li>Tags can have colours and categories (Genre, Actor, Studio, Series…).</li>
-  <li><kbd>I</kbd> (Tags → Folder names to tags): turns folder names into tags.</li>
+  <li><kbd>I</kbd> (Tag → Folder names to tags): turns folder names into tags.</li>
 </ul>
 <h3>Keeping tags tidy</h3>
 <ul>
-  <li><b>Tags → Manage tags</b>: rename, merge, delete. Pick several and merge them into one.</li>
-  <li><b>Tags → Clean up similar tags</b>: groups tags that are really the same (case, plurals, typos, <code>samus</code>/<code>samus_aran</code>). Tick and press <kbd>Enter</kbd> to merge them all, <kbd>N</kbd> remembers "not the same", and it can be undone.</li>
+  <li><b>Tag → Manage tags</b>: rename, merge, delete. Pick several and merge them into one.</li>
+  <li><b>Tag → Clean up similar tags</b>: groups tags that are really the same (case, plurals, typos, <code>samus</code>/<code>samus_aran</code>). Tick and press <kbd>Enter</kbd> to merge them all, <kbd>N</kbd> remembers "not the same", and it can be undone.</li>
 </ul>
 <h3>Online tag search (<kbd>e</kbd>)</h3>
 <p>Looks the file name up online and shows suggested tags; tick the ones you want. <b>Exact matches</b> (a product code, a file hash, the same title and length) are added straight away without asking.</p>
@@ -90,7 +90,7 @@
   <tr><td>rule34.xxx</td><td>Artist, character and series tags</td><td>Free key + user id</td></tr>
   <tr><td>StashDB</td><td>Western scenes (exact by file hash)</td><td>Key from an invite-only account</td></tr>
 </table>
-<p>Paste every key into <b>Tools → Preferences → Tag search</b>. Keys are stored only on your PC and are sent only to the site they belong to, when you search it.</p>
+<p>Paste every key into <b>File → Preferences → Tag search</b>. Keys are stored only on your PC and are sent only to the site they belong to, when you search it.</p>
 
 <h2 id="keys">4. How to get the API keys</h2>
 <div class="box">An API key is a code that lets Tier Player search a site on your behalf. Treat it like a password and don't share it. Sites rename their menus now and then, so labels may differ slightly.</div>
@@ -123,18 +123,18 @@
 <h2 id="arena">5. Arena (tournaments)</h2>
 <p>Two videos play side by side and you pick the better one. Handy when you can't decide which of two belongs higher.</p>
 <ul>
-  <li><b>Arena → Tournament…</b> (<kbd>T</kbd>): choose random / promotion / relegation / tag vs tag, optionally filter entrants by tag, up to a round of 128.</li>
+  <li><b>Enjoy → Tournament…</b> (<kbd>T</kbd>): choose random / promotion / relegation / tag vs tag, optionally filter entrants by tag, up to a round of 128.</li>
   <li>Both sides play highlights at once (your favourite moments, else the 20/40/60/80% points). The side you're watching is bright and has sound; they swap every 5 seconds.</li>
   <li>Pick with <kbd>1</kbd>/<kbd>2</kbd> or <kbd>Enter</kbd>. <kbd>←</kbd>/<kbd>→</kbd> watch one side, <kbd>↓</kbd> next highlight, <kbd>Tab</kbd> other side, <kbd>Space</kbd> pause, <kbd>↑</kbd> undo, <kbd>H</kbd> hold. Moving the mouse over a side watches it.</li>
   <li>Results <b>never change tiers by themselves</b>. Wins, losses and Elo are recorded, and you get suggestions like "beat a higher tier: move up one?", applied per file or with "Apply all" (one undo step).</li>
-  <li>See the history in the W/L/Win %/Elo columns and in <b>Tools → Statistics / Dashboard</b> (<kbd>D</kbd>).</li>
+  <li>See the history in the W/L/Win %/Elo columns and in <b>Enjoy → Statistics / Dashboard</b> (<kbd>D</kbd>).</li>
 </ul>
 
 <h2 id="stream">6. Streaming (YouTube and more)</h2>
 <ul>
   <li>Paste a YouTube or Dailymotion address with <kbd>Ctrl</kbd>+<kbd>V</kbd>, or use <b>File → Open address</b> (<kbd>Ctrl</kbd>+<kbd>L</kbd>). Whole playlists and channels come in too, and most other video sites work.</li>
   <li>Online videos get tiers, tags, arena and stats just like files.</li>
-  <li><b>Streaming → Streaming Center</b> (<kbd>Shift</kbd>+<kbd>V</kbd>): your account (Liked, Watch later, your playlists) and saved playlists in one place. Sync (<kbd>F5</kbd>), play, or send them to the arena.</li>
+  <li><b>File → Streaming Center</b> (<kbd>Shift</kbd>+<kbd>V</kbd>): your account (Liked, Watch later, your playlists) and saved playlists in one place. Sync (<kbd>F5</kbd>), play, or send them to the arena.</li>
   <li>If "online video support" was left out at install, the app offers to download it (about 200 MB) the first time. yt-dlp updates itself once a day.</li>
 </ul>
 
@@ -142,7 +142,7 @@
 <ul>
   <li>Tiers and tags: <code>.tags.json</code> inside the folder you opened. <b>Your video files are never modified.</b> Ratings follow a file when you move it to another folder.</li>
   <li>Settings, keys and play history: <code>%APPDATA%\TierPlayer</code>. They stay after uninstalling, so a reinstall picks up where you left off.</li>
-  <li>To make it your default player: <b>Tools → Preferences → Default player</b>. Uninstalling removes this registration too.</li>
+  <li>To make it your default player: <b>File → Preferences → Default player</b>. Uninstalling removes this registration too.</li>
 </ul>
 
 <p class="muted" style="margin-top:48px">Tier Player 1.0 · free software under the GNU GPL v3 · <a href="https://github.com/Snocatt/tier_viewer">github.com/Snocatt/tier_viewer</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>

@@ -30,13 +30,6 @@ public partial class MainWindow
         return list;
     }
 
-    static MenuItem Item(string header, Action click, bool isChecked = false, bool enabled = true, string? key = null)
-    {
-        var mi = new MenuItem { Header = header.Replace("_", "__"), IsChecked = isChecked, IsEnabled = enabled,
-                                InputGestureText = key != null ? Hotkeys.FirstKey(key) : "" };
-        mi.Click += (_, _) => click();
-        return mi;
-    }
 
     const string LoudnormFilter = "@tvnorm:lavfi=[dynaudnorm=f=250:g=15]";
     bool LoudnormOn => (_mpv?.GetString("af") ?? "").Contains("tvnorm");

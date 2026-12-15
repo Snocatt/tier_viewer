@@ -98,20 +98,25 @@ public partial class MainWindow
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
         Modes.ClearJumpList();
         if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
-        var args = Modes.Paths(Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths));
+        var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
         _shellPaths.Clear();
-        if (args.Length > 0) OpenArgs(args);
+        var args = Modes.Paths(raw);
+        if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
         else ReopenLast();
         RestoreDetached();
     }
 
     /// <summary>Files and folders open as a library; web addresses are added as online videos.</summary>
-    void OpenArgs(string[] args)
+    void OpenArgs(string[] args, OpenChoice? choice = null)
     {
         var paths = args.Where(a => !a.Contains("://")).ToArray();
-        if (paths.Length > 0) OpenPaths(paths);
+        if (paths.Length > 0) OpenPaths(paths, choice: choice);
         foreach (var url in args.Where(a => a.Contains("://"))) OpenAddress(url);
     }
+
+    /// <summary>The Explorer menu says how to open: Play = as a new list, Add = to the open list. Null = as usual.</summary>
+    static OpenChoice? ShellChoice(IEnumerable<string> args) =>
+        args.Contains(ExplorerMenu.PlaySwitch) ? OpenChoice.New : args.Contains(ExplorerMenu.AddSwitch) ? OpenChoice.Add : null;
 
     readonly List<string> _shellPaths = new();
     DispatcherTimer? _shellTimer;
@@ -123,14 +128,15 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (paths.Length == 0) return;
-        _shellPaths.AddRange(Modes.Paths(paths));
+        _shellPaths.AddRange(paths); // switches too: --play or --add from the Explorer menu
         if (_mpv == null) return; // OnLoaded opens them
         _shellTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) =>
         {
             _shellTimer!.Stop();
-            var batch = _shellPaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var choice = ShellChoice(_shellPaths);
+            var batch = Modes.Paths(_shellPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             _shellPaths.Clear();
-            if (batch.Length > 0) OpenArgs(batch);
+            if (batch.Length > 0) OpenArgs(batch, choice);
         }, Dispatcher);
         _shellTimer.Stop();
         _shellTimer.Start();

@@ -18,12 +18,14 @@ public static class Modes
     public static void Decide(IEnumerable<string> args)
     {
         var list = args.ToList();
-        Private = !(list.Contains(PersonalSwitch, StringComparer.OrdinalIgnoreCase) || list.Any(IsTrusted));
+        Private = !(list.Contains(PersonalSwitch, StringComparer.OrdinalIgnoreCase) || list.Where(a => !IsSwitch(a)).Any(IsTrusted));
     }
 
-    /// <summary>The launch arguments without mode switches.</summary>
-    public static string[] Paths(IEnumerable<string> args) =>
-        args.Where(a => !string.Equals(a, PersonalSwitch, StringComparison.OrdinalIgnoreCase)).ToArray();
+    /// <summary>A switch such as --personal or the Explorer menu's --play / --add, not a path.</summary>
+    public static bool IsSwitch(string arg) => arg.StartsWith("--", StringComparison.Ordinal);
+
+    /// <summary>The launch arguments without switches.</summary>
+    public static string[] Paths(IEnumerable<string> args) => args.Where(a => !IsSwitch(a)).ToArray();
 
     public static bool IsTrusted(string path)
     {

@@ -47,5 +47,8 @@ if (Test-Path $oldLink) { Remove-Item $oldLink -Force }
 $old = Join-Path $env:LOCALAPPDATA 'Programs\TierViewer'
 if (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
 
+# Explorer right-click menu (skipped when Preferences turned it off).
+Start-Process -FilePath $exe -ArgumentList '--register-menu' -Wait
+
 Write-Host "Installed: $exe"
 Write-Host "Start menu: $startMenu"

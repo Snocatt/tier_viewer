@@ -10,6 +10,27 @@ public partial class App : Application
         if (e.Args.Length == 1 && e.Args[0] == "--unregister")
         {
             try { FileAssociations.Unregister(); } catch { }
+            try { ExplorerMenu.Unregister(); } catch { }
+            Environment.Exit(0);
+            return;
+        }
+        // The installers run "tierp --register-menu": the Explorer right-click menu, unless Preferences turned it off.
+        if (e.Args.Length == 1 && e.Args[0] == "--register-menu")
+        {
+            AppInfo.MigrateData();
+            try { if (Settings.Current.ExplorerMenu) ExplorerMenu.Register(); } catch { }
+            Environment.Exit(0);
+            return;
+        }
+        // Explorer's "Make AI subtitles": add the videos to the worker's list and start it; no player window.
+        if (e.Args.Length > 1 && e.Args[0] == ExplorerMenu.SubtitlesSwitch)
+        {
+            AppInfo.MigrateData();
+            int added = 0;
+            try { added = ExplorerMenu.QueueSubtitles(e.Args.Skip(1)); } catch { }
+            if (added == 0)
+                MessageBox.Show("Nothing to add: the chosen videos already have their AI subtitles, or there are no videos.",
+                    AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             Environment.Exit(0);
             return;
         }
@@ -18,8 +39,10 @@ public partial class App : Application
         if (e.Args.Length > 0 && e.Args[0] is "--subtitles" or "--subtitles-worker")
         {
             AppInfo.MigrateData();
-            if (e.Args.Length > 1) SubtitleQueue.Add(e.Args.Skip(1).Select(System.IO.Path.GetFullPath), Settings.Current.SubtitleLanguages.ToList());
-            Environment.Exit(SubtitleTray.Run()); // shows an icon in the notification area while it works
+            if (e.Args[0] == "--subtitles" && e.Args.Length > 1)
+                SubtitleQueue.Add(e.Args.Skip(1).Select(System.IO.Path.GetFullPath), Settings.Current.SubtitleLanguages.ToList());
+            // shows an icon in the notification area while it works
+            Environment.Exit(SubtitleTray.Run(announce: e.Args.Contains(SubtitleQueue.AnnounceSwitch)));
             return;
         }
 #if DEBUG
@@ -51,6 +74,7 @@ public partial class App : Application
         AppInfo.MigrateData(); // before anything reads settings or library.json
         // Privacy unless started with --personal or on something inside a trusted folder (Modes.cs).
         Modes.Decide(e.Args);
+        ExplorerMenu.Sync(); // the Explorer menu, when the preference is on and there is none yet
         SingleInstance.Listen(paths => Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.OpenFromShell(paths)));
 
         // Every window (main, detached playlist, dialogs) gets the dark title bar and the app icon.

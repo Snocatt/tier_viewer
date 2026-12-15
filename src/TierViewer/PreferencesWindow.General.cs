@@ -10,6 +10,7 @@ public sealed partial class PreferencesWindow
     readonly CheckBox _reopen = new() { Content = "Open the last folder when Tier Player starts", IsChecked = Settings.Current.ReopenLast };
     readonly CheckBox _keepRecent = new() { Content = "Keep a list of recently opened folders and files", IsChecked = Settings.Current.KeepRecent };
     readonly CheckBox _titleName = new() { Content = "Show the playing file's name in the window title and taskbar", IsChecked = Settings.Current.TitleShowsName };
+    readonly CheckBox _explorerMenu = new() { Content = $"Right-click menu in Explorer: \"{AppInfo.Name}\" > Play, Add to current playlist, Make AI subtitles", IsChecked = Settings.Current.ExplorerMenu };
     readonly ListBox _trusted = new();
 
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
@@ -59,8 +60,11 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Ui.Spaced(_titleName));
         page.Children.Add(Ui.Note("Also personal mode only: \"Continue files where I left off\" (Playback) and Insight cover pictures and previews (Library and Insight).", top: 4));
 
-        page.Children.Add(Section("Default player"));
-        page.Children.Add(Ui.Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
+        page.Children.Add(Section("Windows"));
+        page.Children.Add(Ui.Spaced(_explorerMenu));
+        page.Children.Add(Ui.Note("On media files and folders. On Windows 11 it is under \"Show more options\" (or Shift+right-click)."));
+        page.Children.Add(Ui.Muted("Default player", top: 10));
+        page.Children.Add(Ui.Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music. " +
             $"Windows then opens its Default apps page: pick {AppInfo.Name} there (Windows doesn't let apps set this themselves)."));
         var status = new TextBlock { Margin = new Thickness(0, 4, 0, 0), Foreground = Ui.MutedBrush };
         void ShowStatus() => status.Text = FileAssociations.IsRegistered ? "Registered with Windows." : "Not registered.";
@@ -155,6 +159,11 @@ public sealed partial class PreferencesWindow
         if (!s.KeepRecent) s.Recent.Clear();
         s.TitleShowsName = _titleName.IsChecked == true;
         s.TrustedFolders = _trusted.Items.Cast<string>().ToList();
+        if (s.ExplorerMenu != (_explorerMenu.IsChecked == true))
+        {
+            s.ExplorerMenu = _explorerMenu.IsChecked == true;
+            try { if (s.ExplorerMenu) ExplorerMenu.Register(); else ExplorerMenu.Unregister(); } catch (Exception) { }
+        }
     }
 
     void SaveLibrary(Settings s)

@@ -14,7 +14,9 @@ namespace TierViewer;
 /// </summary>
 public static class SubtitleTray
 {
-    public static int Run()
+    /// <param name="announce">Say how many videos wait already at the start (started from Explorer's menu);
+    /// videos added later are always announced.</param>
+    public static int Run(bool announce = false)
     {
         SubtitleQueue.IsWorkerProcess = true;
         SubtitleQueue.KeepAwake();
@@ -40,10 +42,22 @@ public static class SubtitleTray
         bool paused = false, quitting = false;
         DateTime? leaving = null;
         var started = DateTime.UtcNow;
+        // Newly waiting videos (Explorer's menu starts one launch per file): one message once they stop coming.
+        HashSet<string>? seen = announce ? new(StringComparer.OrdinalIgnoreCase) : null;
+        int added = 0;
+        DateTime addedAt = default;
 
         void Look()
         {
             var q = SubtitleQueue.Read();
+            var open = q.Items.Where(i => i.State is "waiting" or "working").Select(i => i.Video).ToList();
+            if (seen == null) seen = new(open, StringComparer.OrdinalIgnoreCase);
+            else foreach (var v in open) if (seen.Add(v)) { added++; addedAt = DateTime.UtcNow; }
+            if (added > 0 && (DateTime.UtcNow - addedAt).TotalSeconds >= 2)
+            {
+                icon.ShowBalloonTip(4000, "Tier Player", $"AI subtitles: {added} video{(added == 1 ? "" : "s")} added to the list", WinForms.ToolTipIcon.Info);
+                added = 0;
+            }
             paused = q.Paused;
             pause.Text = paused ? "Go on" : "Pause";
             var working = q.Items.FirstOrDefault(i => i.State == "working");

@@ -138,6 +138,7 @@ public static class SubtitleQueue
 
     /// <summary>This program is the worker itself (its tray loop starts the work again when something is added).</summary>
     public static bool IsWorkerProcess;
+    public const string AnnounceSwitch = "--announce";
 
     public static bool WorkerRunning()
     {
@@ -146,12 +147,13 @@ public static class SubtitleQueue
     }
 
     /// <summary>Start the worker when something waits and none runs. It is its own program: closing the player leaves it working.</summary>
-    public static void StartWorker()
+    /// <param name="announce">The worker's tray icon says how many videos are waiting (Explorer's "Make AI subtitles").</param>
+    public static void StartWorker(bool announce = false)
     {
         if (IsWorkerProcess || WorkerRunning() || !Read().Items.Any(i => i.State is "waiting" or "working")) return;
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--subtitles-worker") { UseShellExecute = false, CreateNoWindow = true });
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--subtitles-worker" + (announce ? " " + AnnounceSwitch : "")) { UseShellExecute = false, CreateNoWindow = true });
         }
         catch (Exception) { }
     }

@@ -210,9 +210,18 @@ Done and verified in the app unless marked otherwise:
   duplicates, preferences) · Help.
   Help → Keyboard shortcuts (F1, `ShortcutsWindow`) is the one place to see and change shortcuts.
 - **Windows integration**: Preferences → "Set as default player" registers per user (HKCU, `FileAssociations.cs`:
-  ProgIDs TierPlayer.Video/Audio, Open with, Capabilities + RegisteredApplications, folder right-click
-  "Open in Tier Player") and opens Settings → Default apps; "Remove from Windows" undoes it. One window
+  ProgIDs TierPlayer.Video/Audio, Open with, Capabilities + RegisteredApplications) and opens Settings → Default apps; "Remove from Windows" undoes it. One window
   per exe (`SingleInstance.cs`, named pipe): later launches hand their paths to it, batched 400 ms.
+- **Explorer right-click menu** (`ExplorerMenu.cs`, 2026-12-15, Sean: only three items): a "Tier Player" submenu on media files
+  (`SystemFileAssociations\<ext>`) and folders (`Directory\shell\TierPlayer.Menu`), HKCU, classic menu (Windows 11: "Show more
+  options"; the new top-level menu needs a signed sparse package + IExplorerCommand, not done). Play = `--play` (new list, plays even a
+  folder), Add to current playlist = `--add` (no list open: just opens), Make AI subtitles = `--subtitles-menu` (videos only; folders
+  searched inside; skips videos that have ja + chosen languages; queue + `StartWorker(announce)`, no player; the tray says "N videos
+  added"; nothing to add = a message box). One launch per selected file (MultiSelectModel Player); switches travel through the pipe,
+  `Modes.IsSwitch` keeps them out of paths and the trusted-folder check. Preferences › General › Windows toggle (`ExplorerMenu`, on);
+  `ExplorerMenu.Sync` at start adds it when missing or its exe is gone; install.ps1 and the Setup run `--register-menu`, uninstall
+  `--unregister` removes it. Tested 2026-12-15 by command line on the installed copy (play, add, play folder, subtitles for a folder);
+  the menu itself in Explorer not clicked by hand yet.
 - **Tag search** (e, or "Tag search" next to "+ Tag"): `TagSearchWindow` + `TagLookup.cs` (`ITagProvider`). The file name is parsed
   (`ParsedName`: JAV code like ABP-108, else title + year + SxxEyy). Auto sends a code to R18.dev (unofficial JSON
   `r18.dev/videos/vod/movies/detail/-/dvd_id=CODE/json`, no key; it blocks browser-like user agents, so keep the honest

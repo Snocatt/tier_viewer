@@ -7,8 +7,8 @@ namespace TierViewer;
 
 /// <summary>
 /// Registers the app as a media player for the current user (HKCU, no admin): ProgIDs, "Open with"
-/// entries, Capabilities + RegisteredApplications so it shows in Windows Default Apps, and a folder
-/// right-click entry. Windows 10/11 never let an app make itself the default silently, so after
+/// entries, Capabilities + RegisteredApplications so it shows in Windows Default Apps. (The right-click menu is
+/// ExplorerMenu.cs.) Windows 10/11 never let an app make itself the default silently, so after
 /// registering we open the Default Apps page and the user picks it there.
 /// </summary>
 public static class FileAssociations
@@ -54,15 +54,7 @@ public static class FileAssociations
             using (var k = classes.CreateSubKey($@"{ext}\OpenWithProgids"))
                 k.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
 
-        // Folder right-click: "Open in Tier Player" (opens the folder as a library).
-        using (var dir = classes.CreateSubKey($@"Directory\shell\{AppInfo.Id}"))
-        {
-            dir.SetValue("", $"Open in {AppInfo.Name}");
-            dir.SetValue("Icon", Icon);
-            using var c = dir.CreateSubKey("command");
-            c.SetValue("", Command);
-        }
-        classes.Dispose();
+        classes.Dispose(); // the folder right-click entry is the Explorer menu now (ExplorerMenu.cs)
 
         using (var cap = Registry.CurrentUser.CreateSubKey(CapabilitiesKey))
         {

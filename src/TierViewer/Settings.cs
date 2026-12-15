@@ -125,6 +125,8 @@ public sealed class Settings
     public bool PlayOnOpen { get; set; }
     /// <summary>Opening files or folders while a list is open: "ask", "add" (to the open list) or "new" (open as a new list).</summary>
     public string OpenWhileLoaded { get; set; } = "ask";
+    /// <summary>The "Tier Player" submenu in Explorer's right-click menu on media files and folders (ExplorerMenu.cs).</summary>
+    public bool ExplorerMenu { get; set; } = true;
     /// <summary>Insight cover cards play a short muted preview on mouse-over.</summary>
     /// <summary>Insight cards show pictures (thumbnails); off = file names only (and no hover preview).</summary>
     public bool InsightThumbnails { get; set; } = true;

@@ -91,13 +91,14 @@ public partial class MainWindow
     }
 
     /// <summary>Open any mix of folders (scanned recursively) and media files, and start playing.</summary>
-    void OpenPaths(IReadOnlyList<string> paths, bool ask = true)
+    /// <param name="choice">From the Explorer menu: New (Play) opens a new list and plays it, Add adds to the open list.</param>
+    void OpenPaths(IReadOnlyList<string> paths, bool ask = true, OpenChoice? choice = null)
     {
         if (_mpv == null) return;
         // A list is already open: add to it or open as a new list (Preferences can remember the answer).
         if (ask && _library is { IsStreaming: false } open && open.Items.Count > 0)
         {
-            var choice = Settings.Current.OpenWhileLoaded switch
+            choice ??= Settings.Current.OpenWhileLoaded switch
             {
                 "add" => OpenChoice.Add,
                 "new" => OpenChoice.New,
@@ -116,7 +117,7 @@ public partial class MainWindow
         if (!Modes.Private) Settings.Current.LastOpened = paths.ToList(); // a private session never becomes "the last folder"
         Settings.Current.AddRecent(paths);
         // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
-        var play = Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists);
+        var play = choice == OpenChoice.New || Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists);
         if (!play) Stop(); // the old video must not keep playing behind the new list
         UseLibrary(library, library.Root, play);
     }

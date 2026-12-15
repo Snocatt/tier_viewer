@@ -181,16 +181,17 @@ public partial class MainWindow : Window
         HintPlay.Text = Hotkeys.FirstKey("pause");
         HintStop.Text = Hotkeys.FirstKey("stop");
         HintNext.Text = Hotkeys.FirstKey("next");
+        HintMoment.Text = Hotkeys.FirstKey("moment");
         PrevButton.ToolTip = WithKey("Previous", "prev");
         PlayPauseButton.ToolTip = WithKey("Play / pause", "pause");
         StopButton.ToolTip = WithKey("Stop: clear the screen", "stop");
         NextButton.ToolTip = WithKey("Next", "next");
         VolumeIcon.ToolTip = WithKey("Mute on / off", "mute");
-        RandomToggle.ToolTip = WithKey("Random: n and the end of a video jump to a random unplayed item", "random");
         FullscreenButton.ToolTip = WithKey("Fullscreen", "fullscreen");
         PlaylistToggle.ToolTip = "Show / hide the playlist";
         SpeedButton.ToolTip = $"Playback speed. {Hotkeys.FirstKey("speed:down")} slower, {Hotkeys.FirstKey("speed:up")} faster. Click: normal speed ({Hotkeys.FirstKey("speed:reset")})";
-        SetRepeat(_repeat, announce: false);
+        CcButton.ToolTip = "Subtitles: tracks, show, load, AI subtitles" + (Hotkeys.FirstKey("sub:next") is { Length: > 0 } x ? $"  ({x}: next track)" : "");
+        UpdateModes();
         foreach (var (_, hint, stars) in _segments)
             hint.Text = Hotkeys.FirstKey(stars is { } s ? $"rate:{s}" : "rate:clear");
         UpdateTierSegments();

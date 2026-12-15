@@ -69,7 +69,8 @@
         <Border x:Name="MenuBarPanel" DockPanel.Dock="Top" Background="{StaticResource BgBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2">
             <DockPanel>
-                <Button x:Name="SubtitleButton" DockPanel.Dock="Right" Visibility="Collapsed" Click="SubtitleButton_Click"
+                <!-- Work running in the background (AI subtitles, downloads): see MainWindow.Activity.cs. -->
+                <Button x:Name="ActivityChip" DockPanel.Dock="Right" Visibility="Collapsed" Click="ActivityChip_Click"
                         Padding="10,2" Margin="8,0,2,0" FontSize="12" VerticalAlignment="Center" Focusable="False"
                         Foreground="{StaticResource AccentBrush}" />
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
@@ -128,6 +129,11 @@
                             <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Visibility="Collapsed" Margin="8,0,0,0"
                                     Padding="6,1" FontSize="12" ToolTip="Playback speed. [ slower, ] faster. Click: normal speed (Backspace)"
                                     Tag="key:speed:reset" Click="Command_Click" />
+                            <!-- Favourite moment (c); the tooltip counts this file's moments (DrawMoments). -->
+                            <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button x:Name="MomentButton" Style="{StaticResource IconButton}" Content="&#xE7C1;" Tag="key:moment" Click="Command_Click" />
+                                <TextBlock x:Name="HintMoment" Style="{StaticResource KeyHint}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -136,17 +142,27 @@
                                        VerticalAlignment="Center" Margin="0,0,8,0" />
                             <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="100" Value="100"
                                     VerticalAlignment="Center" ToolTip="Volume" />
-                            <ToggleButton x:Name="RandomToggle" Style="{StaticResource IconButton}" Content="&#xE8B1;"
-                                          Margin="10,0,0,0"
-                                          Click="RandomToggle_Click" />
-                            <ToggleButton x:Name="RepeatToggle" Style="{StaticResource IconButton}" Margin="4,0,0,0"
-                                          Tag="key:repeat" Click="Command_Click">
-                                <Grid>
-                                    <TextBlock x:Name="RepeatIcon" Text="&#xE8EE;" FontFamily="{StaticResource IconFont}" />
-                                    <TextBlock x:Name="RepeatBadge" FontSize="8" FontWeight="Bold" Margin="0,0,-5,-4"
-                                               HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-                                </Grid>
-                            </ToggleButton>
+                            <!-- Subtitles: the same list as the Subtitles menu. -->
+                            <Button x:Name="CcButton" Style="{StaticResource FlatButton}" Content="CC" FontSize="12" FontWeight="Bold"
+                                    Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center" Click="CcButton_Click" />
+                            <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
+                            <!-- Play modes in one group; all four are drawn by UpdateModes (MainWindow.Modes.cs). -->
+                            <StackPanel Orientation="Horizontal">
+                                <ToggleButton x:Name="RandomToggle" Style="{StaticResource IconButton}" Content="&#xE8B1;"
+                                              Tag="key:random" Click="Command_Click" />
+                                <ToggleButton x:Name="RepeatToggle" Style="{StaticResource IconButton}" Margin="4,0,0,0"
+                                              Tag="key:repeat" Click="Command_Click">
+                                    <Grid>
+                                        <TextBlock x:Name="RepeatIcon" Text="&#xE8EE;" FontFamily="{StaticResource IconFont}" />
+                                        <TextBlock x:Name="RepeatBadge" FontSize="8" FontWeight="Bold" Margin="0,0,-5,-4"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                    </Grid>
+                                </ToggleButton>
+                                <ToggleButton x:Name="UnratedToggle" Style="{StaticResource IconButton}" Content="&#xE734;" Margin="4,0,0,0"
+                                              Tag="key:unrated" Click="Command_Click" />
+                                <ToggleButton x:Name="SkimToggle" Style="{StaticResource IconButton}" Content="&#xE890;" Margin="4,0,0,0"
+                                              Tag="key:skim" Click="Command_Click" />
+                            </StackPanel>
                             <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
                             <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
                                     BorderThickness="1" CornerRadius="6" Padding="2"

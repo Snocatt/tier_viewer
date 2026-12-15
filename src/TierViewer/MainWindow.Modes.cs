@@ -11,12 +11,38 @@ public partial class MainWindow
     bool _unratedOnly, _skim, _paused;
     DispatcherTimer? _afterRating;
 
+    // ---------------- the play modes, drawn in one place ----------------
+
+    /// <summary>
+    /// Random, repeat, unrated only and quick skim: the buttons in the control bar, their tooltips (with the current keys)
+    /// and the badges next to the file name. Menu checks come from the command table when a menu opens.
+    /// </summary>
+    void UpdateModes()
+    {
+        RandomToggle.IsChecked = _random;
+        RandomToggle.ToolTip = WithKey("Random: n and the end of a video jump to a random unplayed item", "random");
+
+        var (icon, text) = RepeatLooks[(int)_repeat];
+        RepeatIcon.Text = icon;
+        RepeatBadge.Text = _repeat == RepeatMode.Group ? "G" : "";
+        RepeatToggle.IsChecked = _repeat != RepeatMode.Off;
+        RepeatToggle.ToolTip = WithKey($"{text}. Click: off → list → group → file", "repeat");
+
+        UnratedToggle.IsChecked = _unratedOnly;
+        UnratedToggle.ToolTip = WithKey("Unrated only: play files without a tier; rating one moves to the next", "unrated");
+        UnratedBadge.Visibility = _unratedOnly ? Visibility.Visible : Visibility.Collapsed;
+
+        SkimToggle.IsChecked = _skim;
+        SkimToggle.ToolTip = WithKey("Quick skim: a few seconds at 5 points of each file, then the next", "skim");
+        SkimBadge.Visibility = _skim ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // ---------------- unrated only ----------------
 
     void SetUnratedOnly(bool on)
     {
         _unratedOnly = on;
-        UnratedBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UpdateModes();
         if (!on) { Osd("Unrated only: off"); return; }
         int left = _library?.Items.Count(i => i.Stars == null && Playlist.InScope(i)) ?? 0;
         Osd($"Unrated only: {left} to rate. Rating one moves to the next");
@@ -99,7 +125,7 @@ public partial class MainWindow
     void SetSkim(bool on)
     {
         _skim = on;
-        SkimBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        UpdateModes();
         ResetSkim();
         Osd(on ? $"Quick skim: {Settings.Current.SkimSeconds:0.#} s at 5 points of each file" : "Quick skim: off");
     }

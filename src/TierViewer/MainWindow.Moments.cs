@@ -112,6 +112,8 @@ public partial class MainWindow
     void DrawMoments()
     {
         MomentLayer.Children.Clear();
+        int count = _current is { } now ? CentralDb.Current.MomentsOf(now).Count : 0;
+        MomentButton.ToolTip = WithKey("Mark a favourite moment", "moment") + (count > 0 ? $". This file has {count}" : "");
         UpdateFileStats();
         if (_current is not { } item || _duration <= 0) return;
         double width = SeekSlider.ActualWidth - 2 * ThumbInset;

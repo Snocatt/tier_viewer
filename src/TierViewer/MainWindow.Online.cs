@@ -274,11 +274,17 @@ public partial class MainWindow
                 var account = rec.Account != "" ? StreamingAccount.Find(rec.Account) : null;
                 if (account != null) await YouTubeSignIn.Refresh(account);
                 status($"Saving {n}/{items.Count}: {item.Name}…");
-                last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() => status($"Saving {n}/{items.Count}: {item.Name}  {pct}")), CancellationToken.None, account);
+                SetActivity("download", $"Saving {n}/{items.Count}", item.Name);
+                last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() =>
+                {
+                    status($"Saving {n}/{items.Count}: {item.Name}  {pct}");
+                    SetActivity("download", $"Saving {n}/{items.Count} · {pct}", item.Name);
+                }), CancellationToken.None, account);
                 saved++;
             }
             catch (Exception ex) { error = ex.Message; }
         }
+        SetActivity("download", null);
         _askedAnySite = false;
         var parts = new List<string>();
         if (saved > 0) parts.Add($"Saved {saved} to {Downloads.Folder}. Opened as a library, the files keep their tiers and tags.");

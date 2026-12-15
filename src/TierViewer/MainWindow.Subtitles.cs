@@ -123,7 +123,7 @@ public partial class MainWindow
         }
         SubtitleQueue.Add(todo.Select(i => i.FullPath), langs, Settings.Current.WhisperBatch);
         SubtitleQueue.StartWorker();
-        UpdateSubtitleButton();
+        UpdateSubtitleActivity();
         Osd($"AI subtitles: {(todo.Count == 1 ? Path.GetFileName(todo[0].FullPath) : todo.Count + " videos")} added to the list" +
             (local.Count > todo.Count ? $" ({local.Count - todo.Count} have subtitles already)" : ""));
     }
@@ -143,14 +143,13 @@ public partial class MainWindow
     {
         if (!WhisperReady()) return;
         _subFinished = false;
-        UpdateSubtitleButton();
+        UpdateSubtitleActivity();
         if (_subWindow != null) { _subWindow.Activate(); return; }
         _subWindow = new SubtitleQueueWindow(_current, Playlist.SelectedFiles(), Playlist.MatchingItems()) { Owner = this };
         _subWindow.Closed += (_, _) => _subWindow = null;
         _subWindow.Show();
     }
 
-    void SubtitleButton_Click(object sender, System.Windows.RoutedEventArgs e) => ShowSubtitleHelper();
 
     System.Windows.Threading.DispatcherTimer? _subTimer;
     readonly Dictionary<string, DateTime> _subSeen = new(StringComparer.OrdinalIgnoreCase);
@@ -174,30 +173,28 @@ public partial class MainWindow
                 if (now == "") _subFinished = true;
             }
             _subWas = now;
-            UpdateSubtitleButton();
+            UpdateSubtitleActivity();
             ShowWorkSubtitles();
         }, Dispatcher);
         _subTimer.Start();
     }
 
-    /// <summary>The button at the right of the menu bar: shown while AI subtitles are being made (what the worker is
+    /// <summary>The activity chip: shown while AI subtitles are being made (what the worker is
     /// doing, how many wait) and after the list is finished until it is clicked; a click opens the helper.</summary>
-    void UpdateSubtitleButton()
+    void UpdateSubtitleActivity()
     {
         var queue = SubtitleQueue.Read();
         var working = queue.Items.FirstOrDefault(i => i.State == "working");
         int waiting = queue.Items.Count(i => i.State == "waiting");
         if (working == null && waiting == 0)
         {
-            SubtitleButton.Visibility = _subFinished ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-            SubtitleButton.Content = "AI subtitles: finished";
-            SubtitleButton.ToolTip = "Open the AI subtitle helper";
+            SetActivity("subs", _subFinished ? "AI subtitles: finished" : null, "Open the AI subtitle helper", ShowSubtitleHelper);
             return;
         }
         var text = queue.Paused ? "paused" : working == null ? "starting" : SubtitleQueue.Status()?.Text.Split(" · ")[0] ?? "starting";
-        SubtitleButton.Content = "AI subtitles: " + text + (waiting > 0 ? $"  +{waiting}" : "");
-        SubtitleButton.ToolTip = (working == null ? "" : Path.GetFileName(working.Video) + "\n") + (waiting > 0 ? waiting + " waiting\n" : "") + "Open the AI subtitle helper";
-        SubtitleButton.Visibility = System.Windows.Visibility.Visible;
+        SetActivity("subs", "AI subtitles: " + text + (waiting > 0 ? $"  +{waiting}" : ""),
+            (working == null ? "" : Path.GetFileName(working.Video) + "\n") + (waiting > 0 ? waiting + " waiting\n" : "") + "Open the AI subtitle helper",
+            ShowSubtitleHelper);
     }
 
     /// <summary>Take a subtitle file out of the track list (a work file that a finished one replaces).</summary>

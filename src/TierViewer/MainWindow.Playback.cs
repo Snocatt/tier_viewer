@@ -136,12 +136,9 @@ public partial class MainWindow
         _random = on;
         _seen.Clear();
         _history.Clear();
-        RandomToggle.IsChecked = on;
-        UpdateBadges();
+        UpdateModes();
         Osd(on ? "Random: on" : "Random: off");
     }
-
-    void RandomToggle_Click(object sender, RoutedEventArgs e) => SetRandom(RandomToggle.IsChecked == true);
 
     RepeatMode _repeat = Settings.Current.Repeat;
 
@@ -156,11 +153,8 @@ public partial class MainWindow
     void SetRepeat(RepeatMode mode, bool announce = true)
     {
         _repeat = mode;
-        var (icon, text) = RepeatLooks[(int)mode];
-        RepeatIcon.Text = icon;
-        RepeatBadge.Text = mode == RepeatMode.Group ? "G" : "";
-        RepeatToggle.IsChecked = mode != RepeatMode.Off;
-        RepeatToggle.ToolTip = $"{text}  (click{(Hotkeys.FirstKey("repeat") is { Length: > 0 } k ? " or " + k : "")}: off → list → group → file)";
+        UpdateModes();
+        var text = RepeatLooks[(int)mode].Text;
         if (!announce) return;
         if (mode == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } g) text += $" ({g.Label})";
         Osd(text);

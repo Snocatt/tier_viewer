@@ -110,7 +110,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
 - `MainWindow.xaml(.cs)`: window setup and info bar; the rest lives in partials below. Key handling:
   `Lookup(e)` / `Hotkeys.Names`. mpv keys reach the app through `_mpv.BindKey(key, "tv cmd")`.
 - `MainWindow.*.cs` partials:
-  - `Keys` (shell hand-off, close, key lookup), `Commands` (RunCommand), `Opening` (open library, fingerprint and
+  - `Keys` (shell hand-off, close, key lookup), `Commands` (`CommandTable`: every command's id, name, menu group, default keys and action, in one place; `RunCommand` runs by id; menus and buttons use `Tag="key:<id>"` + `Command_Click`), `Opening` (open library, fingerprint and
     play-time scans), `Playback` (order, scope, history), `Player` (mpv properties), `Fullscreen`, `Menu`
     (menu, control bar, library actions), `Panel` (attached or separate playlist window).
   - `Filters`: F menu, presets, dashboard launch.

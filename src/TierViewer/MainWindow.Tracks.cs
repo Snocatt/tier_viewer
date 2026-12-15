@@ -171,12 +171,12 @@ public partial class MainWindow
     void ShowVideoContextMenu()
     {
         var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
-        cm.Items.Add(Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
-        cm.Items.Add(new Separator());
-        AddQualityItems(cm.Items);
-        AddPictureItems(cm.Items);
-        cm.Items.Add(new Separator());
-        cm.Items.Add(Item("Reset video settings", () => RunCommand("reset"), key: "reset"));
+        // The same skeleton as the list menus: rate and tag first, then player things, resetting last.
+        FillMenu(cm.Items, VideoMenuLayout);
+        cm.Items.Insert(cm.Items.Count - 2, Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
+        if (_current is { IsOnline: false } item)
+            cm.Items.Insert(cm.Items.Count - 2, Item("Show in Explorer", () =>
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{item.FullPath}\"")));
         cm.IsOpen = true;
     }
 

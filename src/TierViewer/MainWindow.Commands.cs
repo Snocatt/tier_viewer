@@ -133,6 +133,7 @@ public partial class MainWindow
         Cmd("clearscope", "Play everything", Groups.Playback, Ks(), w => w.Playlist.ClearScope()),
         Cmd("sub:load", "Load a subtitle file…", Groups.Subtitles, Ks(), w => w.LoadSubtitle()),
         Cmd("panel", "Playlist panel on / off", Groups.View, Ks(), w => w.TogglePanel(), w => w.PlaylistToggle.IsChecked == true),
+        Cmd("detach", "Playlist in its own window on / off", Groups.View, Ks(), w => w.ToggleDetached(), w => w._playlistWindow != null),
         Cmd("exportimage", "Export tier list image…", Groups.Rate, Ks(), w => w.ExportImage()),
         Cmd("tiernames", "Tier in file names…", Groups.Rate, Ks(), w => w.RenameTier()),
         Cmd("tagnames", "Suggest tags from file names…", Groups.Tag, Ks(), w => w.ShowTagSuggest(TagSuggestWindow.Mode.FileNames)),

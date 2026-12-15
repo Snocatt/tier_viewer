@@ -73,6 +73,20 @@
                 <Button x:Name="ActivityChip" DockPanel.Dock="Right" Visibility="Collapsed" Click="ActivityChip_Click"
                         Padding="10,2" Margin="8,0,2,0" FontSize="12" VerticalAlignment="Center" Focusable="False"
                         Foreground="{StaticResource AccentBrush}" />
+                <!-- Find a command: opens the command finder (MainWindow.Menu.cs ShowShortcuts). -->
+                <Button x:Name="FindButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="0" Margin="8,0,0,0"
+                        VerticalAlignment="Center" Tag="key:finder" Click="Command_Click">
+                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="5" Padding="8,2">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="Find a command" Margin="6,0,10,0" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock x:Name="FindHint" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Button>
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
                 <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14" />

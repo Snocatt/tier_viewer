@@ -36,22 +36,25 @@ public partial class MainWindow
 
         void Apply(string query) { Playlist.FilterText = query; Osd($"Filter: {query}  ({Playlist.MatchingItems().Count} files)"); }
 
-        // Presets, numbered for the keyboard (_1 … _9, _0).
+        MenuItem Heading(string text) => new() { Header = text, IsEnabled = false, FontSize = 11, Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush") };
+
+        // FIND: presets with how many files each finds, numbered for the keyboard (_1 … _9, _0).
+        menu.Items.Add(Heading("FIND"));
         int n = 0;
         foreach (var (name, query) in FilterPresets)
         {
             string key = ++n <= 9 ? $"_{n} " : n == 10 ? "_0 " : "";
-            menu.Items.Add(Item($"{key}{name}", () => Apply(query), current == query, tip: query, accessKey: true));
-        }
-
-        if (Settings.Current.Filters.Count > 0)
-        {
-            menu.Items.Add(new Separator());
-            foreach (var f in Settings.Current.Filters)
-                menu.Items.Add(Item(f.Name, () => Apply(f.Query), current == f.Query, tip: f.Query, accessKey: true));
+            menu.Items.Add(Item($"{key}{name}", () => Apply(query), current == query, gesture: PlaylistView.CountMatching(_library.Items, query).ToString(), tip: query, accessKey: true));
         }
 
         menu.Items.Add(new Separator());
+        if (Settings.Current.Filters.Count > 0)
+        {
+            var saved = new MenuItem { Header = "C_ollections", InputGestureText = Hotkeys.FirstKey("collections") };
+            foreach (var f in Settings.Current.Filters)
+                saved.Items.Add(Item(f.Name, () => Apply(f.Query), current == f.Query, tip: f.Query, accessKey: true));
+            menu.Items.Add(saved);
+        }
         var save = Item("_Save as a collection…", () => SaveCollection(current), accessKey: true);
         save.IsEnabled = current != "";
         menu.Items.Add(save);
@@ -69,10 +72,7 @@ public partial class MainWindow
         // Actions on everything the filter matches.
         var matching = current == "" ? new List<MediaItem>() : Playlist.MatchingItems();
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem
-        {
-            Header = current == "" ? "Actions: set a filter first" : $"With the {matching.Count} matching files:", IsEnabled = false,
-        });
+        menu.Items.Add(Heading(current == "" ? "DO: SET A FILTER FIRST" : $"DO WITH THE {matching.Count} MATCHING FILES"));
         void AddAct(MenuItem mi) { mi.IsEnabled = matching.Count > 0; menu.Items.Add(mi); }
         AddAct(Item($"Move to the _hold folder ({Settings.Current.HoldFolder})", () =>
             { var free = matching.Where(i => !PlaylistView.WordMatches(i, "held")).ToList(); _library.RememberHeldFrom(free); _library.MoveToFolder(free, HoldDir!, "Moved to hold folder"); },

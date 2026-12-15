@@ -182,6 +182,8 @@ public partial class MainWindow : Window
         HintStop.Text = Hotkeys.FirstKey("stop");
         HintNext.Text = Hotkeys.FirstKey("next");
         HintMoment.Text = Hotkeys.FirstKey("moment");
+        FindHint.Text = Hotkeys.All().FirstOrDefault(c => c.Id == "finder") is { } finder &&
+            Hotkeys.KeysFor(finder).Select(Hotkeys.Display).FirstOrDefault(k => k.StartsWith("Ctrl")) is { } ctrl ? ctrl : Hotkeys.FirstKey("finder");
         PrevButton.ToolTip = WithKey("Previous", "prev");
         PlayPauseButton.ToolTip = WithKey("Play / pause", "pause");
         StopButton.ToolTip = WithKey("Stop: clear the screen", "stop");

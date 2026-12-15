@@ -30,7 +30,8 @@ public partial class MainWindow
         ("_Audio", false, new[] { "@audiotracks", "audio:next", "loudnorm=Even out loudness", "mute=Mute", "volume:up", "volume:down" }),
         ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
         ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),
-        ("_View", false, new[] { "panel=Playlist panel", "@groupby", "-", "fullscreen=Fullscreen" }),
+        ("_View", false, new[] { "panel=Playlist panel", "detach=Playlist in its own window", "@panelshows", "-", "@groupby",
+            "Columns>", "@columns", "<", "@sort", "Hidden groups>", "@hidden", "<", "-", "fullscreen=Fullscreen" }),
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
             "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
@@ -42,6 +43,15 @@ public partial class MainWindow
             "#TROPHY ROOM", "trophy=Hall of Fame…", "trophy:tags=Tags of the week / month…", "trophy:moves=Promotions and demotions…", "-",
             "#NUMBERS", "stats", "dashboard=Dashboard…" }),
         ("_Help", false, new[] { "finder", "shortcuts", "guide", "about" }),
+    };
+
+    /// <summary>Right-click on the video (fullscreen and Show in Explorer are added before the last two entries).</summary>
+    static readonly string[] VideoMenuLayout =
+    {
+        "@rate", "addtag=Add tag…", "tagsearch=Tag search online…", "moment=Mark this moment", "-",
+        "Subtitles>", "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs", "<",
+        "Audio>", "@audiotracks", "audio:next", "loudnorm=Even out loudness", "mute=Mute", "<",
+        "@picture", "@quality", "-", "reset=Reset video settings",
     };
 
     void BuildMenuBar()
@@ -133,6 +143,19 @@ public partial class MainWindow
             case "groupby":
                 items.Add(Item("Switch list view (tiers / folders / tags)", () => RunCommand("view"), key: "view"));
                 return;
+            case "panelshows":
+                var shows = new MenuItem { Header = "Panel shows" };
+                shows.Items.Add(Item("Playlist", () => Playlist.ShowInsight(false), !Playlist.InsightShown));
+                shows.Items.Add(Item("Insight", () => Playlist.ShowInsight(true), Playlist.InsightShown));
+                items.Add(shows);
+                return;
+            case "columns": Playlist.AddColumnItems(items); return;
+            case "sort":
+                var sort = Playlist.SortMenu();
+                sort.Icon = null; // the menu bar has no icons
+                items.Add(sort);
+                return;
+            case "hidden": Playlist.AddHiddenItems(items); return;
             case "rate":
                 var rate = new MenuItem { Header = "Rate" };
                 foreach (var t in Config.Tiers) rate.Items.Add(Item($"Rate {t.Label}", () => RunCommand($"rate:{t.Stars}"), key: $"rate:{t.Stars}"));

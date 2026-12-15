@@ -322,6 +322,9 @@ Done and verified in the app unless marked otherwise:
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`; ThePornDB was removed in Dec 2026, it never worked): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text
   (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet.
+  **Subtitles filter** (2026-12-15, `SubtitleInfo.cs`): `nosubs`/`subs`, `nosubs:ko`/`subs:ko` (sidecars .srt/.ass/.vtt… beside the video,
+  AI ones too; tracks inside the file counted by mpv when it plays, `CentralDb.Usage.Subs`, unknown until played). Subs column (hidden by
+  default), F presets "No subtitles" / "No Korean subtitles", F › "Make AI subtitles for them" (`QueueSubtitles`).
   **Missing info / batch lookup**: filter word `no:<category>` (no tag in that category, e.g. `no:actor`); F preset "Missing info" = `?|untagged|no:actor`. F › "Look up tags online, one by one…" runs `LookUpTagsBatch` (MainWindow.Info.cs): the tag search opens for each matching file with "n / N" in the title; exact matches add themselves and move on, Esc skips, Stop ends. Local files have no cover/date fields, so gaps are tier and tag categories only.
   Moans: `SubtitleTranslator.Tidy` shortens held letters and repeated sounds as lines are heard (endless "ああああ" made
   gemma stop with "token repeat limit reached" and blocked every later line); `IsSound` lines are left out of the
@@ -379,8 +382,17 @@ Done and verified in the app unless marked otherwise:
   profiles (`--cookies-from-browser firefox:<folder>`, profiles.ini); fallback cookies.txt (`--cookies`), with a hint when
   Firefox is missing (Chrome/Edge/Brave cookies are app-bound encrypted since 2024). Liked (list=LL), Watch later
   (WL), own playlists (feed/playlists). Not tried with a real sign-in yet; in-app sign-in window (WebView2) not tried.
-  Queued (Sean approved): arena entrant filters from YouTube data (channel, top N by views/likes, dates, length,
-  hashtag/search, seeding); covers; Center drop-down still light-themed. Installer: ask about yt-dlp/Deno ("online
+  **Account button** (2026-12-15, replaces the Center drop-down; Sean found "Manage accounts" with Firefox unintuitive): picture + name
+  (`StreamingAccount.Shown`/`Details`: privacy mode shows only "YouTube account N", a person icon, no e-mail/handle/picture; personal mode
+  shows all). Click = menu: switch account, no account, Sign in (WebView2), Sign in again, Rename, Sign out (`YouTubeSignIn.SignOut`: deletes
+  the kept profile, lists stay), "Other ways to sign in" = the old `AccountsWindow` (Firefox, cookies.txt). Sign-in also reads the handle and
+  `accountPhoto` (saved as `avatar.jpg` in the profile). `Refresh` sets `SignedOut` (button says "Signed out · click to sign in again");
+  `StreamingAccount.Changed` redraws open Centers. Real Google sign-in with the new button not tried by me (Sean signed in before).
+  **Arena picker** (`ArenaPickWindow`, 2026-12-15): Center Arena opens it first: channel, words or #hashtag, views, likes, upload day,
+  length, entrants 4-64, seeding (random draw or top N by views/likes/newest/oldest/length/tier; `Tournament(entries, seeded)` puts
+  a power of two in bracket order 1v8 4v5 2v7 3v6; labels "#1 · 1.2M views"). `OnlineRecord` keeps views, likes, uploaded, hashtags
+  (hashtags + site tags), checked; flat list reads give views when the site does; "Read details" runs `YtDlp.Info` 3 at a time.
+  Queued: Installer: ask about yt-dlp/Deno. Installer: ask about yt-dlp/Deno ("online
   video support", on by default); yt-dlp should update itself.
 - **Statistics**: Statistics (per tier, per tag, tournament record), Dashboard (D), Recent changes
   (Ctrl+H), duplicates, tier list image export, rename with a tier prefix (manual).

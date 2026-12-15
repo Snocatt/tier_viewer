@@ -22,6 +22,23 @@ public sealed class StreamingAccount
     public string WebProfile { get; set; } = "";
     /// <summary>The Google account's e-mail, when known (in-app sign-in).</summary>
     public string Email { get; set; } = "";
+    /// <summary>The channel handle ("@name") and the profile picture saved in the sign-in folder, when known.</summary>
+    public string Handle { get; set; } = "";
+    public string Avatar { get; set; } = "";
+    /// <summary>The kept sign-in ran out (the last refresh found no sign-in); cleared by signing in again.</summary>
+    public bool SignedOut { get; set; }
+
+    /// <summary>The name shown on screen. Privacy mode shows only "YouTube account 1" (no name, e-mail or picture); personal mode shows the real one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Shown => Modes.Private ? $"YouTube account {Settings.Current.StreamingAccounts.IndexOf(this) + 1}" : Name;
+
+    /// <summary>A line about the account for menus and tooltips (empty in privacy mode).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Details => Modes.Private ? "" : string.Join("  ·  ", new[] { Handle, Email }.Where(s => s != ""));
+
+    /// <summary>Raised when an account signs in, out, or its sign-in runs out, so open windows redraw it.</summary>
+    public static event Action? Changed;
+    public static void RaiseChanged() => Changed?.Invoke();
 
     /// <summary>yt-dlp's arguments for this account.</summary>
     public IEnumerable<string> Args() =>
@@ -29,7 +46,7 @@ public sealed class StreamingAccount
         : CookiesFile != "" ? new[] { "--cookies", CookiesFile }
         : Array.Empty<string>();
 
-    public string Kind => WebProfile != "" ? (Email != "" ? Email : "signed in") : FirefoxProfile != "" ? "Firefox profile" : "cookies.txt";
+    public string Kind => WebProfile != "" ? (SignedOut ? "signed out" : Details != "" ? Details : "signed in") : FirefoxProfile != "" ? "Firefox profile" : "cookies.txt";
 
     public static StreamingAccount? Find(string name) =>
         Settings.Current.StreamingAccounts.FirstOrDefault(a => a.Name == name);
@@ -122,9 +139,7 @@ public sealed class AccountsWindow : Window
         {
             if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a })
             {
-                YouTubeSignIn.Forget(a);
-                Settings.Current.StreamingAccounts.Remove(a);
-                Settings.Current.Save();
+                YouTubeSignIn.SignOut(a);
                 Fill();
             }
         });
@@ -160,7 +175,7 @@ public sealed class AccountsWindow : Window
     {
         _list.Items.Clear();
         foreach (var a in Settings.Current.StreamingAccounts)
-            _list.Items.Add(new ListBoxItem { Content = $"{a.Name}   ·   {a.Kind}", Tag = a, Foreground = Foreground });
+            _list.Items.Add(new ListBoxItem { Content = $"{a.Shown}   ·   {a.Kind}", Tag = a, Foreground = Foreground });
         if (_list.Items.Count > 0) _list.SelectedIndex = 0;
         _load.IsEnabled = _list.SelectedItem != null;
     }

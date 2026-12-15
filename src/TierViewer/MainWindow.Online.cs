@@ -169,7 +169,7 @@ public partial class MainWindow
     /// <summary>Rename an account (asks for the name). True when renamed.</summary>
     public bool RenameAccount(Window owner, StreamingAccount a)
     {
-        var name = Dialogs.AskText(owner, "Rename account", a.Email != "" ? $"A name for {a.Email}:" : "A name for this account:", a.Name)?.Trim();
+        var name = Dialogs.AskText(owner, "Rename account", a.Email != "" && !Modes.Private ? $"A name for {a.Email}:" : "A name for this account:", a.Name)?.Trim();
         if (string.IsNullOrEmpty(name) || name == a.Name) return false;
         if (Settings.Current.StreamingAccounts.Any(x => x != a && x.Name == name))
         {
@@ -185,7 +185,7 @@ public partial class MainWindow
     }
 
     static string SignedOut(StreamingAccount a) =>
-        $"{a.Name} is no longer signed in: Streaming › Accounts › Sign in again (or pick \"Sign in to YouTube…\" in the Center)";
+        $"{a.Shown} is no longer signed in: click the account button at the top left of the Streaming Center › Sign in again";
 
     /// <summary>An account's playlists, as lists (new ones are added, unsynced).</summary>
     public async Task<string> FindPlaylists(StreamingAccount account)

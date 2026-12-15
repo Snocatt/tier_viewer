@@ -15,13 +15,14 @@ public sealed class StreamingCenter : Window
 {
     readonly MainWindow _main;
     readonly Library _lib;
-    readonly ComboBox _account = new() { MinWidth = 220, Margin = new Thickness(6, 0, 8, 0) };
+    // The account button: picture and name (personal mode), or "YouTube account 1" (privacy mode); a click opens the account menu.
+    readonly Button _account = new() { MinWidth = 200, Margin = new Thickness(6, 0, 8, 0), Padding = new Thickness(6, 3, 8, 3), HorizontalContentAlignment = HorizontalAlignment.Left };
+    string _accountName = "";
     readonly ListBox _sections = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     readonly ListView _videos = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent, SelectionMode = SelectionMode.Extended };
     readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
     readonly Button _sync, _addToList, _play, _arena, _remove, _findLists, _download;
-    const string Manage = "Manage accounts…";
     const string SignIn = "Sign in to YouTube…";
     const string NoAccount = "No account (public videos)";
 
@@ -133,9 +134,13 @@ public sealed class StreamingCenter : Window
         root.Children.Add(middle);
         Content = root;
 
-        _account.SelectionChanged += (_, _) => AccountChanged();
+        _account.Click += (_, _) => ShowAccountMenu();
         _sections.SelectionChanged += (_, _) => ShowSection();
         _lib.Changed += LibraryChanged;
+        Action accountsChanged = () => Dispatcher.BeginInvoke(() =>
+            UseAccount(StreamingAccount.Find(_accountName) != null ? _accountName : Settings.Current.StreamingAccount));
+        StreamingAccount.Changed += accountsChanged;
+        Closed += (_, _) => StreamingAccount.Changed -= accountsChanged;
         Closed += (_, _) => _lib.Changed -= LibraryChanged;
         PreviewKeyDown += (_, e) =>
         {
@@ -156,16 +161,9 @@ public sealed class StreamingCenter : Window
                      || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
             { e.Handled = true; _lib.Undo(); _status.Text = _lib.LastMessage ?? ""; }
         };
-        FillAccounts(Settings.Current.StreamingAccount);
-        // Right-click the account box: rename or sign in again.
+        UseAccount(Settings.Current.StreamingAccount);
+        _account.ContextMenuOpening += (_, e) => { e.Handled = true; ShowAccountMenu(); };
         _account.ContextMenu = new ContextMenu();
-        _account.ContextMenuOpening += (_, e) =>
-        {
-            _account.ContextMenu.Items.Clear();
-            if (StreamingAccount.Find(Account) is not { } acc) { e.Handled = true; return; }
-            _account.ContextMenu.Items.Add(Menus.Item("Rename this account…", () => { if (_main.RenameAccount(this, acc)) FillAccounts(acc.Name); }));
-            if (acc.WebProfile != "") _account.ContextMenu.Items.Add(Menus.Item("Sign in again", () => YouTubeSignIn.SignInAgain(this, acc)));
-        };
     }
 
     static GridViewColumn Col(string header, string path, double width) =>
@@ -201,40 +199,115 @@ public sealed class StreamingCenter : Window
         public object ConvertBack(object v, Type t, object p, System.Globalization.CultureInfo c) => throw new NotSupportedException();
     }
 
-    string Account => _account.SelectedItem is string s && s != NoAccount && s != Manage && s != SignIn ? s : "";
+    string Account => _accountName;
 
-    void FillAccounts(string select)
+    /// <summary>Show this account (or none) on the account button and its lists on the left.</summary>
+    void UseAccount(string name)
     {
-        _account.Items.Clear();
-        _account.Items.Add(NoAccount);
-        foreach (var a in Settings.Current.StreamingAccounts) _account.Items.Add(a.Name);
-        _account.Items.Add(SignIn);
-        _account.Items.Add(Manage);
-        _account.SelectedItem = _account.Items.Contains(select) && select != "" ? select : NoAccount;
-    }
-
-    void AccountChanged()
-    {
-        if (_account.SelectedItem as string == SignIn)
+        var acc = StreamingAccount.Find(name);
+        _accountName = acc?.Name ?? "";
+        if (Settings.Current.StreamingAccount != _accountName)
         {
-            var added = YouTubeSignIn.AddAccount(this);
-            FillAccounts(added?.Name ?? Settings.Current.StreamingAccount);
-            if (added != null) FindLists(); // its playlists right away; Liked / Watch later sync when opened
-            return;
-        }
-        if (_account.SelectedItem as string == Manage)
-        {
-            new AccountsWindow { Owner = this }.ShowDialog();
-            FillAccounts(Settings.Current.StreamingAccounts.LastOrDefault()?.Name ?? "");
-            return;
-        }
-        if (Settings.Current.StreamingAccount != Account)
-        {
-            Settings.Current.StreamingAccount = Account;
+            Settings.Current.StreamingAccount = _accountName;
             Settings.Current.Save();
         }
-        _findLists.Visibility = Account != "" ? Visibility.Visible : Visibility.Collapsed;
+        DrawAccountButton(acc);
+        _findLists.Visibility = acc != null && !acc.SignedOut ? Visibility.Visible : Visibility.Collapsed;
         FillSections(null);
+    }
+
+    void DrawAccountButton(StreamingAccount? acc)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(Avatar(acc, 22));
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        text.Children.Add(new TextBlock { Text = acc == null ? "Not signed in" : acc.Shown, FontWeight = FontWeights.SemiBold });
+        if (acc is { SignedOut: true })
+            text.Children.Add(new TextBlock { Text = "Signed out · click to sign in again", FontSize = 11, Foreground = Ui.Res("AccentBrush") });
+        else if (acc == null)
+            text.Children.Add(new TextBlock { Text = "Public videos · click to sign in", FontSize = 11, Foreground = Ui.MutedBrush });
+        row.Children.Add(text);
+        row.Children.Add(new TextBlock { Text = "  ", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.MutedBrush });
+        _account.Content = row;
+        _account.ToolTip = acc == null ? "Sign in to YouTube to see your liked videos, Watch later and playlists"
+            : acc.Details != "" ? acc.Details : null;
+    }
+
+    /// <summary>The account's picture in a circle (personal mode only), else its first letter, else a person icon.</summary>
+    static FrameworkElement Avatar(StreamingAccount? acc, double size)
+    {
+        if (acc != null && !Modes.Private && acc.Avatar != "" && System.IO.File.Exists(acc.Avatar))
+        {
+            try
+            {
+                var b = new System.Windows.Media.Imaging.BitmapImage();
+                b.BeginInit();
+                b.UriSource = new Uri(acc.Avatar);
+                b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; // don't keep the file open (sign-out deletes it)
+                b.DecodePixelWidth = (int)(size * 2);
+                b.EndInit();
+                return new System.Windows.Shapes.Ellipse { Width = size, Height = size, Fill = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
+            }
+            catch { }
+        }
+        var g = new Grid { Width = size, Height = size };
+        g.Children.Add(new System.Windows.Shapes.Ellipse { Fill = Ui.Res(acc == null ? "BorderBrush" : "AccentBrush") });
+        g.Children.Add(new TextBlock
+        {
+            Text = acc == null || Modes.Private ? "" : (acc.Name + "?")[..1].ToUpperInvariant(),
+            FontFamily = acc == null || Modes.Private ? new FontFamily("Segoe MDL2 Assets") : SystemFonts.MessageFontFamily,
+            FontSize = size * 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White,
+        });
+        return g;
+    }
+
+    /// <summary>The account menu: switch account, sign in, sign in again, rename, sign out, and the older ways (Firefox, cookies.txt).</summary>
+    void ShowAccountMenu()
+    {
+        var menu = new ContextMenu { PlacementTarget = _account, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var current = StreamingAccount.Find(_accountName);
+        foreach (var a in Settings.Current.StreamingAccounts)
+        {
+            var acc = a;
+            var mi = Menus.Item(acc.Shown + (acc.SignedOut ? "  (signed out)" : ""), () => UseAccount(acc.Name), isChecked: acc == current, tip: acc.Details != "" ? acc.Details : null);
+            menu.Items.Add(mi);
+        }
+        menu.Items.Add(Menus.Item(NoAccount, () => UseAccount(""), isChecked: current == null));
+        menu.Items.Add(new Separator());
+        var signIn = Menus.Item(Settings.Current.StreamingAccounts.Count == 0 ? SignIn : "Sign in to another account…", SignInNew);
+        signIn.FontWeight = FontWeights.SemiBold;
+        menu.Items.Add(signIn);
+        if (current != null)
+        {
+            if (current.WebProfile != "") menu.Items.Add(Menus.Item("Sign in again", () => { if (YouTubeSignIn.SignInAgain(this, current)) UseAccount(current.Name); }));
+            menu.Items.Add(Menus.Item("Rename this account…", () => { if (_main.RenameAccount(this, current)) UseAccount(current.Name); }));
+            menu.Items.Add(Menus.Item($"Sign out of {current.Shown}…", () => SignOut(current)));
+        }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Menus.Item("Other ways to sign in (Firefox, cookies.txt)…", () =>
+        {
+            new AccountsWindow { Owner = this }.ShowDialog();
+            UseAccount(StreamingAccount.Find(_accountName) != null ? _accountName : Settings.Current.StreamingAccounts.LastOrDefault()?.Name ?? "");
+        }, tip: "For when Google refuses the sign-in window"));
+        menu.IsOpen = true;
+    }
+
+    void SignInNew()
+    {
+        var added = YouTubeSignIn.AddAccount(this);
+        if (added == null) return;
+        UseAccount(added.Name);
+        FindLists(); // its playlists right away; Liked / Watch later sync when opened
+    }
+
+    void SignOut(StreamingAccount acc)
+    {
+        if (MessageBox.Show(this, $"Sign out of {acc.Shown}?\n\nTier Player forgets this sign-in on this PC. Its lists and videos stay in the Streaming Center; signing in again brings the account back.",
+                "Sign out", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        var shown = acc.Shown;
+        YouTubeSignIn.SignOut(acc);
+        UseAccount("");
+        _status.Text = $"Signed out of {shown}.";
     }
 
     StreamList ListFor(string kind, string label, string url)

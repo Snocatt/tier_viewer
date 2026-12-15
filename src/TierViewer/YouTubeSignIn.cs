@@ -94,11 +94,15 @@ public sealed class YouTubeSignIn : Window
             return;
         }
         WriteCookies(cookies, Path.Combine(_folder, "cookies.txt"));
-        var (name, email) = await AccountName();
+        // A quiet refresh only renews the cookies; a sign-in also reads who it is.
+        var (name, email, handle, photo) = _silent ? ("", "", "", "") : await AccountName();
+        var avatar = await SavePhoto(photo);
         Finish(new StreamingAccount
         {
             Name = name,
             Email = email,
+            Handle = handle,
+            Avatar = avatar,
             WebProfile = _folder,
             CookiesFile = Path.Combine(_folder, "cookies.txt"),
         }, "");
@@ -131,7 +135,7 @@ public sealed class YouTubeSignIn : Window
         })();
         """;
 
-    async Task<(string Name, string Email)> AccountName()
+    async Task<(string Name, string Email, string Handle, string Photo)> AccountName()
     {
         try
         {
@@ -151,9 +155,26 @@ public sealed class YouTubeSignIn : Window
             var handle = Find("channelHandle");
             var email = Find("email");
             if (email == "" && Regex.Match(text, @"[\w.+-]+@[\w-]+\.[\w.-]+") is { Success: true } e2) email = e2.Value;
-            return (name != "" ? name : handle, email);
+            var photo = Regex.Match(text, @"""accountPhoto""\s*:\s*\{\s*""thumbnails""\s*:\s*\[\s*\{\s*""url""\s*:\s*""([^""]+)""") is { Success: true } p
+                ? Regex.Unescape(p.Groups[1].Value) : "";
+            if (photo.StartsWith("//")) photo = "https:" + photo;
+            return (name != "" ? name : handle, email, handle, photo);
         }
-        catch { return ("", ""); }
+        catch { return ("", "", "", ""); }
+    }
+
+    /// <summary>Save the profile picture in the sign-in folder (shown only in personal mode). Returns its path, or "".</summary>
+    async Task<string> SavePhoto(string url)
+    {
+        if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return "";
+        try
+        {
+            var bytes = await Http.Client.GetByteArrayAsync(url);
+            var path = Path.Combine(_folder, "avatar.jpg");
+            await File.WriteAllBytesAsync(path, bytes);
+            return path;
+        }
+        catch { return ""; }
     }
 
     void Finish(StreamingAccount? account, string message)
@@ -204,7 +225,7 @@ public sealed class YouTubeSignIn : Window
             TryDelete(same.WebProfile);
             same.WebProfile = a.WebProfile;
             same.CookiesFile = a.CookiesFile;
-            Settings.Current.Save();
+            TakeDetails(same, a);
             return same;
         }
         var name = a.Name != "" ? a.Name : a.Email;
@@ -216,7 +237,20 @@ public sealed class YouTubeSignIn : Window
         a.Name = unique;
         accounts.Add(a);
         Settings.Current.Save();
+        StreamingAccount.RaiseChanged();
         return a;
+    }
+
+    /// <summary>A fresh sign-in of a known account: its picture, handle and e-mail are updated, and it counts as signed in.</summary>
+    static void TakeDetails(StreamingAccount to, StreamingAccount from)
+    {
+        if (from.Email != "") to.Email = from.Email;
+        if (from.Handle != "") to.Handle = from.Handle;
+        if (from.Avatar != "") to.Avatar = from.Avatar;
+        to.SignedOut = false;
+        _fresh[to.WebProfile] = DateTime.Now;
+        Settings.Current.Save();
+        StreamingAccount.RaiseChanged();
     }
 
     /// <summary>Sign an account in again (its sign-in ran out). True when it worked.</summary>
@@ -225,7 +259,9 @@ public sealed class YouTubeSignIn : Window
         if (account.WebProfile == "") return false;
         var w = new YouTubeSignIn(account.WebProfile, silent: false) { Owner = owner };
         w.ShowDialog();
-        return w.Account != null;
+        if (w.Account is not { } a) return false;
+        TakeDetails(account, a);
+        return true;
     }
 
     static readonly Dictionary<string, DateTime> _fresh = new();
@@ -244,6 +280,7 @@ public sealed class YouTubeSignIn : Window
         w.Show();
         var ok = await done.Task;
         if (ok) _fresh[account.WebProfile] = DateTime.Now;
+        if (account.SignedOut == ok) { account.SignedOut = !ok; Settings.Current.Save(); StreamingAccount.RaiseChanged(); }
         return ok;
     }
 
@@ -252,6 +289,16 @@ public sealed class YouTubeSignIn : Window
     {
         if (account.WebProfile != "" && account.WebProfile.StartsWith(AccountsRoot, StringComparison.OrdinalIgnoreCase))
             TryDelete(account.WebProfile);
+    }
+
+    /// <summary>Sign out and forget the account: its kept sign-in, cookies and picture are deleted (its lists stay in the Center).</summary>
+    public static void SignOut(StreamingAccount account)
+    {
+        Forget(account);
+        Settings.Current.StreamingAccounts.Remove(account);
+        if (Settings.Current.StreamingAccount == account.Name) Settings.Current.StreamingAccount = "";
+        Settings.Current.Save();
+        StreamingAccount.RaiseChanged();
     }
 
     static void TryDelete(string folder)

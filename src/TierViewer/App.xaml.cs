@@ -19,9 +19,7 @@ public partial class App : Application
         {
             AppInfo.MigrateData();
             if (e.Args.Length > 1) SubtitleQueue.Add(e.Args.Skip(1).Select(System.IO.Path.GetFullPath), Settings.Current.SubtitleLanguages.ToList());
-            SubtitleQueue.KeepAwake();
-            int code = System.Threading.Tasks.Task.Run(SubtitleQueue.RunWorker).GetAwaiter().GetResult();
-            Environment.Exit(code);
+            Environment.Exit(SubtitleTray.Run()); // shows an icon in the notification area while it works
             return;
         }
 #if DEBUG

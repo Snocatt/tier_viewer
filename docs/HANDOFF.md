@@ -239,6 +239,13 @@ Done and verified in the app unless marked otherwise:
   categories come from the existing ones (else Actor/Character/Series/Studio/Genre/Keyword), plus "Unknown" which is left out.
   Rows: tick + editable category; Apply ticked writes `Settings.TagCategories` once; Undo restores the categories before the last Apply.
   Blocked/failed batches keep their tags as they were and are counted in the status line.
+  **AI subtitles** (Video › Subtitles; `MainWindow.Subtitles.cs`, `Whisper.cs`, `Subtitles.cs`): Japanese transcript by Faster-Whisper-XXL r245.4
+  (optional, `%LOCALAPPDATA%\TierPlayer\tools\Faster-Whisper-XXL` or beside the exe; `-l ja -m <Settings.WhisperModel, large-v2> -d cuda -ct float16`,
+  VAD on; RTX 50 cards fail with the int8 default: CUBLAS_STATUS_NOT_SUPPORTED), saved as `name.ja.srt`; then each language in
+  `Settings.SubtitleLanguages` (ko, en) translated straight from Japanese in numbered batches of 20 (3 lines of context) via AI feature
+  "subtitles" (own model: Preferences › AI, e.g. gemma4:26b, `Settings.AiFeatureModels`). Missing/blocked/still-kana lines retry alone,
+  then keep the Japanese; the count is in the status line. "Show AI subtitles in" sets mpv `slang` (`Settings.SubtitleShow`).
+  Tested 2026-12-15 on Sean's PC (English TTS forced to ja, and a hand-written ja.srt); not yet on real Japanese audio.
   **Suggest tags from file names** / **Spread names within folders** (Tags menu; `TagSuggestWindow`, modes FileNames / Spread):
   file names that look random are skipped without asking the AI (`Meaningless`: hex/mixed-case hash tokens, GUIDs, digits or dates only,
   VID_/IMG_/screen recording names, under 3 letters). Existing tags written in a name as whole words are ticked; the AI (provider of

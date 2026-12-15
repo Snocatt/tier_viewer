@@ -257,4 +257,15 @@ public partial class MainWindow
         UpdateInfo();
         Playlist.Rebuild();
     }
+
+    void TagNames_Click(object sender, RoutedEventArgs e) => ShowTagSuggest(TagSuggestWindow.Mode.FileNames);
+    void TagSpread_Click(object sender, RoutedEventArgs e) => ShowTagSuggest(TagSuggestWindow.Mode.Spread);
+
+    void ShowTagSuggest(TagSuggestWindow.Mode mode)
+    {
+        if (_library == null) { Osd("Open a folder first"); return; }
+        new TagSuggestWindow(_library, mode) { Owner = this }.ShowDialog();
+        UpdateInfo();
+        Playlist.Rebuild();
+    }
 }

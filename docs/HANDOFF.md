@@ -238,7 +238,16 @@ Done and verified in the app unless marked otherwise:
   `TagAiWindow`): tags without a category (or all, by checkbox) go to the AI in batches of 40 with up to 2 example file names each;
   categories come from the existing ones (else Actor/Character/Series/Studio/Genre/Keyword), plus "Unknown" which is left out.
   Rows: tick + editable category; Apply ticked writes `Settings.TagCategories` once; Undo restores the categories before the last Apply.
-  Blocked/failed batches keep their tags as they were and are counted in the status line. Planned next AI uses: file name → tag
+  Blocked/failed batches keep their tags as they were and are counted in the status line.
+  **Suggest tags from file names** / **Spread names within folders** (Tags menu; `TagSuggestWindow`, modes FileNames / Spread):
+  file names that look random are skipped without asking the AI (`Meaningless`: hex/mixed-case hash tokens, GUIDs, digits or dates only,
+  VID_/IMG_/screen recording names, under 3 letters). Existing tags written in a name as whole words are ticked; the AI (provider of
+  "tags") reads performers, characters, titles, studios and codes from the rest, and only names whose letters/digits really occur in the
+  file name are kept (no guesses); `TagCleanup.Clean` maps them to existing spellings; new tags start unticked and get the AI's category
+  on Add. Spread (rules, no AI): in a folder (not the root, a tier folder or the hold folder) where files carry exactly one tag of a name
+  category (actor/artist/creator/model/performer/channel), files with none of that category are offered it; folders with several names are
+  skipped. Add goes through `Library.AddFolderTags(chosen, what)` = one undo step (u). Sean (2026-12-15): no watermark/OCR reading, no
+  guessing creator names, no face recognition. Planned next AI uses: file name → tag
   suggestions, subtitles (Whisper JA, then JA→KO and JA→EN separately), natural-language search into collections.
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`; ThePornDB was removed in Dec 2026, it never worked): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text

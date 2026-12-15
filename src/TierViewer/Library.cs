@@ -652,7 +652,7 @@ public sealed partial class Library
     }
 
     /// <summary>Add the chosen folder-name tags (one undo step).</summary>
-    public void AddFolderTags(IEnumerable<FolderTag> chosen)
+    public void AddFolderTags(IEnumerable<FolderTag> chosen, string what = "Folder names to tags")
     {
         var prevs = new Dictionary<string, Entry?>();
         int added = 0;
@@ -669,10 +669,10 @@ public sealed partial class Library
                 added++;
             }
         if (added == 0) { Say("No tags to add"); return; }
-        PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>()) { What = "Folder names to tags" });
+        PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>()) { What = what });
         Save();
         foreach (var item in Items) Refresh(item);
-        Say($"Added {added} folder-name tags (u undoes)");
+        Say($"{what}: added {added} tags (u undoes)");
         RaiseChanged();
     }
 

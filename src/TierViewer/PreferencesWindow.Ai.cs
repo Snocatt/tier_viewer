@@ -13,7 +13,7 @@ public sealed partial class PreferencesWindow
     readonly ComboBox _aiModel = new() { Width = 300, IsEditable = true };
     readonly PasswordBox _aiKey = new() { Width = 300 };
     readonly TextBlock _aiStatus = new() { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
-    readonly List<(string Feature, ComboBox Box)> _aiFeatureBoxes = new();
+    readonly List<(string Feature, ComboBox Box, TextBox Model)> _aiFeatureBoxes = new();
     FrameworkElement? _aiUrlRow, _aiKeyRow;
     // Edits per provider, kept while switching providers; saved on Save.
     readonly Dictionary<string, (string Url, string Model, string? Key)> _aiEdits = new();
@@ -57,8 +57,9 @@ public sealed partial class PreferencesWindow
             foreach (var p in Ai.Providers) box.Items.Add(p.Name);
             var own = Settings.Current.AiFeatures.GetValueOrDefault(key);
             box.SelectedIndex = string.IsNullOrEmpty(own) ? 0 : 1 + Math.Max(0, Array.FindIndex(Ai.Providers, p => p.Id == own));
-            _aiFeatureBoxes.Add((key, box));
-            body.Children.Add(Row(label, box, null));
+            var model = new TextBox { Width = 160, Margin = new Thickness(8, 0, 0, 0), Text = Settings.Current.AiFeatureModels.GetValueOrDefault(key) ?? "", ToolTip = "Model for this feature only (empty = the provider's model), e.g. gemma4:26b" };
+            _aiFeatureBoxes.Add((key, box, model));
+            body.Children.Add(Row(label, new StackPanel { Orientation = Orientation.Horizontal, Children = { box, model } }, null));
         }
 
         _aiProvider.SelectionChanged += async (_, _) => { KeepAiEdits(); ShowAiProvider(); await LoadModels(false); };
@@ -178,8 +179,9 @@ public sealed partial class PreferencesWindow
         }
         catch (Exception ex) { _error.Text = ex.Message; return false; }
         s.AiProvider = AiSelected;
-        foreach (var (feature, box) in _aiFeatureBoxes)
+        foreach (var (feature, box, model) in _aiFeatureBoxes)
         {
+            if (model.Text.Trim() == "") s.AiFeatureModels.Remove(feature); else s.AiFeatureModels[feature] = model.Text.Trim();
             if (box.SelectedIndex <= 0) s.AiFeatures.Remove(feature);
             else s.AiFeatures[feature] = Ai.Providers[box.SelectedIndex - 1].Id;
         }

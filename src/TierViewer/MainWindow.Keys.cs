@@ -80,6 +80,7 @@ public partial class MainWindow
         {
             _mpv = new Mpv(VideoPanel.Handle);
             OnlineTools.UpdateInBackground();
+            ApplySubtitleLanguage();
             _mpv.FileEnded += () => Dispatcher.BeginInvoke(Advance);
             _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() =>
             {

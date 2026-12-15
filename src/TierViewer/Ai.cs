@@ -36,6 +36,7 @@ public static class Ai
     public static readonly (string Key, string Label)[] Features =
     {
         ("tags", "Tag categories"),
+        ("subtitles", "Subtitle translation"),
     };
 
     public static AiProviderInfo Info(string? id) => Providers.FirstOrDefault(p => p.Id == id) ?? Providers[0];
@@ -60,7 +61,8 @@ public static class Ai
     }
 
     /// <summary>The client for a feature, or null when AI is off for it.</summary>
-    public static AiClient? For(string feature) => Client(ProviderFor(feature), null, null);
+    public static AiClient? For(string feature) =>
+        Client(ProviderFor(feature), null, Settings.Current.AiFeatureModels.GetValueOrDefault(feature));
 
     public static AiClient? Client(string provider, string? url, string? model)
     {

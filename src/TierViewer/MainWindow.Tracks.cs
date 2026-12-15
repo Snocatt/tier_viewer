@@ -142,6 +142,7 @@ public partial class MainWindow
         subs.Items.Add(Item("Next subtitle track", () => RunCommand("sub:next"), key: "sub:next"));
         subs.Items.Add(Item("Show subtitles", () => RunCommand("sub:toggle"), _mpv?.GetString("sub-visibility") != "no", key: "sub:toggle"));
         subs.Items.Add(Item("Load a subtitle file…", LoadSubtitle, enabled: _current != null));
+        AddAiSubtitleItems(subs);
         menu.Items.Add(subs);
         menu.Items.Add(new Separator());
         AddPictureItems(menu.Items);

@@ -55,11 +55,14 @@ public sealed class TagManagerWindow : Window
         actions.Children.Add(_note);
         var wizard = new Button { Content = "Clean-up wizard…", Padding = new Thickness(10, 1, 10, 1), ToolTip = "Groups of similar tags to merge in one go" };
         wizard.Click += (_, _) => { new TagCleanupWindow(_library) { Owner = this }.ShowDialog(); Fill(); };
+        var ai = new Button { Content = "Sort with AI…", Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Let AI suggest categories for tags without one" };
+        ai.Click += (_, _) => { new TagAiWindow(_library) { Owner = this }.ShowDialog(); Fill(); };
+        DockPanel.SetDock(ai, Dock.Right);
         DockPanel.SetDock(wizard, Dock.Right);
         actions.Children.Add(new DockPanel
         {
             Margin = new Thickness(0, 12, 0, 4), LastChildFill = true,
-            Children = { wizard, new TextBlock { Text = "Look-alike tags", Foreground = _muted, VerticalAlignment = VerticalAlignment.Bottom } },
+            Children = { wizard, ai, new TextBlock { Text = "Look-alike tags", Foreground = _muted, VerticalAlignment = VerticalAlignment.Bottom } },
         });
         actions.Children.Add(new ScrollViewer { Content = _suggestions, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 10, 14, 14) };

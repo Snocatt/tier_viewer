@@ -56,6 +56,13 @@ public sealed class Settings
     public string Rule34ApiKey { get; set; } = "";
     /// <summary>StashDB API key for tag search (Western scenes).</summary>
     public string StashDbKey { get; set; } = "";
+    /// <summary>Default AI provider (<see cref="Ai.Providers"/> id; "none" = AI off). API keys live in the Credential Manager.</summary>
+    public string AiProvider { get; set; } = Ai.None;
+    /// <summary>Per provider: chosen model and server address (empty = the provider's default).</summary>
+    public Dictionary<string, string> AiModels { get; set; } = new();
+    public Dictionary<string, string> AiUrls { get; set; } = new();
+    /// <summary>Per feature (<see cref="Ai.Features"/>): its own provider; missing or empty = the default provider.</summary>
+    public Dictionary<string, string> AiFeatures { get; set; } = new();
     /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 online video.</summary>
     public int TagSearchPick { get; set; }
     /// <summary>Old name of <see cref="TagSearchPick"/>, read once from older settings files (ThePornDB was 6, online video 7). Never written.</summary>

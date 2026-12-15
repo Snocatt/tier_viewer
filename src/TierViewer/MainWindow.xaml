@@ -130,6 +130,7 @@
                         <Separator />
                         <MenuItem Header="Manage tags…" Click="TagManager_Click" />
                         <MenuItem Header="Clean up similar tags…" Click="TagCleanup_Click" />
+                        <MenuItem Header="Sort tags into categories with AI…" Click="TagAi_Click" />
                         <MenuItem Header="Folder names to tags..." InputGestureText="I" Tag="key:import" Click="ImportTags_Click" />
                     </MenuItem>
                     <MenuItem Header="_Streaming">

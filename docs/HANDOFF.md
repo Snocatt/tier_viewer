@@ -226,6 +226,20 @@ Done and verified in the app unless marked otherwise:
   Shift+1–9 or double-click keep that name, F2 type a name, N not the same, A tick all, Enter merge all ticked, Ctrl+Z/u undo.
   Merges go through `ReplaceTags` (aliases in TagRenames); unticked tags of a merged group are remembered as different.
   Undo restores the library entries, `CentralDb.SaveTagState/RestoreTagState`, IgnoredMerges and tag colours/categories.
+  **AI** (`Ai.cs`, `PreferencesWindow.Ai.cs`; 2026-12-15): Preferences › AI picks the default provider (`Settings.AiProvider`: none
+  (default) / ollama / gemini / grok / openai = any OpenAI-compatible server), server address and model per provider (`AiUrls`, `AiModels`;
+  ↻ loads the list from Ollama `/api/tags` or `/models`), Test connection, and a provider per feature (`AiFeatures`, `Ai.Features`;
+  only "tags" so far). API keys go to the Windows Credential Manager (`Secrets`, target `TierPlayer:ai:<provider>`), never settings.json.
+  Badges: Ollama no limits, Grok mostly allowed, Gemini may block, OpenAI/Claude often refuse. `OllamaClient` uses `/api/chat` with a
+  JSON-schema `format` and `think:false` (gpt-oss: "low"); `OpenAiClient` sends `response_format` json_schema and retries without it on 400.
+  `AiReply.Blocked` = content_filter / refusal / empty answer. Default Ollama model `gemma4:12b` (picked 2026-12-15 on Sean's RTX 5080
+  16 GB: best JA→KO of qwen3:14b, gpt-oss:20b, qwen3.5:9b, qwen3.5-abliterated:9b; none refused adult lines; gemma4:26b MoE is a little
+  better and fast but fills the 16 GB). **Sort tags into categories with AI** (Tags menu, or "Sort with AI…" in Manage Tags;
+  `TagAiWindow`): tags without a category (or all, by checkbox) go to the AI in batches of 40 with up to 2 example file names each;
+  categories come from the existing ones (else Actor/Character/Series/Studio/Genre/Keyword), plus "Unknown" which is left out.
+  Rows: tick + editable category; Apply ticked writes `Settings.TagCategories` once; Undo restores the categories before the last Apply.
+  Blocked/failed batches keep their tags as they were and are counted in the status line. Planned next AI uses: file name → tag
+  suggestions, subtitles (Whisper JA, then JA→KO and JA→EN separately), natural-language search into collections.
   StashDB (`StashDbProvider`, GraphQL, header `ApiKey`; ThePornDB was removed in Dec 2026, it never worked): the file's OSHASH
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text
   (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet.

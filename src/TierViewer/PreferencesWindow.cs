@@ -11,7 +11,7 @@ namespace TierViewer;
 /// Preferences: playback, tiers and tags, shortcuts. Changes apply on Save.
 /// App-wide values go to <see cref="Settings"/>.
 /// </summary>
-public sealed class PreferencesWindow : Window
+public sealed partial class PreferencesWindow : Window
 {
     readonly Library? _library;
     readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
@@ -111,6 +111,8 @@ public sealed class PreferencesWindow : Window
         body.Children.Add(Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key)."));
         body.Children.Add(Row("StashDB API key", _stashKey, null));
 
+        BuildAi(body);
+
         body.Children.Add(Heading("Streaming"));
         foreach (var q in QualityChoices) _quality.Items.Add(MainWindow.QualityLabel(q));
         _quality.SelectedIndex = Math.Max(0, Array.IndexOf(QualityChoices, Settings.Current.StreamQuality));
@@ -198,7 +200,7 @@ public sealed class PreferencesWindow : Window
         }
 
         var s = Settings.Current;
-        if (!SaveTiers(s)) return;
+        if (!SaveTiers(s) || !SaveAi(s)) return;
         s.SeekStep = seek;
         s.SeekStepLong = seekLong;
         s.SeekStepHuge = seekHuge;

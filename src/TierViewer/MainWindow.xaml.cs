@@ -103,6 +103,21 @@ public partial class MainWindow : Window
         {
             if (e.Button == WinForms.MouseButtons.Left) RunCommand("fullscreen");
         };
+        // Drag on the video (not fullscreen): move the whole window, like dragging the title bar.
+        // Starts only after the mouse moves past the system drag distance, so clicks and double-clicks still work.
+        System.Drawing.Point? pressAt = null;
+        VideoPanel.MouseDown += (_, e) => pressAt = e.Button == WinForms.MouseButtons.Left && e.Clicks == 1 ? e.Location : null;
+        VideoPanel.MouseUp += (_, _) => pressAt = null;
+        VideoPanel.MouseMove += (_, e) =>
+        {
+            if (pressAt is not { } p0 || e.Button != WinForms.MouseButtons.Left || _fullscreen) return;
+            var d = WinForms.SystemInformation.DragSize;
+            if (Math.Abs(e.X - p0.X) < d.Width && Math.Abs(e.Y - p0.Y) < d.Height) return;
+            pressAt = null;
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            WindowDrag.ReleaseCapture();
+            WindowDrag.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, (IntPtr)2 /* HTCAPTION */, IntPtr.Zero);
+        };
         // Wheel over the video: volume. Wheel messages go to the focused window, not the one under
         // the mouse, so catch them on the thread's message queue.
         System.Windows.Interop.ComponentDispatcher.ThreadFilterMessage += (ref System.Windows.Interop.MSG msg, ref bool handled) =>

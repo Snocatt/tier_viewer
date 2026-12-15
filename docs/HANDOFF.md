@@ -113,6 +113,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   - `Keys` (shell hand-off, close, key lookup), `Commands` (`CommandTable`: every command's id, name, menu group, default keys and action, in one place; `RunCommand` runs by id; menus and buttons use `Tag="key:<id>"` + `Command_Click`), `Opening` (open library, fingerprint and
     play-time scans), `Playback` (order, scope, history), `Player` (mpv properties), `Fullscreen`, `Menu`
     (menu, control bar, library actions), `Panel` (attached or separate playlist window).
+  - `MenuBar`: the menu bar, built from `MenuLayout` (command ids, "=Label" overrides, "#HEADING", "@part" built on opening); every menu is rebuilt when it opens. `Menus.Item` (Menus.cs) is the one helper for menu entries.
   - `Filters`: F menu, presets, dashboard launch.
   - `Info`: info area, tag chips (fold at 3 lines).
   - `Modes`: random, repeat, group jumps, tier steps, right Ctrl bridge, quick tag pick.

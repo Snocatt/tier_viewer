@@ -267,6 +267,11 @@ Done and verified in the app unless marked otherwise:
   lowered; "out of memory" from Whisper retries the rest with batch 4, then one by one.
   `SubtitleQueueWindow` (Video › Subtitles › AI subtitle helper): this video / selected / everything shown, languages, Fast or Careful,
   skip videos that have subtitles, time estimate, the list with progress, Pause (Space), Stop (S), Start again (R), Remove (Del), order.
+  `SubtitleTray.cs` (Sean: a tray icon, and it should open the helper, not the player): the worker shows a notification-area icon
+  while it runs (hover = status; double-click = the helper window inside the worker process, `standalone: true`, where videos come from
+  "Files…" / "Folder…" only; menu: helper, pause, open the player, stop everything and quit). It leaves when the list is finished and
+  the helper is closed; with the helper open it stays and starts working again when something is added. The worker changes are seen by
+  Claude's shell only through a private copy of %APPDATA% once it has written a file there: delete that copy to see the real one.
   The player follows the worker with a 2 s timer (`WatchSubtitleWork`): the playing video's work files are loaded and reloaded as they
   grow (`ShowWorkSubtitles`), then swapped for the finished ones; an OSD line says when a video is done.
   Tested 2026-12-15: 50-min and 8-min clips of real Japanese audio through the worker (kill mid-run and resume, pause, stop, KO+EN);

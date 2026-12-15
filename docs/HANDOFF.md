@@ -310,6 +310,12 @@ Done and verified in the app unless marked otherwise:
   (`OsHash`) is looked up first (`findScenesBySceneFingerprints`) and counts as exact; then text
   (`searchScenes{scenes}`). Queries validated against the live schema; not yet run with real keys. TMDB has not been tried with a real key yet.
   **Missing info / batch lookup**: filter word `no:<category>` (no tag in that category, e.g. `no:actor`); F preset "Missing info" = `?|untagged|no:actor`. F › "Look up tags online, one by one…" runs `LookUpTagsBatch` (MainWindow.Info.cs): the tag search opens for each matching file with "n / N" in the title; exact matches add themselves and move on, Esc skips, Stop ends. Local files have no cover/date fields, so gaps are tier and tag categories only.
+  Moans: `SubtitleTranslator.Tidy` shortens held letters and repeated sounds as lines are heard (endless "ああああ" made
+  gemma stop with "token repeat limit reached" and blocked every later line); `IsSound` lines are left out of the
+  translations (`Settings.SubtitleSkipSounds`, helper checkbox, on by default; the Japanese file keeps them); a failed
+  batch is retried line by line, a line that still fails keeps the Japanese, only an unreachable server stops a language.
+  Checked on START-367 (stuck at line 360 before): 518 lines, 466 translated in Korean and English.
+  List right-click "Make AI subtitles" (files, selection, group) and the menu bar progress button are in; menu not clicked in testing.
 - **Online videos** (`OnlineVideo.cs`, `MainWindow.Online.cs`): YouTube / Dailymotion addresses open with Ctrl+L
   (File → Open address), Ctrl+V, a dropped link or a command-line URL. One video is added and played at once (details
   fill in after); a playlist / channel is read with `yt-dlp -J --flat-playlist` and added in one go. With no library

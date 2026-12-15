@@ -1,36 +1,54 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
 namespace TierViewer;
 
 /// <summary>
-/// Help → Keyboard shortcuts: every command by category, with its keys drawn as key caps.
-/// Click a command's keys, then press a key to change it. Changes are saved at once.
+/// Find a command (Tab, Ctrl+P, F1): every command from the command table by menu group, with its keys drawn as
+/// key caps. Type to filter, ↑↓ to pick, Enter to run, F2 (or a click on the keys) to change the key.
+/// A second tab draws the keyboard with what each key does. Changes are saved at once.
 /// </summary>
 public sealed class ShortcutsWindow : Window
 {
     /// <summary>Called after a change was saved, so the main window can bind the new keys.</summary>
     readonly Action _applied;
+    /// <summary>Runs a command by id (null when opened from Preferences: then nothing runs).</summary>
+    readonly Action<string>? _run;
     readonly StackPanel _body = new() { Margin = new Thickness(20, 4, 20, 16) };
+    readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly TextBox _search = new() { Width = 220, VerticalAlignment = VerticalAlignment.Center };
+    readonly ToggleButton _listTab = new() { Content = "Commands", Padding = new Thickness(12, 3, 12, 3) };
+    readonly ToggleButton _mapTab = new() { Content = "Keyboard map", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(6, 0, 0, 0) };
     readonly Dictionary<string, List<string>> _keys = new();
+    readonly List<Hotkeys.Command> _shown = new();
+    int _selected;
+    FrameworkElement? _selectedRow;
     string? _capturing;   // command whose keys are being recorded
     bool _fresh;          // the next key replaces the old ones (then later keys add to them)
 
     static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
 
-    static readonly (string Name, Func<string, bool> Has)[] Categories =
+    /// <summary>Menu groups in menu-bar order, with a Korean word each so Korean searches find them too.</summary>
+    static readonly (string Group, string Korean)[] GroupOrder =
     {
-        ("Playback", id => id is "pause" or "fullscreen" or "exitfs" or "skim" || id.StartsWith("seek:") ||
-                           id.StartsWith("volume:") || id.StartsWith("speed:") || id.StartsWith("frame:")),
-        ("Moving around", id => id is "next" or "prev" or "group:first" or "group:last" or "random" or "repeat" or "unrated"),
-        ("Rating", id => id.StartsWith("rate:")),
-        ("Tags and moments", id => id.StartsWith("tag:") || id is "addtag" or "tagpick" or "moment" or "moment:remove"),
-        ("List", id => id is "selectall" or "search" or "view" or "filters" or "remove" or "trash"),
-        ("Edit", id => id is "undo" or "redo" or "history"),
-        ("Tools", _ => true),
+        (MainWindow.Groups.File, "파일 열기"), (MainWindow.Groups.Edit, "편집"), (MainWindow.Groups.Playback, "재생"),
+        (MainWindow.Groups.Audio, "소리 오디오"), (MainWindow.Groups.Video, "화면 비디오"), (MainWindow.Groups.Subtitles, "자막"),
+        (MainWindow.Groups.View, "보기"), (MainWindow.Groups.Rate, "평가 티어"), (MainWindow.Groups.Tag, "태그"),
+        (MainWindow.Groups.Organize, "정리"), (MainWindow.Groups.Enjoy, "즐기기"), (MainWindow.Groups.Help, "도움말"),
+    };
+
+    /// <summary>The colour of a group's stage on the keyboard map: watch (the player menus), rate, tag, organize, enjoy.</summary>
+    static Brush StageBrush(string group) => group switch
+    {
+        MainWindow.Groups.Rate => Res("AccentBrush"),
+        MainWindow.Groups.Tag => new SolidColorBrush(Color.FromRgb(0x3F, 0xB8, 0xAF)),
+        MainWindow.Groups.Organize => new SolidColorBrush(Color.FromRgb(0x9B, 0x7F, 0xD4)),
+        MainWindow.Groups.Enjoy => new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x5F)),
+        MainWindow.Groups.Help or MainWindow.Groups.File or MainWindow.Groups.Edit => Res("MutedBrush"),
+        _ => new SolidColorBrush(Color.FromRgb(0x5B, 0x9B, 0xD5)),
     };
 
     /// <summary>Mouse and list actions that aren't rebindable, shown for reference.</summary>
@@ -45,11 +63,12 @@ public sealed class ShortcutsWindow : Window
         ("Menu for a file, a selection, a group or the list", new[] { "Right-click" }),
     };
 
-    public ShortcutsWindow(Action applied)
+    public ShortcutsWindow(Action applied, Action<string>? run = null)
     {
         _applied = applied;
-        Title = "Keyboard shortcuts";
-        Width = 760;
+        _run = run;
+        Title = run != null ? "Find a command" : "Keyboard shortcuts";
+        Width = 900;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "Shortcuts");
@@ -60,9 +79,9 @@ public sealed class ShortcutsWindow : Window
 
         foreach (var c in Hotkeys.All()) _keys[c.Id] = Hotkeys.KeysFor(c).ToList();
 
-        // Header: title, hint, search.
+        // Header: title, hint, search, tabs.
         var header = new DockPanel { Margin = new Thickness(20, 16, 20, 8) };
-        var searchBox = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        var searchBox = new Grid { VerticalAlignment = VerticalAlignment.Top };
         var hint = new TextBlock
         {
             Text = "Search commands or keys", Foreground = Res("MutedBrush"), IsHitTestVisible = false,
@@ -73,21 +92,26 @@ public sealed class ShortcutsWindow : Window
         _search.TextChanged += (_, _) =>
         {
             hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Build();
+            _selected = 0;
+            ShowTab(map: false);
         };
         DockPanel.SetDock(searchBox, Dock.Right);
         header.Children.Add(searchBox);
+        _listTab.Click += (_, _) => ShowTab(map: false);
+        _mapTab.Click += (_, _) => ShowTab(map: true);
         header.Children.Add(new StackPanel
         {
             Children =
             {
-                new TextBlock { Text = "Keyboard shortcuts", FontSize = 20, FontWeight = FontWeights.SemiBold },
+                new TextBlock { Text = Title, FontSize = 20, FontWeight = FontWeights.SemiBold },
                 new TextBlock
                 {
-                    Text = "Click a command's keys, then press the new key. Press more keys to add them (up to three). " +
-                           "Backspace clears, Esc cancels. Changes are saved at once.",
-                    Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 16, 0),
+                    Text = (run != null ? "Type to filter, ↑↓ to pick, Enter to run. " : "") +
+                           "To change a key, press F2 or click the keys, then press the new key. Press more keys to add them " +
+                           "(up to three). Backspace clears, Esc cancels. Changes are saved at once.",
+                    Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 16, 8),
                 },
+                new StackPanel { Orientation = Orientation.Horizontal, Children = { _listTab, _mapTab } },
             },
         });
 
@@ -105,18 +129,38 @@ public sealed class ShortcutsWindow : Window
         var footer = new DockPanel { Margin = new Thickness(20, 10, 20, 14) };
         DockPanel.SetDock(close, Dock.Right);
         footer.Children.Add(close);
-        footer.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { restore } });
+        footer.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                restore,
+                new TextBlock
+                {
+                    Text = run != null ? "↑↓ move   Enter run   F2 change the key   Esc close" : "↑↓ move   F2 change the key   Esc close",
+                    Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
+                },
+            },
+        });
 
         var root = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(header);
         root.Children.Add(footer);
-        root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        _scroll.Content = _body;
+        root.Children.Add(_scroll);
         Content = root;
 
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) => _search.Focus();
+        ShowTab(map: false);
+    }
+
+    void ShowTab(bool map)
+    {
+        _listTab.IsChecked = !map;
+        _mapTab.IsChecked = map;
         Build();
     }
 
@@ -125,22 +169,29 @@ public sealed class ShortcutsWindow : Window
     void Build()
     {
         _body.Children.Clear();
+        _selectedRow = null;
+        if (_capturing == null && IsLoaded && !_search.IsKeyboardFocused) _search.Focus();
+        if (_mapTab.IsChecked == true) { BuildMap(); return; }
         var filter = _search.Text.Trim();
-        bool Match(string name, IEnumerable<string> keys) => filter.Length == 0 ||
-            name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-            keys.Any(k => Hotkeys.Display(k).Contains(filter, StringComparison.OrdinalIgnoreCase));
+        bool Match(string text, IEnumerable<string> keys) => filter.Length == 0 ||
+            text.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+            keys.Any(k => Hotkeys.Display(k).Equals(filter, StringComparison.OrdinalIgnoreCase));
 
         var clashes = Clashes();
-        var left = Hotkeys.All();
-        foreach (var (name, has) in Categories)
+        var all = Hotkeys.All();
+        _shown.Clear();
+        foreach (var (group, korean) in GroupOrder)
         {
-            var mine = left.Where(c => has(c.Id)).ToList();
-            left = left.Except(mine).ToList();
-            var shown = mine.Where(c => Match(c.Name, _keys[c.Id])).ToList();
+            var shown = all.Where(c => c.Group == group && Match($"{c.Name} {c.Id} {group} {korean}", _keys[c.Id])).ToList();
             if (shown.Count == 0) continue;
-            var card = Section(name);
-            foreach (var c in shown) card.Children.Add(CommandRow(c, clashes));
+            var card = Section(group);
+            foreach (var c in shown)
+            {
+                _shown.Add(c);
+                card.Children.Add(CommandRow(c, clashes, _shown.Count - 1));
+            }
         }
+        if (_selected >= _shown.Count) _selected = Math.Max(0, _shown.Count - 1);
 
         var fixedRows = Fixed.Where(f => Match(f.What, f.Keys)).ToList();
         if (fixedRows.Count > 0)
@@ -150,6 +201,7 @@ public sealed class ShortcutsWindow : Window
         }
         if (_body.Children.Count == 0)
             _body.Children.Add(new TextBlock { Text = "No command or key matches the search.", Foreground = Res("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
+        if (_selectedRow is { } row) Dispatcher.BeginInvoke(() => row.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     StackPanel Section(string title)
@@ -168,7 +220,7 @@ public sealed class ShortcutsWindow : Window
         return rows;
     }
 
-    FrameworkElement CommandRow(Hotkeys.Command c, Dictionary<string, List<string>> clashes)
+    FrameworkElement CommandRow(Hotkeys.Command c, Dictionary<string, List<string>> clashes, int index)
     {
         // Quick-tag keys come from the tag settings, so they are changed in Preferences.
         bool editable = !c.Id.StartsWith("tag:");
@@ -194,7 +246,7 @@ public sealed class ShortcutsWindow : Window
         {
             keyBox.MouseEnter += (_, _) => { if (_capturing != c.Id) keyBox.BorderBrush = Res("BorderBrush"); };
             keyBox.MouseLeave += (_, _) => { if (_capturing != c.Id) keyBox.BorderBrush = Brushes.Transparent; };
-            keyBox.MouseLeftButtonDown += (_, e) => { StartCapture(c.Id); e.Handled = true; };
+            keyBox.MouseLeftButtonDown += (_, e) => { _selected = index; StartCapture(c.Id); e.Handled = true; };
         }
 
         Button? reset = null;
@@ -202,13 +254,93 @@ public sealed class ShortcutsWindow : Window
         {
             reset = new Button
             {
-                Content = "", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 11,
+                Content = "", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 11,
                 Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "Back to the default: " + (c.DefaultKeys.Length == 0 ? "none" : string.Join(", ", c.DefaultKeys.Select(Hotkeys.Display))),
             };
             reset.Click += (_, _) => { _keys[c.Id] = c.DefaultKeys.ToList(); Save(); };
         }
-        return Row(c.Name, keyBox, reset, !keys.SequenceEqual(c.DefaultKeys));
+        var row = Row(c.Name, keyBox, reset, !keys.SequenceEqual(c.DefaultKeys));
+        if (index == _selected) { ((Panel)row).Background = Res("AccentSoftBrush"); _selectedRow = row; }
+        // Click picks the row; a double-click runs it.
+        row.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount == 2 && _run != null) { RunSelected(); return; }
+            _selected = index;
+            Build();
+        };
+        return row;
+    }
+
+    void RunSelected()
+    {
+        if (_run == null || _selected >= _shown.Count) return;
+        var id = _shown[_selected].Id;
+        Close();
+        _run(id);
+    }
+
+    // ---------------- keyboard map ----------------
+
+    static readonly string[] MapRows = { "`1234567890-=", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./" };
+    const string Shifted = "~!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>?";
+
+    /// <summary>The keyboard, drawn from the current keys: the big line is the key alone, the small one with Shift.</summary>
+    void BuildMap()
+    {
+        var byKey = new Dictionary<string, Hotkeys.Command>(StringComparer.Ordinal);
+        foreach (var c in Hotkeys.All())
+            foreach (var k in _keys[c.Id]) byKey.TryAdd(k, c);
+        var plain = string.Concat(MapRows);
+
+        _body.Children.Add(new TextBlock
+        {
+            Text = "Each key: what it does alone, and below it, with Shift. Dim keys are free. Hover for the full name.",
+            Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 10, 0, 10),
+        });
+        int row = 0;
+        foreach (var line in MapRows)
+        {
+            var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(row * 18, 0, 0, 4) };
+            foreach (var ch in line)
+            {
+                var key = ch.ToString();
+                var shiftChar = Shifted[plain.IndexOf(ch)].ToString();
+                byKey.TryGetValue(key, out var alone);
+                var withShift = byKey.GetValueOrDefault(char.IsDigit(ch) ? "Shift+" + key : shiftChar);
+                panel.Children.Add(MapKey(key, alone, withShift));
+            }
+            _body.Children.Add(panel);
+            row++;
+        }
+
+        var legend = new WrapPanel { Margin = new Thickness(2, 12, 0, 0) };
+        foreach (var (label, group) in new[] { ("Watch", MainWindow.Groups.Playback), ("Rate", MainWindow.Groups.Rate),
+                     ("Tag", MainWindow.Groups.Tag), ("Organize", MainWindow.Groups.Organize), ("Enjoy", MainWindow.Groups.Enjoy),
+                     ("Common", MainWindow.Groups.Help) })
+            legend.Children.Add(new TextBlock { Text = "■ " + label, Foreground = StageBrush(group), Margin = new Thickness(0, 0, 16, 0) });
+        _body.Children.Add(legend);
+    }
+
+    FrameworkElement MapKey(string key, Hotkeys.Command? alone, Hotkeys.Command? withShift)
+    {
+        static string Short(Hotkeys.Command? c) => c?.Name ?? "";
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = key.ToUpperInvariant(), FontSize = 11, Foreground = Res("MutedBrush") });
+        stack.Children.Add(new TextBlock { Text = Short(alone), FontSize = 10, TextTrimming = TextTrimming.CharacterEllipsis,
+                                           Foreground = alone != null ? StageBrush(alone.Group) : Res("MutedBrush") });
+        stack.Children.Add(new TextBlock { Text = Short(withShift), FontSize = 9, TextTrimming = TextTrimming.CharacterEllipsis,
+                                           Foreground = withShift != null ? StageBrush(withShift.Group) : Res("MutedBrush") });
+        var tip = string.Join("\n", new[] { alone != null ? $"{key}: {alone.Name}" : null,
+                                            withShift != null ? $"Shift+{key}: {withShift.Name}" : null }.Where(t => t != null));
+        return new Border
+        {
+            Width = 62, Height = 52, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(4, 2, 3, 2), CornerRadius = new CornerRadius(5),
+            Background = Res("CardBrush"), BorderThickness = new Thickness(1),
+            BorderBrush = alone == null && withShift == null
+                ? new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)) : Res("BorderBrush"),
+            Child = stack, ToolTip = tip.Length > 0 ? tip : "Free",
+        };
     }
 
     FrameworkElement Row(string name, FrameworkElement keys, Button? reset, bool changed)
@@ -277,8 +409,15 @@ public sealed class ShortcutsWindow : Window
 
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_capturing == null) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (_capturing == null)
+        {
+            if (_mapTab.IsChecked == true || _shown.Count == 0) return;
+            if (key is Key.Up or Key.Down) { _selected = Math.Clamp(_selected + (key == Key.Up ? -1 : 1), 0, _shown.Count - 1); Build(); e.Handled = true; }
+            else if (key == Key.Enter) { RunSelected(); e.Handled = true; }
+            else if (key == Key.F2 && !_shown[_selected].Id.StartsWith("tag:")) { StartCapture(_shown[_selected].Id); e.Handled = true; }
+            return;
+        }
         e.Handled = true;
         if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None) { _capturing = null; Build(); return; }
         var list = _keys[_capturing];

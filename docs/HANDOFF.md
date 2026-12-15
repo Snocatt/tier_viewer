@@ -360,6 +360,7 @@ Done and verified in the app unless marked otherwise:
 - **Tags and marks**: t tag · Num / quick tag · c/Num* mark a moment · C remove a moment.
 - **Edit**: u undo · Ctrl+Y redo · Del remove from the list · Shift+Del Recycle Bin.
 - **Online**: Ctrl+L open address · Ctrl+V open the address on the clipboard.
+- **Find a command**: Tab / Ctrl+P / F1 (`ShortcutsWindow`: search, Enter runs, F2 changes the key, Keyboard map tab).
 - **Tools**: i Insight home · T tournament · F filters · D dashboard · R reorganize folders · I folder tags · v view ·
   / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 

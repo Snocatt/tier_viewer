@@ -121,6 +121,7 @@ public partial class MainWindow
         Cmd("streaming", "Streaming Center…", Groups.File, Ks("V"), w => w.OpenCenter()),
         Cmd("reset", "Reset player settings", Groups.Playback, Ks("Ctrl+r"), w => w.ResetSettings()),
         Cmd("prefs", "Preferences…", Groups.File, Ks("Ctrl+,"), w => w.OpenPreferences()),
+        Cmd("finder", "Find a command…", Groups.Help, Ks("TAB", "Ctrl+p"), w => w.ShowShortcuts()),
         Cmd("shortcuts", "Keyboard shortcuts…", Groups.Help, Ks("F1"), w => w.ShowShortcuts()),
         // Menu commands without a default key (any can be given one in Preferences).
         Cmd("openfiles", "Open files…", Groups.File, Ks(), w => w.OpenFiles()),

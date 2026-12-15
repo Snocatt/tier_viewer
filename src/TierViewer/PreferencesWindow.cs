@@ -161,7 +161,7 @@ public sealed partial class PreferencesWindow : Window
         body.Children.Add(defaultStatus);
 
         body.Children.Add(Heading("Shortcuts"));
-        body.Children.Add(Note("Every shortcut, by category, with search. Changes there are saved at once."));
+        body.Children.Add(Note("Every command with its keys, a search and a keyboard map. Changes there are saved at once."));
         var openKeys = new Button { Content = "Keyboard shortcuts…   (F1)", HorizontalAlignment = HorizontalAlignment.Left };
         openKeys.Click += (_, _) => new ShortcutsWindow(() => ShortcutsChanged = true) { Owner = this }.ShowDialog();
         body.Children.Add(openKeys);

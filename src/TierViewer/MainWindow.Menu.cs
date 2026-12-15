@@ -63,10 +63,10 @@ public partial class MainWindow
         try { _mpv?.Command("cycle", property); } catch (InvalidOperationException) { }
     }
 
-    /// <summary>Help → Keyboard shortcuts (F1): see and change every shortcut; changes apply at once.</summary>
+    /// <summary>Find a command (Tab, Ctrl+P, F1): search, run, and change keys; changes apply at once.</summary>
     void ShowShortcuts()
     {
-        new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }) { Owner = this }.ShowDialog();
+        new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }, id => RunCommand(id)) { Owner = this }.ShowDialog();
     }
 
     void OpenGuide()

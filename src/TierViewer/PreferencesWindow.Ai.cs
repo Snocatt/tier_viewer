@@ -19,37 +19,38 @@ public sealed partial class PreferencesWindow
     readonly Dictionary<string, (string Url, string Model, string? Key)> _aiEdits = new();
     string _aiShown = Ai.None;
 
-    void BuildAi(StackPanel body)
+    StackPanel BuildAi()
     {
-        body.Children.Add(Heading("AI"));
-        body.Children.Add(Note("Optional. AI sorts tags into categories (more uses will follow). Ollama runs models on this PC, " +
+        var body = new StackPanel();
+        body.Children.Add(Section("Provider"));
+        body.Children.Add(Ui.Note("Optional. AI sorts tags into categories and translates subtitles. Ollama runs models on this PC, " +
             "free and with no content limits: install it from ollama.com, then run  ollama pull gemma4:12b  (needs about 8 GB of graphics memory)."));
         foreach (var p in Ai.Providers) _aiProvider.Items.Add(p.Name);
         _aiProvider.SelectedIndex = Math.Max(0, Array.FindIndex(Ai.Providers, p => p.Id == Settings.Current.AiProvider));
-        body.Children.Add(Row("Provider", _aiProvider, null));
-        body.Children.Add(_aiBadge);
-        _aiUrlRow = Row("Server address", _aiUrl, null);
-        body.Children.Add(_aiUrlRow);
+        body.Children.Add(Ui.Row("Provider", _aiProvider));
+        body.Children.Add(new Border { Child = _aiBadge }); // wrapped: the search shows and hides the wrapper, the provider choice the row
+        _aiUrlRow = Ui.Row("Server address", _aiUrl);
+        body.Children.Add(new Border { Child = _aiUrlRow });
         var refresh = new Button { Content = "↻", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(8, 0, 8, 0), ToolTip = "Load the server's model list" };
         refresh.Click += async (_, _) => await LoadModels(true);
-        var modelRow = Row("Model", _aiModel, null);
+        var modelRow = Ui.Row("Model", _aiModel);
         modelRow.Children.Add(refresh);
         body.Children.Add(modelRow);
         var keyRow = new StackPanel();
-        keyRow.Children.Add(Row("API key", _aiKey, null));
+        keyRow.Children.Add(Ui.Row("API key", _aiKey));
         keyRow.Children.Add(new TextBlock
         {
             Text = "Kept in the Windows Credential Manager, not in the settings file.", Margin = new Thickness(170, 0, 0, 0),
-            Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
+            Foreground = Ui.MutedBrush,
         });
         _aiKeyRow = keyRow;
-        body.Children.Add(keyRow);
+        body.Children.Add(new Border { Child = keyRow });
         var test = new Button { Content = "Test connection", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         test.Click += async (_, _) => await TestAi();
         body.Children.Add(test);
         body.Children.Add(_aiStatus);
 
-        body.Children.Add(Muted("Provider per feature", top: 10));
+        body.Children.Add(Section("Provider per feature"));
         foreach (var (key, label) in Ai.Features)
         {
             var box = new ComboBox { Width = 220 };
@@ -59,12 +60,14 @@ public sealed partial class PreferencesWindow
             box.SelectedIndex = string.IsNullOrEmpty(own) ? 0 : 1 + Math.Max(0, Array.FindIndex(Ai.Providers, p => p.Id == own));
             var model = new TextBox { Width = 160, Margin = new Thickness(8, 0, 0, 0), Text = Settings.Current.AiFeatureModels.GetValueOrDefault(key) ?? "", ToolTip = "Model for this feature only (empty = the provider's model), e.g. gemma4:26b" };
             _aiFeatureBoxes.Add((key, box, model));
-            body.Children.Add(Row(label, new StackPanel { Orientation = Orientation.Horizontal, Children = { box, model } }, null));
+            body.Children.Add(Ui.Row(label, new StackPanel { Orientation = Orientation.Horizontal, Children = { box, model } }));
         }
 
         _aiProvider.SelectionChanged += async (_, _) => { KeepAiEdits(); ShowAiProvider(); await LoadModels(false); };
         ShowAiProvider();
         Loaded += async (_, _) => await LoadModels(false);
+        body.Children.Add(Related(Cmd("Sort tags into categories with AI…", "tagai"), ("AI subtitle settings ›", () => ShowPage("Subtitles"))));
+        return body;
     }
 
     string AiSelected => Ai.Providers[Math.Max(0, _aiProvider.SelectedIndex)].Id;
@@ -130,7 +133,7 @@ public sealed partial class PreferencesWindow
             _aiModel.Items.Clear();
             foreach (var m in models) _aiModel.Items.Add(m);
             _aiModel.Text = keep;
-            _aiStatus.Foreground = (Brush)Application.Current.FindResource("MutedBrush");
+            _aiStatus.Foreground = Ui.MutedBrush;
             _aiStatus.Text = models.Count == 0 ? "Connected, but the server lists no models."
                 : $"Connected: {models.Count} model{(models.Count == 1 ? "" : "s")} available." +
                   (models.Contains(keep) || keep.Length == 0 ? "" : $" \"{keep}\" is not one of them.");
@@ -147,7 +150,7 @@ public sealed partial class PreferencesWindow
     {
         var client = EditedClient();
         if (client == null) { _aiStatus.Text = "AI is off."; return; }
-        _aiStatus.Foreground = (Brush)Application.Current.FindResource("MutedBrush");
+        _aiStatus.Foreground = Ui.MutedBrush;
         _aiStatus.Text = $"Asking {client.Model}… (a local model can take a minute to load the first time)";
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try

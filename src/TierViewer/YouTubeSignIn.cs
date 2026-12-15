@@ -38,8 +38,7 @@ public sealed class YouTubeSignIn : Window
         Width = 520;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _status.Foreground = (Brush)Application.Current.FindResource("MutedBrush");
         _status.Text = "Your password goes to Google only. Tier Player keeps this sign-in on this PC to read your " +
                        "liked videos, Watch later and playlists.";

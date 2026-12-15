@@ -45,8 +45,7 @@ public sealed class FolderReorganizeWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "ReorganizeFolders");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _clean.Foreground = Foreground;
         _run.Click += (_, _) => Run();
         _undo.Click += (_, _) => Undo();

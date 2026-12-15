@@ -30,8 +30,7 @@ public sealed class TrophyRoomWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "TrophyRoom");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
 
         foreach (var i in library.Items)
         {
@@ -87,9 +86,6 @@ public sealed class TrophyRoomWindow : Window
         _body.Content = page switch { Tags => TagsPage(), Moves => MovesPage(), _ => FamePage() };
     }
 
-    TextBlock Heading(string text) => new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) };
-    TextBlock Note(string text) => new() { Text = text, Foreground = _muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
-
     static string TierLabel(string? folder) => folder == null ? "Unrated" : Config.Tiers.FirstOrDefault(t => t.Folder == folder)?.Label ?? folder;
     static int Rank(string? folder) => Config.StarsOf(folder) ?? int.MinValue;
 
@@ -97,9 +93,9 @@ public sealed class TrophyRoomWindow : Window
     {
         var p = new StackPanel();
         var top = Config.Tiers.OrderByDescending(t => t.Stars).FirstOrDefault()?.Label ?? "S";
-        p.Children.Add(Note($"A file gets in by staying in {top} for {Settings.Current.HallOfFameDays} days or by winning a tournament of 4 or more. Once in, it stays."));
+        p.Children.Add(Ui.Note($"A file gets in by staying in {top} for {Settings.Current.HallOfFameDays} days or by winning a tournament of 4 or more. Once in, it stays."));
         var fame = CentralDb.Current.HallOfFame.OrderByDescending(f => f.Value.At).ToList();
-        if (fame.Count == 0) p.Children.Add(Note("Nobody yet. Win a tournament, or keep a favourite in the top tier."));
+        if (fame.Count == 0) p.Children.Add(Ui.Note("Nobody yet. Win a tournament, or keep a favourite in the top tier."));
         foreach (var (id, f) in fame)
         {
             var here = _byId.GetValueOrDefault(id);
@@ -124,7 +120,7 @@ public sealed class TrophyRoomWindow : Window
     UIElement TagsPage()
     {
         var p = new StackPanel();
-        p.Children.Add(Note("The most watched tag in each tag category, by watch time recorded since this feature arrived. The button starts a tournament of that tag's files."));
+        p.Children.Add(Ui.Note("The most watched tag in each tag category, by watch time recorded since this feature arrived. The button starts a tournament of that tag's files."));
         Section(p, "Tags of the week (last 7 days)", 7);
         Section(p, "Tags of the month (last 30 days)", 30);
         return p;
@@ -132,13 +128,13 @@ public sealed class TrophyRoomWindow : Window
 
     void Section(StackPanel p, string title, int days)
     {
-        p.Children.Add(Heading(title));
+        p.Children.Add(Ui.Heading(title));
         var watched = CentralDb.Current.WatchedSince(DateTime.Now.Date.AddDays(1 - days));
         var perTag = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, s) in watched)
             if (_byId.GetValueOrDefault(id) is { } item)
                 foreach (var t in item.Tags) perTag[t] = perTag.GetValueOrDefault(t) + s;
-        if (perTag.Count == 0) { p.Children.Add(Note("Nothing watched with tags in this period yet.")); return; }
+        if (perTag.Count == 0) { p.Children.Add(Ui.Note("Nothing watched with tags in this period yet.")); return; }
         foreach (var group in perTag.GroupBy(kv => TagStyle.CategoryOf(kv.Key) ?? "Other").OrderBy(g => g.Key == "Other").ThenBy(g => g.Key))
         {
             var best = group.OrderByDescending(kv => kv.Value).First();
@@ -160,7 +156,7 @@ public sealed class TrophyRoomWindow : Window
     {
         var p = new StackPanel();
         var start = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).ToUniversalTime();
-        p.Children.Add(Note($"Net tier change of each file since {start.ToLocalTime():MMMM d}, from the tier history."));
+        p.Children.Add(Ui.Note($"Net tier change of each file since {start.ToLocalTime():MMMM d}, from the tier history."));
         var moves = new List<(MediaItem Item, string? From, string? To, DateTime At)>();
         foreach (var item in _library.Items)
         {
@@ -170,14 +166,14 @@ public sealed class TrophyRoomWindow : Window
         }
         void List(string title, IEnumerable<(MediaItem Item, string? From, string? To, DateTime At)> rows)
         {
-            p.Children.Add(Heading(title));
+            p.Children.Add(Ui.Heading(title));
             int n = 0;
             foreach (var (item, from, to, at) in rows)
             {
                 n++;
                 p.Children.Add(new TextBlock { Text = $"{TierLabel(from)} → {TierLabel(to)}    {item.Name}    ({at.ToLocalTime():MMM d})", TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 2) });
             }
-            if (n == 0) p.Children.Add(Note("None this month."));
+            if (n == 0) p.Children.Add(Ui.Note("None this month."));
         }
         List("Promotions", moves.Where(m => Rank(m.To) > Rank(m.From)).OrderByDescending(m => Rank(m.To) - (long)Rank(m.From)).ThenByDescending(m => m.At));
         List("Demotions", moves.Where(m => Rank(m.To) < Rank(m.From)).OrderBy(m => Rank(m.To) - (long)Rank(m.From)).ThenByDescending(m => m.At));

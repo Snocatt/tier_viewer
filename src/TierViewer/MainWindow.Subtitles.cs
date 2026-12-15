@@ -10,7 +10,7 @@ namespace TierViewer;
 /// file is reloaded after each batch, so the start of the video has subtitles within a minute or two.</summary>
 public partial class MainWindow
 {
-    static readonly (string Lang, string Label)[] SubLanguages = { ("ko", "Korean"), ("en", "English"), ("ja", "Japanese") };
+    internal static readonly (string Lang, string Label)[] SubLanguages = { ("ko", "Korean"), ("en", "English"), ("ja", "Japanese") };
 
     void AddAiSubtitleItems(MenuItem subs)
     {

@@ -61,8 +61,7 @@ public sealed class TagSearchWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "TagSearch");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         _hits.Foreground = Foreground;
         ScrollViewer.SetHorizontalScrollBarVisibility(_hits, ScrollBarVisibility.Disabled);

@@ -43,14 +43,15 @@ public partial class MainWindow
         catch { /* nothing loaded */ }
     }
 
-    void OpenPreferences()
+    void OpenPreferences(string? page = null)
     {
-        var dlg = new PreferencesWindow(_library) { Owner = this };
+        var dlg = new PreferencesWindow(_library, id => { if (id == "subhelper") ShowSubtitleHelper(); else RunCommand(id); }, page) { Owner = this };
         if (dlg.ShowDialog() != true) { if (dlg.ShortcutsChanged) ApplyHotkeys(); return; }
         _streamHeight = null; // the new default wins over a quality picked from the video menu
         Config.Apply(Settings.Current);
         ApplyHotkeys();
         BuildTierSegments(); // tier names, colours and added tiers may have changed
+        ApplySubtitleLanguage();
         _library?.RefreshAll();
         OnLibraryChanged();
         UpdateBadges();

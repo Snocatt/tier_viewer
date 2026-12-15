@@ -132,7 +132,14 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
 - Windows:
   - Tournaments and stats: `TournamentWindow` / `Tournament` (setup + bracket), `StatsWindow`, `DashboardWindow`.
   - Tags: `TagManagerWindow`, `TagBox` (autocomplete + `TagStyle`), `FolderTagsWindow`.
-  - Other: `PreferencesWindow`, `HistoryWindow`, `DuplicatesWindow`, `RenameWindow`,
+  - `PreferencesWindow` (2026-12-15): left page list in flow order (General, Playback, Subtitles, Tiers, Tags and tag search, Library and
+    Insight, Streaming, AI, Shortcuts), one partial file per page group (`.General`, `.Subtitles`, `.Tiers`, `.Tags` = tags + streaming, `.Ai`).
+    Settings search (Ctrl+F, focused on open; Korean page words in `AddPage`) shows matching rows of every page; `Section()` titles hide with
+    their rows. Each page ends with RELATED links that run command ids (`subhelper` = AI subtitle helper). Exposes former json-only values:
+    WhisperModel, WhisperBatch, GpuTempLimit, HoldFolder, HallOfFameDays, subtitle show/size. `OpenPreferences(page)` opens a page.
+  - `Ui.cs`: shared Heading / Section / Note / Row / Btn / Buttons / Link and `Ui.Dress(window)` (dark colours), used by most windows.
+    App.xaml has dark implicit ComboBox (editable too) and PasswordBox styles.
+  - Other: `HistoryWindow`, `DuplicatesWindow`, `RenameWindow`,
     `TierListImage`, `FullscreenOverlay`.
 
 ## Features
@@ -371,7 +378,7 @@ Done and verified in the app unless marked otherwise:
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- The tag ComboBox in some dialogs is still light-themed. Comics (image folders) are not started;
+- Comics (image folders) are not started;
   the plan is a separate thread.
 
 ## Backlog / ideas

@@ -50,8 +50,7 @@ public sealed class SubtitleQueueWindow : Window
         WindowStartupLocation = standalone ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "SubtitleQueue");
         ShowInTaskbar = standalone;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _muted = (Brush)Application.Current.FindResource("MutedBrush");
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
@@ -153,7 +152,7 @@ public sealed class SubtitleQueueWindow : Window
         };
     }
 
-    TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) };
+    static TextBlock Heading(string text) => Ui.Heading(text, top: 10, bottom: 4, size: 13);
 
     void Dress(Control c) { c.Foreground = Foreground; if (c is RadioButton) c.Margin = new Thickness(0, 2, 0, 2); }
 

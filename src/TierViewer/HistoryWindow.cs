@@ -21,8 +21,7 @@ public sealed class HistoryWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "History");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _list.Foreground = Foreground;
 
         var hint = new TextBlock

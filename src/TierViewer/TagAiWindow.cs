@@ -61,8 +61,7 @@ public sealed class TagAiWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "TagAi");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
 
         var existing = TagStyle.Categories();

@@ -37,8 +37,7 @@ public sealed class StreamingCenter : Window
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "StreamingCenter");
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         var border = (Brush)Application.Current.FindResource("BorderBrush");
         _status.Foreground = muted;
@@ -47,8 +46,8 @@ public sealed class StreamingCenter : Window
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
         // ---- top: account picker and address box ----
-        var addr = Btn("Open address…  (Ctrl+L)", () => _main.RunCommand("openurl"));
-        _findLists = Btn("Find my playlists", FindLists);
+        var addr = Ui.Btn("Open address…  (Ctrl+L)", () => _main.RunCommand("openurl"));
+        _findLists = Ui.Btn("Find my playlists", FindLists);
         var top = new DockPanel { Margin = new Thickness(14, 12, 14, 8) };
         var left = new StackPanel { Orientation = Orientation.Horizontal };
         left.Children.Add(new TextBlock { Text = "Account", VerticalAlignment = VerticalAlignment.Center, Foreground = muted });
@@ -59,16 +58,16 @@ public sealed class StreamingCenter : Window
         top.Children.Add(left);
 
         // ---- right: the section's videos ----
-        _sync = Btn("Sync", () => SyncSelected());
+        _sync = Ui.Btn("Sync", () => SyncSelected());
         _sync.ToolTip = "Read this list from the site again (F5): new videos come in, and videos removed here come back";
-        _addToList = Btn("Add to list", AddToList);
+        _addToList = Ui.Btn("Add to list", AddToList);
         _addToList.ToolTip = "Put the selected videos (none selected: the whole section) in the player's list";
-        _play = Btn("Play", () => Play(null));
-        _arena = Btn("Arena", Arena);
+        _play = Ui.Btn("Play", () => Play(null));
+        _arena = Ui.Btn("Arena", Arena);
         _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
-        _remove = Btn("Remove", RemoveSelected);
+        _remove = Ui.Btn("Remove", RemoveSelected);
         _remove.ToolTip = "Take the selected videos out of the Streaming Center (Del). Sync brings them back.";
-        _download = Btn("Download", Download);
+        _download = Ui.Btn("Download", Download);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _addToList, _play, _arena, _download, _remove } };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(buttons, Dock.Right);
@@ -167,13 +166,6 @@ public sealed class StreamingCenter : Window
             _account.ContextMenu.Items.Add(Menus.Item("Rename this account…", () => { if (_main.RenameAccount(this, acc)) FillAccounts(acc.Name); }));
             if (acc.WebProfile != "") _account.ContextMenu.Items.Add(Menus.Item("Sign in again", () => YouTubeSignIn.SignInAgain(this, acc)));
         };
-    }
-
-    static Button Btn(string text, Action click)
-    {
-        var b = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 3, 10, 3) };
-        b.Click += (_, _) => click();
-        return b;
     }
 
     static GridViewColumn Col(string header, string path, double width) =>

@@ -27,8 +27,7 @@ public sealed class DuplicatesWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "Duplicates");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
 
         var pick = new Button { Content = "Check all but one in each group", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
         pick.ToolTip = "Keeps the best-rated copy (or the first one) of each group";

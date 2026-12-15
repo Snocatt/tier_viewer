@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,371 +7,240 @@ using System.Windows.Media;
 namespace TierViewer;
 
 /// <summary>
-/// Preferences: playback, tiers and tags, shortcuts. Changes apply on Save.
+/// Preferences: a page list on the left (flow order), a settings search, and the pages, each in its own
+/// partial file (General, Subtitles, Tiers, Tags, Streaming, AI). Changes apply on Save.
 /// App-wide values go to <see cref="Settings"/>.
 /// </summary>
 public sealed partial class PreferencesWindow : Window
 {
     readonly Library? _library;
-    readonly TextBox _seek = Num(Settings.Current.SeekStep), _seekLong = Num(Settings.Current.SeekStepLong), _seekHuge = Num(Settings.Current.SeekStepHuge),
-        _skim = Num(Settings.Current.SkimSeconds);
-    readonly CheckBox _resume = new() { Content = "Continue files where I left off", IsChecked = Settings.Current.Resume };
-    readonly CheckBox _reopen = new() { Content = "Open the last folder when Tier Player starts", IsChecked = Settings.Current.ReopenLast };
-    readonly CheckBox _playOnOpen = new() { Content = "Play immediately when a folder is opened (off: show Insight first)", IsChecked = Settings.Current.PlayOnOpen };
-    readonly ComboBox _insightCards = new() { Width = 200 };
-    readonly CheckBox _insightPreview = new() { Content = "Insight: play a short muted preview when the mouse rests on a cover", IsChecked = Settings.Current.InsightPreview };
-    /// <summary>A tier as edited here. Old is the tier before this window (null for one added here).</summary>
-    sealed class TierRow
-    {
-        public Config.Tier? Old;
-        public string Folder = "";
-        public bool Extra;
-        public string? Color;
-        public bool Hooked;
-        public TextBox Name = new() { Width = 130, Margin = new Thickness(6, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-    }
-    readonly List<TierRow> _tierRows = new();
-    /// <summary>Added tiers deleted here, and the tier (old stars) their files move to (null = unrated).</summary>
-    readonly List<(Config.Tier Tier, int? To)> _deletedTiers = new();
-    readonly StackPanel _tierList = new() { Margin = new Thickness(0, 4, 0, 0) };
-    readonly Button _addTier = new() { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 4, 0, 0) };
-    readonly TextBox _tagKeys = new() { Text = Settings.Current.TagKeys };
-    readonly TextBox _tmdbKey = new() { Text = Settings.Current.TmdbKey, Width = 380 };
-    readonly TextBox _r34User = new() { Text = Settings.Current.Rule34UserId, Width = 120 };
-    readonly TextBox _r34Key = new() { Text = Settings.Current.Rule34ApiKey, Width = 380 };
-    readonly TextBox _stashKey = new() { Text = Settings.Current.StashDbKey, Width = 380 };
-    readonly CheckBox _downloadAny = new()
-    {
-        Content = "Show Download for every site, not only videos whose license allows it",
-        IsChecked = Settings.Current.DownloadAnySite,
-    };
-    readonly TextBox _downloadFolder = new() { Text = Settings.Current.DownloadFolder, Width = 380 };
-    readonly ComboBox _quality = new() { Width = 160 };
-    static readonly int[] QualityChoices = { 0, 2160, 1440, 1080, 720, 480, 360 };
+    readonly Action<string>? _run;
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
+    readonly TextBox _search = new() { Margin = new Thickness(10, 12, 10, 8), ToolTip = "Search settings (Ctrl+F)" };
+    readonly TextBlock _searchHint = new() { Text = "⌕ Search settings", IsHitTestVisible = false, Margin = new Thickness(20, 17, 0, 0) };
+    readonly StackPanel _nav = new();
+    readonly StackPanel _pages = new() { Margin = new Thickness(22, 14, 22, 18) };
+    readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    readonly TextBlock _noMatch = new() { Text = "No setting matches.", Visibility = Visibility.Collapsed };
+    readonly List<Page> _pageList = new();
+    int _shown;
+
+    /// <summary>A page: its name, extra search words (Korean too), its panel and its button in the list.</summary>
+    sealed record Page(string Name, string Words, StackPanel Panel, Button Nav);
+
     /// <summary>The shortcuts window saved a change (the main window binds keys again).</summary>
     public bool ShortcutsChanged { get; private set; }
 
-    public PreferencesWindow(Library? library)
+    /// <param name="run">Runs a command id for the "Related" links under each page.</param>
+    /// <param name="page">Page to open (its name), else the first.</param>
+    public PreferencesWindow(Library? library, Action<string>? run = null, string? page = null)
     {
         _library = library;
+        _run = run;
         Title = "Preferences";
-        Width = 640;
-        Height = 720;
+        Width = 820;
+        Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        WindowPlacement.RememberSize(this, "Preferences");
+        WindowPlacement.RememberSize(this, "PreferencesPages"); // new name: the old one-column size is too narrow
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
+        _searchHint.Foreground = Ui.MutedBrush;
 
+        AddPage("General", "일반 시작 기본 플레이어 startup default player open with", BuildGeneral());
+        AddPage("Playback", "재생 탐색 건너뛰기 이어보기 훑어보기 seek arrow skim resume", BuildPlayback());
+        AddPage("Subtitles", "자막 번역 위스퍼 그래픽 온도 크기 whisper translate gpu size", BuildSubtitles());
+        AddPage("Tiers", "티어 등급 색 이름 tier colour color name", BuildTiers());
+        AddPage("Tags and tag search", "태그 빠른 태그 검색 키 api key tmdb rule34 stashdb quick tag", BuildTags());
+        AddPage("Library and Insight", "라이브러리 인사이트 홈 보류 명예의 전당 home hold hall of fame trophy cover", BuildLibrary());
+        AddPage("Streaming", "스트리밍 다운로드 화질 youtube download quality", BuildStreaming());
+        AddPage("AI", "인공지능 모델 키 서버 ollama gemini grok openai model provider", BuildAi());
+        AddPage("Shortcuts", "단축키 키 바꾸기 hotkeys keys keyboard", BuildShortcuts());
+        _pages.Children.Add(_noMatch);
+        LinkSubtitleModel();
 
-        var body = new StackPanel { Margin = new Thickness(18, 8, 18, 18) };
-
-        body.Children.Add(Heading("Playback"));
-        body.Children.Add(Row("Arrow keys ← →", _seek, "seconds"));
-        body.Children.Add(Row("Shift + arrow keys", _seekLong, "seconds"));
-        body.Children.Add(Row("Right Ctrl + arrow keys", _seekHuge, "seconds"));
-        body.Children.Add(Row("Quick skim shows", _skim, "seconds at 5 points of each file"));
-        body.Children.Add(Spaced(_resume));
-        body.Children.Add(Spaced(_reopen));
-        body.Children.Add(Spaced(_playOnOpen));
-        _insightCards.Items.Add("Thumbnails");
-        _insightCards.Items.Add("File names only");
-        _insightCards.SelectedIndex = Settings.Current.InsightThumbnails ? 0 : 1;
-        _insightCards.SelectionChanged += (_, _) => _insightPreview.IsEnabled = _insightCards.SelectedIndex == 0;
-        _insightPreview.IsEnabled = _insightCards.SelectedIndex == 0;
-        body.Children.Add(Row("Insight cards show", _insightCards, null));
-        body.Children.Add(Spaced(_insightPreview));
-
-        body.Children.Add(Heading("Tiers and tags"));
-        body.Children.Add(Note("Tier names are what the list shows; folder names on disk (1_S, 2_A, …) stay the same. " +
-            $"S to D are fixed. Up to {Config.MaxExtraTiers} more tiers can follow D (number keys 6–9). Click a colour to change it."));
-        foreach (var t in Config.Tiers)
+        _search.TextChanged += (_, _) => { _searchHint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Filter(); };
+        PreviewKeyDown += (_, e) =>
         {
-            var row = new TierRow { Old = t, Folder = t.Folder, Extra = t.Extra };
-            if (Settings.Current.TierColors.TryGetValue(t.Folder, out var hex)) row.Color = hex;
-            row.Name.Text = t.Label;
-            _tierRows.Add(row);
-        }
-        _addTier.Click += (_, _) => AddTier();
-        FillTiers();
-        body.Children.Add(_tierList);
-        body.Children.Add(_addTier);
-        body.Children.Add(Muted("Quick-tag keys (key:tag, separated by commas)", top: 8));
-        body.Children.Add(_tagKeys);
-
-        body.Children.Add(Heading("Tag search"));
-        body.Children.Add(Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
-            "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
-        body.Children.Add(Row("TMDB API key", _tmdbKey, null));
-        body.Children.Add(Note("Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials."));
-        body.Children.Add(Row("Rule34 user id", _r34User, null));
-        body.Children.Add(Row("Rule34 API key", _r34Key, null));
-        body.Children.Add(Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key)."));
-        body.Children.Add(Row("StashDB API key", _stashKey, null));
-
-        BuildAi(body);
-
-        body.Children.Add(Heading("Streaming"));
-        foreach (var q in QualityChoices) _quality.Items.Add(MainWindow.QualityLabel(q));
-        _quality.SelectedIndex = Math.Max(0, Array.IndexOf(QualityChoices, Settings.Current.StreamQuality));
-        body.Children.Add(Row("Streaming quality", _quality, null));
-        body.Children.Add(Note("Highest quality for online videos. While one plays, right-click the video › Quality to change it."));
-        body.Children.Add(Note("Download in the Streaming Center is on for videos under a free license (Creative Commons, public domain). " +
-            "Many sites, YouTube included, don't allow downloading in their terms; turning this on is your decision and responsibility."));
-        body.Children.Add(Spaced(_downloadAny));
-        var browse = new Button { Content = "Browse…", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
-        browse.Click += (_, _) =>
-        {
-            var dlg = new Microsoft.Win32.OpenFolderDialog
-            {
-                Title = "Folder for downloaded videos",
-                InitialDirectory = Directory.Exists(_downloadFolder.Text.Trim()) ? _downloadFolder.Text.Trim() : Downloads.DefaultFolder,
-            };
-            if (dlg.ShowDialog(this) == true) _downloadFolder.Text = dlg.FolderName;
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { _search.Focus(); _search.SelectAll(); e.Handled = true; }
+            else if (e.Key == Key.Escape && _search.Text.Length > 0) { _search.Text = ""; e.Handled = true; }
         };
-        _downloadFolder.Width = 300;
-        var folderRow = Row("Download folder", _downloadFolder, null);
-        folderRow.Children.Add(browse);
-        body.Children.Add(folderRow);
-        body.Children.Add(Note("Empty = " + Downloads.DefaultFolder));
-
-        body.Children.Add(Heading("Default player"));
-        body.Children.Add(Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music, and \"Open in {AppInfo.Name}\" to the folder right-click menu. " +
-            $"Windows then opens its Default apps page: pick {AppInfo.Name} there (Windows doesn't let apps set this themselves)."));
-        var setDefault = new Button { Content = "Set as default player…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
-        var removeDefault = new Button { Content = "Remove from Windows", HorizontalAlignment = HorizontalAlignment.Left };
-        var defaultStatus = new TextBlock { Margin = new Thickness(0, 4, 0, 0), Foreground = (Brush)Application.Current.FindResource("MutedBrush") };
-        void ShowStatus() => defaultStatus.Text = FileAssociations.IsRegistered ? "Registered with Windows." : "Not registered.";
-        setDefault.Click += (_, _) =>
-        {
-            try { FileAssociations.Register(); FileAssociations.OpenDefaultAppsSettings(); }
-            catch (Exception ex) { _error.Text = "Could not register: " + ex.Message; }
-            ShowStatus();
-        };
-        removeDefault.Click += (_, _) =>
-        {
-            try { FileAssociations.Unregister(); }
-            catch (Exception ex) { _error.Text = "Could not remove: " + ex.Message; }
-            ShowStatus();
-        };
-        ShowStatus();
-        body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { setDefault, removeDefault } });
-        body.Children.Add(defaultStatus);
-
-        body.Children.Add(Heading("Shortcuts"));
-        body.Children.Add(Note("Every command with its keys, a search and a keyboard map. Changes there are saved at once."));
-        var openKeys = new Button { Content = "Keyboard shortcuts…   (F1)", HorizontalAlignment = HorizontalAlignment.Left };
-        openKeys.Click += (_, _) => new ShortcutsWindow(() => ShortcutsChanged = true) { Owner = this }.ShowDialog();
-        body.Children.Add(openKeys);
 
         var save = new Button { Content = "Save", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
         save.Click += (_, _) => Save();
-
         var footer = new DockPanel { Margin = new Thickness(18, 10, 18, 14), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { save, cancel } };
         DockPanel.SetDock(buttons, Dock.Right);
         footer.Children.Add(buttons);
         footer.Children.Add(_error);
 
+        var left = new DockPanel { Width = 210, Background = Ui.Res("BgBrush") };
+        var searchBox = new Grid { Children = { _search, _searchHint } };
+        DockPanel.SetDock(searchBox, Dock.Top);
+        left.Children.Add(searchBox);
+        left.Children.Add(_nav);
+        _scroll.Content = _pages;
+
         var root = new DockPanel();
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
-        root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        DockPanel.SetDock(left, Dock.Left);
+        root.Children.Add(left);
+        root.Children.Add(_scroll);
         Content = root;
+
+        Show(Math.Max(0, _pageList.FindIndex(p => p.Name == page)));
+        Loaded += (_, _) => _search.Focus();
     }
+
+    // ---------------- pages and search ----------------
+
+    void AddPage(string name, string words, StackPanel panel)
+    {
+        panel.Children.Insert(0, Ui.Heading(name, top: 0, bottom: 4, size: 20));
+        int index = _pageList.Count;
+        var nav = new Button
+        {
+            Content = new TextBlock { Text = name, Width = 180 }, Style = (Style)FindResource("FlatButton"),
+            Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(4, 0, 4, 1), FontSize = 13,
+        };
+        nav.Click += (_, _) => { _search.Text = ""; Show(index); };
+        _nav.Children.Add(nav);
+        _pages.Children.Add(panel);
+        _pageList.Add(new Page(name, words, panel, nav));
+    }
+
+    void Show(int index)
+    {
+        _shown = index;
+        for (int i = 0; i < _pageList.Count; i++)
+        {
+            var p = _pageList[i];
+            bool on = i == index;
+            p.Panel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            p.Panel.Margin = new Thickness(0);
+            foreach (UIElement c in p.Panel.Children) c.Visibility = Visibility.Visible;
+            p.Nav.Background = on ? Ui.Res("AccentSoftBrush") : Brushes.Transparent;
+            p.Nav.Foreground = on ? Ui.Res("AccentBrush") : Ui.MutedBrush;
+        }
+        _noMatch.Visibility = Visibility.Collapsed;
+        _scroll.ScrollToTop();
+    }
+
+    void ShowPage(string name) { _search.Text = ""; Show(Math.Max(0, _pageList.FindIndex(p => p.Name == name))); }
+
+    /// <summary>
+    /// Search: every word must appear in the row, its section title, or the page's name and words.
+    /// Matching rows of all pages are shown under their page titles; empty sections and pages hide.
+    /// </summary>
+    void Filter()
+    {
+        var words = _search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) { Show(_shown); return; }
+        bool any = false;
+        foreach (var p in _pageList)
+        {
+            var pageText = p.Name + " " + p.Words;
+            int shown = 0;
+            TextBlock? section = null;
+            string sectionText = "";
+            bool sectionUsed = false;
+            for (int i = 1; i < p.Panel.Children.Count; i++)
+            {
+                var child = (FrameworkElement)p.Panel.Children[i];
+                if (child is TextBlock { Tag: "section" } s)
+                {
+                    if (section != null) section.Visibility = sectionUsed ? Visibility.Visible : Visibility.Collapsed;
+                    section = s; sectionText = s.Text; sectionUsed = false;
+                    continue;
+                }
+                var text = pageText + " " + sectionText + " " + TextOf(child);
+                bool match = words.All(w => text.Contains(w, StringComparison.CurrentCultureIgnoreCase));
+                child.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+                if (match) { shown++; sectionUsed = true; }
+            }
+            if (section != null) section.Visibility = sectionUsed ? Visibility.Visible : Visibility.Collapsed;
+            p.Panel.Visibility = shown > 0 ? Visibility.Visible : Visibility.Collapsed;
+            p.Panel.Margin = new Thickness(0, 0, 0, 18);
+            p.Nav.Background = Brushes.Transparent;
+            p.Nav.Foreground = shown > 0 ? Ui.Res("TextBrush") : Ui.MutedBrush;
+            any |= shown > 0;
+        }
+        _noMatch.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        _scroll.ScrollToTop();
+    }
+
+    /// <summary>All the words a row shows (labels, check boxes, buttons, list entries, tool tips).</summary>
+    static string TextOf(DependencyObject e)
+    {
+        var parts = new List<string>();
+        void Walk(object o)
+        {
+            switch (o)
+            {
+                case TextBlock t: parts.Add(t.Text); break;
+                case TextBox: break; // typed values are not labels
+                case ComboBox c: foreach (var item in c.Items) parts.Add(item?.ToString() ?? ""); break;
+                case ContentControl cc when cc.Content is string s: parts.Add(s); break;
+            }
+            if (o is FrameworkElement { ToolTip: string tip }) parts.Add(tip);
+            if (o is DependencyObject d)
+                foreach (var child in LogicalTreeHelper.GetChildren(d)) Walk(child);
+        }
+        Walk(e);
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>A page section title; the search hides it when nothing under it matches.</summary>
+    static TextBlock Section(string text)
+    {
+        var s = Ui.Section(text);
+        s.Tag = "section";
+        return s;
+    }
+
+    /// <summary>"Related" links at the end of a page: other tools that belong with these settings.</summary>
+    FrameworkElement Related(params (string Text, Action Click)[] links)
+    {
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = "RELATED", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.MutedBrush, Margin = new Thickness(0, 20, 0, 2) });
+        var wrap = new WrapPanel();
+        foreach (var (text, click) in links) wrap.Children.Add(Ui.Link(text, click));
+        box.Children.Add(wrap);
+        return box;
+    }
+
+    /// <summary>A link that runs a command of the main window.</summary>
+    (string, Action) Cmd(string text, string id) => (text, () => _run?.Invoke(id));
 
     // ---------------- save ----------------
 
     void Save()
     {
-        if (!TryNum(_seek, out var seek) || !TryNum(_seekLong, out var seekLong) || !TryNum(_seekHuge, out var seekHuge) || !TryNum(_skim, out var skim))
-        {
-            _error.Text = "Seek steps must be numbers above 0.";
-            return;
-        }
-        var tagPairs = Config.ParseTags(_tagKeys.Text);
-        if (!string.IsNullOrWhiteSpace(_tagKeys.Text) && tagPairs.Count == 0)
-        {
-            _error.Text = "Quick-tag keys look like  a:action, s:scenery";
-            return;
-        }
-
+        _error.Text = "";
         var s = Settings.Current;
+        if (!CheckPlayback() || !CheckTags() || !CheckLibrary() || !CheckSubtitles()) return;
         if (!SaveTiers(s) || !SaveAi(s)) return;
-        s.SeekStep = seek;
-        s.SeekStepLong = seekLong;
-        s.SeekStepHuge = seekHuge;
-        s.SkimSeconds = skim;
-        s.Resume = _resume.IsChecked == true;
-        s.ReopenLast = _reopen.IsChecked == true;
-        s.PlayOnOpen = _playOnOpen.IsChecked == true;
-        s.InsightPreview = _insightPreview.IsChecked == true;
-        s.InsightThumbnails = _insightCards.SelectedIndex == 0;
-        if (!s.Resume) s.Positions.Clear();
-
-        s.TagKeys = string.Join(",", tagPairs.Select(p => $"{p.Item1}:{p.Item2}"));
-        s.TmdbKey = _tmdbKey.Text.Trim();
-        s.Rule34UserId = _r34User.Text.Trim();
-        s.Rule34ApiKey = _r34Key.Text.Trim();
-        s.StashDbKey = _stashKey.Text.Trim();
-        s.DownloadAnySite = _downloadAny.IsChecked == true;
-        s.StreamQuality = QualityChoices[Math.Max(0, _quality.SelectedIndex)];
-        s.DownloadFolder = _downloadFolder.Text.Trim();
+        SavePlayback(s);
+        SaveLibrary(s);
+        SaveSubtitles(s);
+        SaveTags(s);
+        SaveStreaming(s);
 
         Config.Apply(s);
         s.Save();
-
         DialogResult = true;
     }
 
-    // ---------------- tiers ----------------
-
-    void FillTiers()
+    /// <summary>Show a problem on Save, with its page.</summary>
+    bool Fail(string page, string message)
     {
-        _tierList.Children.Clear();
-        int extra = 0;
-        foreach (var row in _tierRows)
-        {
-            int key = row.Extra ? 6 + extra++ : row.Old!.Key;
-            var r = new DockPanel { Margin = new Thickness(0, 2, 0, 2), LastChildFill = false };
-            var color = row.Color ?? DefaultColor(row);
-            var swatch = new Border
-            {
-                Width = 22, Height = 22, CornerRadius = new CornerRadius(3), Cursor = Cursors.Hand,
-                Background = new SolidColorBrush(Theme.Parse(color) ?? Colors.Gray),
-                BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"), BorderThickness = new Thickness(1),
-                ToolTip = "Click: pick a colour. Right-click: default colour.",
-            };
-            var current = row;
-            swatch.MouseLeftButtonUp += (_, _) => PickColor(current);
-            swatch.MouseRightButtonUp += (_, e) => { current.Color = null; FillTiers(); e.Handled = true; };
-            r.Children.Add(swatch);
-            if (!current.Hooked) { current.Hooked = true; current.Name.TextChanged += (_, _) => UpdateAddTier(); }
-            if (current.Name.Parent is Panel oldRow) oldRow.Children.Remove(current.Name); // kept across refills
-            r.Children.Add(current.Name);
-            r.Children.Add(new TextBlock
-            {
-                Text = $"folder {row.Folder}   ·   key {key}" + (row.Old == null ? "   ·   new" : ""), Width = 230,
-                VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
-            });
-            if (row.Extra)
-            {
-                var del = new Button { Content = "Delete…", Padding = new Thickness(8, 1, 8, 1) };
-                del.Click += (_, _) => DeleteTier(current, del);
-                r.Children.Add(del);
-            }
-            _tierList.Children.Add(r);
-        }
-        UpdateAddTier();
+        ShowPage(page);
+        _error.Text = message;
+        return false;
     }
 
-    void UpdateAddTier()
-    {
-        int extras = _tierRows.Count(r => r.Extra);
-        var last = _tierRows[^1].Name.Text.Trim();
-        _addTier.Content = $"+ Add a tier after {(last == "" ? "the last" : last)}";
-        _addTier.IsEnabled = extras < Config.MaxExtraTiers;
-        _addTier.ToolTip = _addTier.IsEnabled ? null : $"At most {Config.MaxExtraTiers} tiers after D";
-    }
-
-    string DefaultColor(TierRow row)
-    {
-        if (!row.Extra) return Theme.DefaultTierColor(row.Old!);
-        int i = _tierRows.Where(r => r.Extra).ToList().IndexOf(row);
-        return Theme.ExtraTierColors[Math.Clamp(i, 0, Theme.ExtraTierColors.Length - 1)];
-    }
-
-    void AddTier()
-    {
-        if (_tierRows.Count(r => r.Extra) >= Config.MaxExtraTiers) return;
-        var folder = Config.NewTierFolder(_tierRows.Select(r => new Config.Tier(0, r.Folder, r.Name.Text)).ToList());
-        var row = new TierRow { Folder = folder, Extra = true };
-        row.Name.Text = Config.BareTier(folder);
-        _tierRows.Add(row);
-        FillTiers();
-        row.Name.Focus();
-        row.Name.SelectAll();
-    }
-
-    void PickColor(TierRow row)
-    {
-        var c = Theme.Parse(row.Color ?? DefaultColor(row)) ?? Colors.Gray;
-        using var dlg = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B) };
-        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-        row.Color = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
-        FillTiers();
-    }
-
-    /// <summary>Delete an added tier. Files of the open library rated with it move to a tier the user picks (on Save).</summary>
-    void DeleteTier(TierRow row, Button anchor)
-    {
-        int count = row.Old is { } old && _library != null ? _library.Items.Count(i => i.Stars == old.Stars) : 0;
-        if (row.Old == null || count == 0)
-        {
-            if (row.Old != null) Remove(null);
-            else { _tierRows.Remove(row); FillTiers(); }
-            return;
-        }
-        var menu = new ContextMenu { PlacementTarget = anchor };
-        menu.Items.Add(new MenuItem { Header = $"Move its {count} file{(count == 1 ? "" : "s")} to:", IsEnabled = false });
-        foreach (var other in _tierRows.Where(r => r != row && r.Old != null))
-        {
-            var target = other.Old!.Stars;
-            var mi = new MenuItem { Header = other.Name.Text.Trim() is { Length: > 0 } n ? n : other.Folder };
-            mi.Click += (_, _) => Remove(target);
-            menu.Items.Add(mi);
-        }
-        var unrated = new MenuItem { Header = "Unrated" };
-        unrated.Click += (_, _) => Remove(null);
-        menu.Items.Add(unrated);
-        menu.IsOpen = true;
-
-        void Remove(int? to)
-        {
-            var gone = row.Old!;
-            // Earlier deletions that moved files into this tier now move them on.
-            for (int i = 0; i < _deletedTiers.Count; i++)
-                if (_deletedTiers[i].To == gone.Stars) _deletedTiers[i] = (_deletedTiers[i].Tier, to);
-            _deletedTiers.Add((gone, to));
-            _tierRows.Remove(row);
-            FillTiers();
-        }
-    }
-
-    /// <summary>Check the tier names, move files out of deleted tiers, and store names, added tiers and colours.</summary>
-    bool SaveTiers(Settings s)
-    {
-        var names = _tierRows.Select(r => r.Name.Text.Trim()).ToList();
-        if (names.Any(n => n == "")) { _error.Text = "Every tier needs a name."; return false; }
-        if (names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } dup)
-        { _error.Text = $"Two tiers are named \"{dup.Key}\"."; return false; }
-
-        // Files move while the old tiers still apply (stars change once added tiers are renumbered).
-        if (_library != null && _deletedTiers.Count > 0)
-        {
-            var moves = _deletedTiers
-                .SelectMany(d => _library.Items.Where(i => i.Stars == d.Tier.Stars).ToList().Select(i => (Item: i, d.To)))
-                .ToList();
-            if (moves.Count > 0)
-                _library.Batch("Delete tier " + string.Join(", ", _deletedTiers.Select(d => d.Tier.Label)),
-                    () => { using (_library.Source("tier deleted")) foreach (var (item, to) in moves) _library.Rate(item, to); });
-        }
-
-        s.TierNames.Clear();
-        foreach (var row in _tierRows.Where(r => !r.Extra))
-        {
-            var name = row.Name.Text.Trim();
-            if (name != Config.DefaultLabel(row.Old!.Stars)) s.TierNames[row.Old.Stars] = name;
-        }
-        s.ExtraTiers = _tierRows.Where(r => r.Extra).Select(r => new Settings.ExtraTier(r.Folder, r.Name.Text.Trim())).ToList();
-        s.TierColors = _tierRows.Where(r => r.Color != null && !string.Equals(r.Color, DefaultColor(r), StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(r => r.Folder, r => r.Color!);
-        return true;
-    }
-
-    // ---------------- layout helpers ----------------
+    // ---------------- input helpers ----------------
 
     static TextBox Num(double value) =>
         new() { Text = value.ToString(CultureInfo.InvariantCulture), Width = 70 };
@@ -380,41 +248,14 @@ public sealed partial class PreferencesWindow : Window
     static bool TryNum(TextBox box, out double value) =>
         double.TryParse(box.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0;
 
-    static TextBlock Heading(string text) => new()
-    {
-        Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 16, 0, 6),
-    };
+    static bool TryInt(TextBox box, int min, int max, out int value) =>
+        int.TryParse(box.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value >= min && value <= max;
 
-    static TextBlock Note(string text) => new()
+    static ComboBox Choice(double width, IEnumerable<string> items, int selected)
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
-        Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
-    };
-
-    static TextBlock Muted(string text, double top = 0) => new()
-    {
-        Text = text, Margin = new Thickness(0, top, 0, 3),
-        Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
-    };
-
-    static FrameworkElement Spaced(FrameworkElement e)
-    {
-        e.Margin = new Thickness(0, 8, 0, 4);
-        if (e is Control c) c.Foreground = (Brush)Application.Current.FindResource("TextBrush");
-        return e;
-    }
-
-    static DockPanel Row(string label, FrameworkElement input, string? unit)
-    {
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), LastChildFill = false };
-        row.Children.Add(new TextBlock { Text = label, Width = 170, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(input);
-        if (unit != null)
-            row.Children.Add(new TextBlock
-            {
-                Text = unit, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
-            });
-        return row;
+        var box = new ComboBox { Width = width };
+        foreach (var i in items) box.Items.Add(i);
+        box.SelectedIndex = Math.Clamp(selected, 0, box.Items.Count - 1);
+        return box;
     }
 }

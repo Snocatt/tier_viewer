@@ -52,8 +52,7 @@ public sealed class TagCleanupWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "TagCleanup");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _summary.Foreground = _status.Foreground = _muted;
 
         var top = new StackPanel { Margin = new Thickness(14, 12, 14, 8) };

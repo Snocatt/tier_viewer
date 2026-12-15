@@ -99,8 +99,7 @@ public sealed class AccountsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         _list.Background = Brushes.Transparent;
         _list.Foreground = Foreground;
@@ -113,13 +112,13 @@ public sealed class AccountsWindow : Window
             Text = "Sign in to YouTube here to see your liked videos, Watch later and playlists in the Streaming Center. " +
                    "Your password goes to Google only. Public playlists and channels work without an account.",
         };
-        var signIn = Btn("Sign in to YouTube…", () => { if (YouTubeSignIn.AddAccount(this) is { } a) { Fill(); Select(a); } });
+        var signIn = Ui.Btn("Sign in to YouTube…", () => { if (YouTubeSignIn.AddAccount(this) is { } a) { Fill(); Select(a); } });
         signIn.FontWeight = FontWeights.SemiBold;
-        var again = Btn("Sign in again", () =>
+        var again = Ui.Btn("Sign in again", () =>
         {
             if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a } && a.WebProfile != "") YouTubeSignIn.SignInAgain(this, a);
         });
-        var remove = Btn("Sign out / remove", () =>
+        var remove = Ui.Btn("Sign out / remove", () =>
         {
             if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a })
             {
@@ -129,22 +128,22 @@ public sealed class AccountsWindow : Window
                 Fill();
             }
         });
-        var rename = Btn("Rename…", () =>
+        var rename = Ui.Btn("Rename…", () =>
         {
             if (_list.SelectedItem is ListBoxItem { Tag: StreamingAccount a } && Application.Current.MainWindow is MainWindow m && m.RenameAccount(this, a)) { Fill(); Select(a); }
         });
         _list.SelectionChanged += (_, _) => again.IsEnabled = _list.SelectedItem is ListBoxItem { Tag: StreamingAccount { WebProfile.Length: > 0 } };
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0), Children = { signIn, rename, again, remove } };
-        var addFirefox = Btn("Firefox profile…", AddFirefox);
-        var addFile = Btn("cookies.txt…", AddCookiesFile);
+        var addFirefox = Ui.Btn("Firefox profile…", AddFirefox);
+        var addFile = Ui.Btn("cookies.txt…", AddCookiesFile);
         var other = new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0),
             Children = { new TextBlock { Text = "If Google refuses the sign-in window, use instead:", Foreground = muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, addFirefox, addFile },
         };
 
-        foreach (var (label, url) in StreamingAccount.Feeds) _load.Children.Add(Btn("Load " + label.ToLowerInvariant(), () => Load(url, label)));
-        _load.Children.Add(Btn("Load my playlists", () => Load("", "My playlists")));
+        foreach (var (label, url) in StreamingAccount.Feeds) _load.Children.Add(Ui.Btn("Load " + label.ToLowerInvariant(), () => Load(url, label)));
+        _load.Children.Add(Ui.Btn("Load my playlists", () => Load("", "My playlists")));
         _list.SelectionChanged += (_, _) => _load.IsEnabled = _list.SelectedItem != null;
 
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -155,13 +154,6 @@ public sealed class AccountsWindow : Window
         _hint.Text = (firefox ? "" : "Firefox was not found on this PC. For cookies.txt: sign in to YouTube in any browser, export its " +
                      "cookies with a \"cookies.txt\" extension (Netscape format) and pick the file. ") +
                      "If loading stops working, the sign-in ran out: use \"Sign in again\".";
-    }
-
-    static Button Btn(string text, Action click)
-    {
-        var b = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 3, 8, 3) };
-        b.Click += (_, _) => click();
-        return b;
     }
 
     void Fill()

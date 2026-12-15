@@ -25,8 +25,7 @@ public sealed class RenameWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "Rename");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
         _list.Foreground = Foreground;
         foreach (var r in new[] { _add, _remove }) { r.Foreground = Foreground; r.Checked += (_, _) => Fill(); }
 

@@ -31,8 +31,7 @@ public sealed class FolderTagsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "FolderTags");
         ShowInTaskbar = false;
-        Background = (Brush)Application.Current.FindResource("PanelBrush");
-        Foreground = (Brush)Application.Current.FindResource("TextBrush");
+        Ui.Dress(this);
 
         _deepest = new RadioButton { Content = "Only the folder each file is in", IsChecked = true, Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };
         _every = new RadioButton { Content = "Every folder level (Anime \\ Naruto → #Anime and #Naruto)", Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };

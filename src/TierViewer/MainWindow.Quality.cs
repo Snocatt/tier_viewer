@@ -68,7 +68,7 @@ public partial class MainWindow
         foreach (var h in HeightsFor(item))
             menu.Items.Add(Item(QualityLabel(h), () => SwitchQuality(h), now == h));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Default: " + QualityLabel(Settings.Current.StreamQuality) + " (Preferences)", OpenPreferences));
+        menu.Items.Add(Item("Default: " + QualityLabel(Settings.Current.StreamQuality) + " (Preferences)", () => OpenPreferences("Streaming")));
         items.Add(menu);
         items.Add(new Separator());
     }

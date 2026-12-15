@@ -108,6 +108,8 @@ public static class SubtitleJob
         /// <summary>Target languages in the order to make them (the one on screen first).</summary>
         public List<string> Languages = new();
         public AiClient? Client;
+        /// <summary>Whisper batch size (8 = fast, 0 = one line at a time); null = the setting.</summary>
+        public int? Batch;
         /// <summary>Translate the pieces already heard while Whisper hears the rest (subtitles show sooner, both models share the card).</summary>
         public bool TranslateWhileListening;
         public Action<string>? Status;
@@ -170,6 +172,8 @@ public static class SubtitleJob
 
         try
         {
+            // Heard in an earlier run, but the file could not be put beside the video then (drive gone, read-only).
+            if (st.HeardDone && File.Exists(work.Path("ja")) && !File.Exists(jaFinal)) Publish("ja");
             if (!st.HeardDone)
             {
                 int pieces = Whisper.Pieces(o.Length);
@@ -179,7 +183,18 @@ public static class SubtitleJob
                 if (st.Length > 0) percent = (int)Math.Min(99, first * 100 / st.Length);
                 listening = Task.Run(async () =>
                 {
-                    int batch = Settings.Current.WhisperBatch;
+                    int batch = o.Batch ?? Settings.Current.WhisperBatch;
+                    // Short of graphics memory (a translation model still loaded, mostly): ask the AI server to let go
+                    // of it, and if it is still tight, hear one line at a time, which needs less.
+                    int need = batch > 1 ? 7500 : 6000;
+                    if (!o.TranslateWhileListening && o.Client != null && GpuStatus.Read() is { } before && before.MemoryFree < need)
+                    {
+                        doing = "freeing graphics memory";
+                        await o.Client.UnloadAsync(ct);
+                        await Task.Delay(2000, ct);
+                        doing = "";
+                    }
+                    if (batch > 1 && GpuStatus.Read() is { } now && now.MemoryFree < need) batch = now.MemoryFree < 6500 ? 0 : 4;
                     while (true)
                     {
                         var error = await Whisper.TranscribeAsync(new Whisper.Run

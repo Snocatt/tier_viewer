@@ -81,6 +81,8 @@ public partial class MainWindow
             _mpv = new Mpv(VideoPanel.Handle);
             OnlineTools.UpdateInBackground();
             ApplySubtitleLanguage();
+            // AI subtitles left unfinished (the PC went off, the worker was closed) go on by themselves.
+            if (SubtitleQueue.Read().Items.Any(i => i.State is "waiting" or "working")) { SubtitleQueue.StartWorker(); WatchSubtitleWork(); }
             _mpv.FileEnded += () => Dispatcher.BeginInvoke(Advance);
             _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() =>
             {

@@ -9,6 +9,8 @@ public sealed class SubtitleQueueItem
 {
     public string Video { get; set; } = "";
     public List<string> Languages { get; set; } = new();
+    /// <summary>Whisper batch size for this video (8 = fast, 0 = one line at a time); null = the setting.</summary>
+    public int? Batch { get; set; }
     /// <summary>waiting, working, done, failed (run again to go on) or stopped (by the user; stays until started again).</summary>
     public string State { get; set; } = "waiting";
     public string Message { get; set; } = "";
@@ -69,7 +71,7 @@ public static class SubtitleQueue
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Add videos (one already in the list goes back to waiting with the new languages). Returns how many.</summary>
-    public static int Add(IEnumerable<string> videos, List<string> languages) => Change(q =>
+    public static int Add(IEnumerable<string> videos, List<string> languages, int? batch = null) => Change(q =>
     {
         int n = 0;
         foreach (var v in videos)
@@ -78,6 +80,7 @@ public static class SubtitleQueue
             if (item == null) q.Items.Add(item = new SubtitleQueueItem { Video = v, Added = DateTime.UtcNow });
             else if (item.State == "working") continue;
             item.Languages = languages.ToList();
+            item.Batch = batch;
             item.State = "waiting";
             item.Message = "";
             item.Finished = null;
@@ -86,7 +89,17 @@ public static class SubtitleQueue
         return n;
     });
 
-    public static void Remove(IEnumerable<string> videos) => Change(q => q.Items.RemoveAll(i => videos.Any(v => Same(v, i.Video))));
+    /// <summary>Take videos off the list. Half-made lines of an unfinished one are thrown away (Stop keeps them).</summary>
+    public static void Remove(IEnumerable<string> videos)
+    {
+        var gone = Change(q =>
+        {
+            var hit = q.Items.Where(i => videos.Any(v => Same(v, i.Video))).ToList();
+            q.Items.RemoveAll(hit.Contains);
+            return hit;
+        });
+        foreach (var i in gone.Where(i => i.State != "working")) SubtitleWork.Find(i.Video)?.Delete();
+    }
 
     /// <summary>Stop a video's work; what was made stays saved.</summary>
     public static void Stop(IEnumerable<string> videos) => Change(q =>
@@ -137,6 +150,12 @@ public static class SubtitleQueue
         catch (Exception) { }
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint SetThreadExecutionState(uint flags);
+
+    /// <summary>Keep the PC from going to sleep for as long as the calling thread lives (the worker's main thread).</summary>
+    public static void KeepAwake() => SetThreadExecutionState(0x80000001); // ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+
     /// <summary>The worker: one video after another until nothing waits. Returns how many did not finish.</summary>
     public static async Task<int> RunWorker()
     {
@@ -147,6 +166,7 @@ public static class SubtitleQueue
         void Log(string s) { try { File.AppendAllText(log, $"{DateTime.Now:MM-dd HH:mm:ss} {s}\n"); } catch (Exception) { } }
         try { if (new FileInfo(log) is { Exists: true, Length: > 1_000_000 }) File.Delete(log); } catch (Exception) { }
         int bad = 0;
+
         // A video left "working" by a worker that died goes on first.
         Change(q => { foreach (var i in q.Items.Where(i => i.State == "working")) i.State = "waiting"; return 0; });
         while (true)
@@ -187,7 +207,7 @@ public static class SubtitleQueue
                 if (!File.Exists(video)) throw new FileNotFoundException("the file is not there (moved, renamed or its drive is not connected)");
                 var r = await SubtitleJob.RunAsync(new SubtitleJob.Options
                 {
-                    Video = video, Length = ShellDuration.Get(video), Client = Ai.For("subtitles"), Languages = item.Languages,
+                    Video = video, Length = ShellDuration.Get(video), Client = Ai.For("subtitles"), Languages = item.Languages, Batch = item.Batch,
                     Pause = () => paused,
                     Status = s =>
                     {
@@ -198,7 +218,12 @@ public static class SubtitleQueue
                 }, cts.Token);
                 (state, message) = (r.Unfinished ? "failed" : "done", r.Summary);
             }
-            catch (OperationCanceledException) { (state, message) = ("stopped", "stopped"); }
+            catch (OperationCanceledException)
+            {
+                (state, message) = ("stopped", "stopped");
+                // Taken off the list while it was worked on: its half-made lines go too.
+                if (!Read().Items.Any(i => Same(i.Video, video))) SubtitleWork.Find(video)?.Delete();
+            }
             catch (Exception ex) { (state, message) = ("failed", ex.Message); }
             cts.Cancel();
             try { await watch; } catch (Exception) { }

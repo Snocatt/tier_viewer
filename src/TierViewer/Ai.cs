@@ -107,6 +107,9 @@ public abstract class AiClient
     /// <summary>Ask once. A JSON schema makes the answer a JSON object of that shape where the service supports it.</summary>
     public abstract Task<AiReply> ChatAsync(string system, string user, JsonObject? schema, CancellationToken ct);
 
+    /// <summary>Free the graphics memory a local model holds, where the server can (others do nothing).</summary>
+    public virtual Task UnloadAsync(CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>The models the server offers.</summary>
     public abstract Task<List<string>> ModelsAsync(CancellationToken ct);
 
@@ -166,6 +169,23 @@ public sealed class OllamaClient : AiClient
             return string.IsNullOrEmpty(content) ? new AiReply(null, Blocked: true) : new AiReply(content);
         }
         return new AiReply(null, Error: "No answer");
+    }
+
+    /// <summary>Ollama keeps a model in graphics memory for minutes after its last answer; this lets go of them now
+    /// (they load again by themselves on the next question).</summary>
+    public override async Task UnloadAsync(CancellationToken ct)
+    {
+        try
+        {
+            var (ok, text, _) = await Send(new HttpRequestMessage(HttpMethod.Get, Url + "/api/ps"), ct);
+            if (!ok || JsonNode.Parse(text)?["models"] is not JsonArray models) return;
+            foreach (var m in models)
+                if (m?["name"]?.GetValue<string>() is { } name)
+                    await Send(new HttpRequestMessage(HttpMethod.Post, Url + "/api/generate")
+                    { Content = Json(new JsonObject { ["model"] = name, ["keep_alive"] = 0 }) }, ct);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { }
     }
 
     public override async Task<List<string>> ModelsAsync(CancellationToken ct)

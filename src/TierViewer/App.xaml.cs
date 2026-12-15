@@ -19,10 +19,35 @@ public partial class App : Application
         {
             AppInfo.MigrateData();
             if (e.Args.Length > 1) SubtitleQueue.Add(e.Args.Skip(1).Select(System.IO.Path.GetFullPath), Settings.Current.SubtitleLanguages.ToList());
+            SubtitleQueue.KeepAwake();
             int code = System.Threading.Tasks.Task.Run(SubtitleQueue.RunWorker).GetAwaiter().GetResult();
             Environment.Exit(code);
             return;
         }
+#if DEBUG
+        // Test aid: "tierp --shot-subtitles <png> [seconds]" draws the AI subtitle helper into a picture and leaves.
+        if (e.Args.Length >= 2 && e.Args[0] == "--shot-subtitles")
+        {
+            var w = new SubtitleQueueWindow(null, new(), new());
+            w.Show();
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(e.Args.Length > 2 ? double.Parse(e.Args[2]) : 3) };
+            timer.Tick += (_, _) => frame.Continue = false;
+            timer.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            var root = (FrameworkElement)w.Content;
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            var back = new System.Windows.Media.DrawingVisual();
+            using (var dc = back.RenderOpen()) dc.DrawRectangle(w.Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            bmp.Render(back);
+            bmp.Render(root);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using (var fs = System.IO.File.Create(e.Args[1])) enc.Save(fs);
+            Environment.Exit(0);
+            return;
+        }
+#endif
         // A second launch (e.g. a file double-clicked in Explorer) opens in the window already running.
         if (!SingleInstance.Claim(e.Args)) { Environment.Exit(0); return; }
         AppInfo.MigrateData(); // before anything reads settings or library.json

@@ -245,7 +245,34 @@ Done and verified in the app unless marked otherwise:
   `Settings.SubtitleLanguages` (ko, en) translated straight from Japanese in numbered batches of 20 (3 lines of context) via AI feature
   "subtitles" (own model: Preferences › AI, e.g. gemma4:26b, `Settings.AiFeatureModels`). Missing/blocked/still-kana lines retry alone,
   then keep the Japanese; the count is in the status line. "Show AI subtitles in" sets mpv `slang` (`Settings.SubtitleShow`).
-  Tested 2026-12-15 on Sean's PC (English TTS forced to ja, and a hand-written ja.srt); not yet on real Japanese audio.
+  **Background worker and helper (2026-12-15, Sean: no "real-time", a wizard, resumable, show GPU use).** Nothing runs inside the player
+  any more. `SubtitleQueue.cs`: the list `%APPDATA%\TierPlayer\Subtitles\queue.json` (items: video, languages, batch, state
+  waiting/working/done/failed/stopped; `Paused`) changed under a named mutex; the worker is `tierp --subtitles-worker` (no window, one
+  at a time, keeps the PC awake, writes `status.json` each second and `worker.log`), started by the player (`StartWorker`, also at
+  player start when something waits) and independent of it. `tierp --subtitles <files>` adds files and works (used for tests).
+  `SubtitleJob.cs`: one video; `SubtitleWork` = work folder `Subtitles\<sha1 of name|size>` with `state.json`, the growing
+  `ja/ko/en.srt` and `audio\pieceNNN.mka`. A finished language is copied beside the video (if that fails, e.g. drive gone, it stays in
+  the work folder and the item is "failed" until started again); the folder is deleted when all is there. Resume: Whisper from the first
+  piece not heard, each translation from the longest prefix whose times still match the transcript.
+  `Whisper.cs`: videos over 30 min are heard in 20-minute pieces (+30 s overlap, `Merge` drops what the earlier piece already has; sound
+  cut with the bundled ffmpeg, stream copy) in ONE Whisper run (model loads once; one .srt per piece is the checkpoint).
+  `--batched --batch_size 8 --sentence` by default (`Settings.WhisperBatch`, 0 = one by one). Measured on the RTX 5080 with a 4-hour
+  video: one by one ~8x play speed / 5.7 GB VRAM, batch 8 ~60x / 7 GB, batch 16 ~80x / 9.3 GB. Batched output is 20-second blocks
+  unless `--sentence` splits it, and only the .srt has the split lines (the printed lines are used for progress only).
+  `--clip_timestamps` is NOT used: it switches VAD off and batched mode ignores it. Whisper (and ffmpeg) are tied to their parent with a
+  job object (`ChildProcesses`), so none is left running: before this an orphan Whisper kept the GPU busy and halved the speed.
+  GPU care (`GpuStatus.cs`, nvidia-smi): status shows load/VRAM/temperature; Whisper is frozen (NtSuspendProcess) at
+  `Settings.GpuTempLimit` (85 °C) until 8 °C cooler and while the list is paused; translation waits until listening is done (both models
+  do not fit in 16 GB); before listening, if free VRAM is short the Ollama models are unloaded (`AiClient.UnloadAsync`) and the batch
+  lowered; "out of memory" from Whisper retries the rest with batch 4, then one by one.
+  `SubtitleQueueWindow` (Video › Subtitles › AI subtitle helper): this video / selected / everything shown, languages, Fast or Careful,
+  skip videos that have subtitles, time estimate, the list with progress, Pause (Space), Stop (S), Start again (R), Remove (Del), order.
+  The player follows the worker with a 2 s timer (`WatchSubtitleWork`): the playing video's work files are loaded and reloaded as they
+  grow (`ShowWorkSubtitles`), then swapped for the finished ones; an OSD line says when a video is done.
+  Tested 2026-12-15: 50-min and 8-min clips of real Japanese audio through the worker (kill mid-run and resume, pause, stop, KO+EN);
+  the helper window was drawn with `tierp --shot-subtitles <png>` (DEBUG only). Not tested by hand: the menu items and buttons, the
+  in-player reload while a video plays, overheat and out-of-memory paths (no such situation came up).
+  Not built: "pause while a video plays" option (Whisper only runs at below-normal CPU priority), non-Japanese audio.
   **Suggest tags from file names** / **Spread names within folders** (Tags menu; `TagSuggestWindow`, modes FileNames / Spread):
   file names that look random are skipped without asking the AI (`Meaningless`: hex/mixed-case hash tokens, GUIDs, digits or dates only,
   VID_/IMG_/screen recording names, under 3 letters). Existing tags written in a name as whole words are ticked; the AI (provider of

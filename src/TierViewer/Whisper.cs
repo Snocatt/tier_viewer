@@ -178,7 +178,12 @@ public static class Whisper
     {
         var from = heard.Count > 0 ? heard[^1].End : TimeSpan.Zero;
         var to = piece >= pieces - 1 ? TimeSpan.MaxValue : (piece + 1) * Piece;
-        heard.AddRange(cues.Where(c => c.Start >= from - TimeSpan.FromMilliseconds(100) && c.Start < to).OrderBy(c => c.Start));
+        foreach (var c in cues.Where(c => c.Start >= from - TimeSpan.FromMilliseconds(100) && c.Start < to).OrderBy(c => c.Start))
+        {
+            // Whisper sometimes gets stuck and repeats one line dozens of times: keep three in a row at most.
+            if (heard.Count >= 3 && heard[^1].Text == c.Text && heard[^2].Text == c.Text && heard[^3].Text == c.Text) continue;
+            heard.Add(c);
+        }
     }
 
     /// <summary>Copy the sound of a video from a time on (no re-encoding) with the ffmpeg that comes with Whisper.</summary>

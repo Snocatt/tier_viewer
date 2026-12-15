@@ -10,9 +10,6 @@ namespace TierViewer;
 /// file is reloaded after each batch, so the start of the video has subtitles within a minute or two.</summary>
 public partial class MainWindow
 {
-    CancellationTokenSource? _subJob;
-    string _subJobState = "";
-
     static readonly (string Lang, string Label)[] SubLanguages = { ("ko", "Korean"), ("en", "English"), ("ja", "Japanese") };
 
     void AddAiSubtitleItems(MenuItem subs)
@@ -32,13 +29,20 @@ public partial class MainWindow
         subs.Items.Add(size);
 
         subs.Items.Add(new Separator());
-        if (_subJob != null)
-            subs.Items.Add(Item($"Stop AI subtitles ({_subJobState})", () => _subJob?.Cancel()));
+        // The work itself runs in the background worker; these only put videos on its list and show how it goes.
+        var queue = SubtitleQueue.Read();
+        var mine = _current is { IsOnline: false } cur ? queue.Items.FirstOrDefault(i => string.Equals(i.Video, cur.FullPath, StringComparison.OrdinalIgnoreCase)) : null;
+        var status = SubtitleQueue.Status();
+        if (mine is { State: "working" or "waiting" })
+            subs.Items.Add(Item(mine.State == "working" ? $"AI subtitles for this video: {status?.Text.Split(" · ")[0] ?? "starting"}" : "AI subtitles for this video: waiting in the list",
+                ShowSubtitleHelper));
         else
-            subs.Items.Add(Item(_current is { IsOnline: false } cur && SubtitleWork.Find(cur.FullPath) is { } work
-                    ? $"Continue AI subtitles ({(work.State.HeardDone ? "heard, translating" : $"heard {work.HeardPercent()}%")})"
-                    : "Make AI subtitles (Japanese → Korean, English)", MakeAiSubtitles,
+            subs.Items.Add(Item(_current is { IsOnline: false } c && SubtitleWork.Find(c.FullPath) is { } work
+                    ? $"Go on with AI subtitles for this video ({(work.State.HeardDone ? "heard, translating" : $"heard {work.HeardPercent()}%")})"
+                    : "Make AI subtitles for this video", MakeAiSubtitles,
                 enabled: _current is { IsOnline: false }));
+        int waiting = queue.Items.Count(i => i.State is "waiting" or "working");
+        subs.Items.Add(Item(waiting > 0 ? $"AI subtitle helper… ({waiting} in the list)" : "AI subtitle helper…", ShowSubtitleHelper));
         var show = new MenuItem { Header = "Show AI subtitles in" };
         foreach (var (lang, label) in SubLanguages)
             show.Items.Add(Item(label, () => ShowSubtitleLanguage(lang), Settings.Current.SubtitleShow == lang));
@@ -97,42 +101,64 @@ public partial class MainWindow
         catch (Exception) { }
     }
 
-    async void MakeAiSubtitles()
+    /// <summary>Put this video on the AI subtitle list with the languages and speed last used; the background worker does the rest.</summary>
+    void MakeAiSubtitles()
     {
-        if (_current is not { IsOnline: false } item || _subJob != null) return;
-        var video = item.FullPath;
-        var name = Path.GetFileName(video);
-        bool listen = SubtitleWork.Find(video) is { } w ? !w.State.HeardDone : !File.Exists(Srt.PathFor(video, "ja"));
-        if (listen && Whisper.Find() == null)
+        if (_current is not { IsOnline: false } item) return;
+        if (!WhisperReady()) return;
+        SubtitleQueue.Add(new[] { item.FullPath }, Settings.Current.SubtitleLanguages.ToList(), Settings.Current.WhisperBatch);
+        SubtitleQueue.StartWorker();
+        WatchSubtitleWork();
+        Osd("AI subtitles: started in the background (Video > Subtitles > AI subtitle helper shows the progress)");
+    }
+
+    bool WhisperReady()
+    {
+        if (Whisper.Find() != null) return true;
+        System.Windows.MessageBox.Show(this,
+            "The speech recognition engine is not installed.\n\nPut Faster-Whisper-XXL (github.com/Purfview/whisper-standalone-win) in\n" +
+            Path.Combine(OnlineTools.UserDir, "Faster-Whisper-XXL"), "AI subtitles");
+        return false;
+    }
+
+    SubtitleQueueWindow? _subWindow;
+
+    void ShowSubtitleHelper()
+    {
+        if (!WhisperReady()) return;
+        if (_subWindow != null) { _subWindow.Activate(); return; }
+        _subWindow = new SubtitleQueueWindow(_current, Playlist.SelectedFiles(), Playlist.MatchingItems()) { Owner = this };
+        _subWindow.Closed += (_, _) => _subWindow = null;
+        _subWindow.Show();
+        WatchSubtitleWork();
+    }
+
+    System.Windows.Threading.DispatcherTimer? _subTimer;
+    readonly Dictionary<string, DateTime> _subSeen = new(StringComparer.OrdinalIgnoreCase);
+    string _subWas = "";
+    int _subIdle;
+
+    /// <summary>While the worker runs: every 2 s, load or reload the playing video's subtitle files as they grow, and
+    /// say so when a video is finished. Stops by itself when the worker has ended.</summary>
+    void WatchSubtitleWork()
+    {
+        _subTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), System.Windows.Threading.DispatcherPriority.Background, (_, _) =>
         {
-            System.Windows.MessageBox.Show(this,
-                "The speech recognition engine is not installed.\n\nPut Faster-Whisper-XXL (github.com/Purfview/whisper-standalone-win) in\n" +
-                Path.Combine(OnlineTools.UserDir, "Faster-Whisper-XXL"), "AI subtitles");
-            return;
-        }
-        var cts = _subJob = new CancellationTokenSource();
-        var show = Settings.Current.SubtitleShow;
-        try
-        {
-            Osd("AI subtitles: " + name + "…");
-            var result = await SubtitleJob.RunAsync(new SubtitleJob.Options
+            var status = SubtitleQueue.Status();
+            var now = status?.Video ?? "";
+            if (_subWas != "" && !string.Equals(_subWas, now, StringComparison.OrdinalIgnoreCase))
             {
-                Video = video, Length = item.Duration, Client = Ai.For("subtitles"),
-                // The language on screen first, while Whisper is still listening; then the others.
-                Languages = Settings.Current.SubtitleLanguages.OrderByDescending(l => l == show).ToList(),
-                Status = s => _subJobState = s, TranslateWhileListening = true,
-                Wrote = (lang, path, replaces) => Dispatcher.BeginInvoke(() =>
-                {
-                    if (!IsPlaying(video)) return;
-                    if (replaces != null) DropSrt(replaces);
-                    ShowSrt(path, lang == show);
-                }),
-            }, cts.Token);
-            Osd((result.Unfinished ? "AI subtitles not finished (run again to go on): " : "AI subtitles done: ") + result.Summary);
-        }
-        catch (OperationCanceledException) { Osd("AI subtitles stopped. What was made is saved; run again to go on"); }
-        catch (Exception ex) { Osd("AI subtitles failed: " + ex.Message); }
-        finally { _subJob = null; _subJobState = ""; cts.Dispose(); }
+                var done = SubtitleQueue.Read().Items.FirstOrDefault(i => string.Equals(i.Video, _subWas, StringComparison.OrdinalIgnoreCase));
+                if (done != null && done.State != "working")
+                    Osd($"AI subtitles {(done.State == "done" ? "done" : done.State == "stopped" ? "stopped" : "not finished")}: {Path.GetFileName(_subWas)} ({done.Message})");
+            }
+            _subWas = now;
+            ShowWorkSubtitles();
+            // A worker just started needs a moment to show up, so a few empty looks are allowed.
+            _subIdle = status == null && !SubtitleQueue.WorkerRunning() ? _subIdle + 1 : 0;
+            if (_subIdle > 5) _subTimer!.Stop();
+        }, Dispatcher);
+        _subTimer.Start();
     }
 
     /// <summary>Take a subtitle file out of the track list (a work file that a finished one replaces).</summary>
@@ -152,13 +178,32 @@ public partial class MainWindow
         }
         catch (Exception) { }
     }
-    /// <summary>A video with half-made subtitles opened: show what there is so far (the files in its work folder).</summary>
-    void ShowWorkSubtitles()
+
+    /// <summary>Show the playing video's AI subtitles: for a video still being worked on the growing files in its work
+    /// folder, reloaded when they change, then the finished files beside it. (Finished files that are there when a
+    /// video opens are loaded by mpv itself.)</summary>
+    void ShowWorkSubtitles(bool opened = false)
     {
-        if (_current is not { IsOnline: false } item || SubtitleWork.Find(item.FullPath) is not { } work) return;
+        if (_current is not { IsOnline: false } item) return;
+        if (opened || _subShownFor != item.FullPath) { _subSeen.Clear(); _subShownFor = item.FullPath; opened = true; }
+        var work = SubtitleWork.Find(item.FullPath);
         foreach (var (lang, _) in SubLanguages)
-            if (File.Exists(work.Path(lang)) && !File.Exists(Srt.PathFor(item.FullPath, lang)))
-                ShowSrt(work.Path(lang), lang == Settings.Current.SubtitleShow);
+        {
+            var final = Srt.PathFor(item.FullPath, lang);
+            var part = work?.Path(lang);
+            bool whole = File.Exists(final);
+            if (whole && part != null && _subSeen.Remove(part)) DropSrt(part);
+            var path = whole ? final : part != null && File.Exists(part) ? part : null;
+            if (path == null) continue;
+            var written = File.GetLastWriteTimeUtc(path);
+            if (_subSeen.TryGetValue(path, out var seen) && seen == written) continue;
+            _subSeen[path] = written;
+            if (whole && opened) continue;
+            ShowSrt(path, lang == Settings.Current.SubtitleShow);
+        }
     }
+
+    string _subShownFor = "";
+
     bool IsPlaying(string path) => string.Equals(_current?.FullPath, path, StringComparison.OrdinalIgnoreCase);
 }

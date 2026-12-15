@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 
 namespace TierViewer;
 
@@ -11,6 +11,16 @@ public partial class App : Application
         {
             try { FileAssociations.Unregister(); } catch { }
             Environment.Exit(0);
+            return;
+        }
+        // The AI subtitle worker, without a window: "tierp --subtitles-worker" works through the list of waiting
+        // videos; "tierp --subtitles <video>..." adds videos to it first.
+        if (e.Args.Length > 0 && e.Args[0] is "--subtitles" or "--subtitles-worker")
+        {
+            AppInfo.MigrateData();
+            if (e.Args.Length > 1) SubtitleQueue.Add(e.Args.Skip(1).Select(System.IO.Path.GetFullPath), Settings.Current.SubtitleLanguages.ToList());
+            int code = System.Threading.Tasks.Task.Run(SubtitleQueue.RunWorker).GetAwaiter().GetResult();
+            Environment.Exit(code);
             return;
         }
         // A second launch (e.g. a file double-clicked in Explorer) opens in the window already running.

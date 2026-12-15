@@ -29,6 +29,7 @@ public partial class MainWindow
                     Dispatcher.BeginInvoke(() =>
                     {
                         DrawMoments();
+                        if (d > 0) ShowWorkSubtitles();
                         // An online video's length is known once it plays.
                         if (_current is { IsOnline: true, Duration: null } it && d > 0) { it.Duration = TimeSpan.FromSeconds(d); _library?.CacheSeconds(it, d); _library?.SaveMetaIfChanged(); }
                     });

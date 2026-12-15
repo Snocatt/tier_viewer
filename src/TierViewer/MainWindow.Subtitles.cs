@@ -35,7 +35,9 @@ public partial class MainWindow
         if (_subJob != null)
             subs.Items.Add(Item($"Stop AI subtitles ({_subJobState})", () => _subJob?.Cancel()));
         else
-            subs.Items.Add(Item("Make AI subtitles (Japanese → Korean, English)", MakeAiSubtitles,
+            subs.Items.Add(Item(_current is { IsOnline: false } cur && SubtitleWork.Find(cur.FullPath) is { } work
+                    ? $"Continue AI subtitles ({(work.State.HeardDone ? "heard, translating" : $"heard {work.HeardPercent()}%")})"
+                    : "Make AI subtitles (Japanese → Korean, English)", MakeAiSubtitles,
                 enabled: _current is { IsOnline: false }));
         var show = new MenuItem { Header = "Show AI subtitles in" };
         foreach (var (lang, label) in SubLanguages)
@@ -100,8 +102,7 @@ public partial class MainWindow
         if (_current is not { IsOnline: false } item || _subJob != null) return;
         var video = item.FullPath;
         var name = Path.GetFileName(video);
-        var ja = Srt.PathFor(video, "ja");
-        bool listen = !File.Exists(ja);
+        bool listen = SubtitleWork.Find(video) is { } w ? !w.State.HeardDone : !File.Exists(Srt.PathFor(video, "ja"));
         if (listen && Whisper.Find() == null)
         {
             System.Windows.MessageBox.Show(this,
@@ -109,89 +110,55 @@ public partial class MainWindow
                 Path.Combine(OnlineTools.UserDir, "Faster-Whisper-XXL"), "AI subtitles");
             return;
         }
-        var client = Ai.For("subtitles");
         var cts = _subJob = new CancellationTokenSource();
-        var ct = cts.Token;
-        var heard = new List<Cue>();
-        Task<string?>? listening = null;
-        int heardPercent = 0;
-        var report = new List<string>();
+        var show = Settings.Current.SubtitleShow;
         try
         {
-            if (listen)
+            Osd("AI subtitles: " + name + "…");
+            var result = await SubtitleJob.RunAsync(new SubtitleJob.Options
             {
-                Osd("AI subtitles: listening to " + name + "…");
-                listening = Task.Run(() => Whisper.TranscribeAsync(video, ja, item.Duration,
-                    cue => { lock (heard) heard.Add(cue); }, new Progress<int>(p => heardPercent = p), ct));
-            }
-            else heard.AddRange(Srt.Read(ja));
-
-            // The language on screen first, while Whisper is still listening; then the others.
-            var langs = Settings.Current.SubtitleLanguages.Where(l => l != "ja").ToList();
-            if (client == null) langs.Clear();
-            var show = Settings.Current.SubtitleShow;
-            langs = langs.OrderByDescending(l => l == show).ToList();
-            if (show == "ja" && listen) langs.Insert(0, "ja");
-
-            foreach (var lang in langs)
-            {
-                var label = SubLanguages.FirstOrDefault(s => s.Lang == lang).Label ?? lang;
-                var path = Srt.PathFor(video, lang);
-                var output = new List<Cue>();
-                int kept = 0, next = 0;
-                string? error = null;
-                while (true)
+                Video = video, Length = item.Duration, Client = Ai.For("subtitles"),
+                // The language on screen first, while Whisper is still listening; then the others.
+                Languages = Settings.Current.SubtitleLanguages.OrderByDescending(l => l == show).ToList(),
+                Status = s => _subJobState = s, TranslateWhileListening = true,
+                Wrote = (lang, path, replaces) => Dispatcher.BeginInvoke(() =>
                 {
-                    bool heardAll = listening == null || listening.IsCompleted;
-                    List<Cue> source;
-                    lock (heard) source = heard.ToList();
-                    if (next >= source.Count && heardAll) break;
-                    int n = Math.Min(SubtitleTranslator.BatchSize, source.Count - next);
-                    if (n <= 0 || (n < SubtitleTranslator.BatchSize && !heardAll))
-                    {
-                        _subJobState = $"listening {heardPercent}%, {label} {output.Count} lines";
-                        await Task.Delay(1000, ct);
-                        continue;
-                    }
-                    Dictionary<int, string> lines;
-                    if (lang == "ja") (lines, error) = (Enumerable.Range(next, n).ToDictionary(i => i, i => source[i].Text), null);
-                    else
-                    {
-                        (lines, error) = await SubtitleTranslator.TranslateBatchAsync(source, next, n, lang, client!, ct);
-                        // The very first batch got nothing back: the AI is not reachable, skip this language.
-                        if (next == 0 && lines.Count == 0 && error != null && error != "blocked") { kept = -1; break; }
-                    }
-                    for (int i = next; i < next + n; i++)
-                    {
-                        if (!lines.TryGetValue(i, out var text)) { text = source[i].Text; kept++; }
-                        output.Add(new Cue { Start = source[i].Start, End = source[i].End, Text = text });
-                    }
-                    next += n;
-                    Srt.Write(path, output);
-                    if (IsPlaying(video)) ShowSrt(path, lang == show);
-                    _subJobState = listening is { IsCompleted: false } ? $"listening {heardPercent}%, {label} {output.Count} lines" : $"{label} {next * 100 / Math.Max(1, source.Count)}%";
-                }
-                report.Add(kept < 0 ? $"{label} failed ({error})" : kept > 0 ? $"{label}: {kept} lines kept in Japanese" : label);
-            }
-
-            if (listening != null)
-            {
-                _subJobState = $"listening {heardPercent}%";
-                var err = await listening;
-                if (err != null && heard.Count == 0) { Osd(err); return; }
-                // The lines as they came in are the ones the translations follow.
-                if (heard.Count > 0) Srt.Write(ja, heard);
-                if (IsPlaying(video) && File.Exists(ja)) ShowSrt(ja, show == "ja");
-            }
-            if (heard.Count == 0) { Osd("AI subtitles: no speech found in " + name); return; }
-            report.Insert(0, $"{heard.Count} lines");
-            if (client == null) report.Add("Japanese only: turn AI on in Preferences › AI to translate");
-            Osd("AI subtitles done: " + string.Join(" · ", report));
+                    if (!IsPlaying(video)) return;
+                    if (replaces != null) DropSrt(replaces);
+                    ShowSrt(path, lang == show);
+                }),
+            }, cts.Token);
+            Osd((result.Unfinished ? "AI subtitles not finished (run again to go on): " : "AI subtitles done: ") + result.Summary);
         }
-        catch (OperationCanceledException) { Osd("AI subtitles stopped"); }
+        catch (OperationCanceledException) { Osd("AI subtitles stopped. What was made is saved; run again to go on"); }
         catch (Exception ex) { Osd("AI subtitles failed: " + ex.Message); }
         finally { _subJob = null; _subJobState = ""; cts.Dispose(); }
     }
 
+    /// <summary>Take a subtitle file out of the track list (a work file that a finished one replaces).</summary>
+    void DropSrt(string path)
+    {
+        if (_mpv == null) return;
+        try
+        {
+            int count = int.TryParse(_mpv.GetString("track-list/count"), out var c) ? c : 0;
+            for (int i = 0; i < count; i++)
+                if (_mpv.GetString($"track-list/{i}/type") == "sub" &&
+                    string.Equals(Path.GetFullPath(_mpv.GetString($"track-list/{i}/external-filename") ?? "x:"), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                {
+                    _mpv.Command("sub-remove", _mpv.GetString($"track-list/{i}/id") ?? "");
+                    return;
+                }
+        }
+        catch (Exception) { }
+    }
+    /// <summary>A video with half-made subtitles opened: show what there is so far (the files in its work folder).</summary>
+    void ShowWorkSubtitles()
+    {
+        if (_current is not { IsOnline: false } item || SubtitleWork.Find(item.FullPath) is not { } work) return;
+        foreach (var (lang, _) in SubLanguages)
+            if (File.Exists(work.Path(lang)) && !File.Exists(Srt.PathFor(item.FullPath, lang)))
+                ShowSrt(work.Path(lang), lang == Settings.Current.SubtitleShow);
+    }
     bool IsPlaying(string path) => string.Equals(_current?.FullPath, path, StringComparison.OrdinalIgnoreCase);
 }

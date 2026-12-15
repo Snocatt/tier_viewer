@@ -88,6 +88,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   moment, else 20-80 %; clips <= 6 s loop whole) in one shared small mpv (no audio/OSD/keys, hwdec, skip loop filter). The video
   window takes the mouse, so a 120 ms cursor check ends it; a click on it plays like the card. Local files only.
   `Settings.InsightPreview` (Preferences, default on).
+- Home screen (large Insight only) starts with NEXT STEPS cards (Rate: unrated, Tag: untagged → bulk look-up, Organize: `TagClusters.Find`, Enjoy: top-tier tournament; a stage with nothing to do is hidden) and ends with a TOOLS row (Arena, Trophy Room, Streaming Center, AI subtitles, Clean-up, Reorganize). Built in `HomeSteps`/`HomeTools` from the list filter words and the command table.
   Preferences "Insight cards show": Thumbnails (default) or File names only (`Settings.InsightThumbnails`; text cards with tier,
   reason and length, no pictures and no hover preview).
 - **Trophy Room** (menu next to Arena, O; `TrophyRoomWindow`, pages 1-3 by number key): Hall of Fame (`CentralDb.HallOfFame`, id → At, Why

@@ -36,6 +36,11 @@ public sealed class TagCleanupWindow : Window
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly Button _merge = new() { Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsDefault = false };
     readonly Button _undo = new() { Content = "Undo (Ctrl+Z)", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
+    readonly Button _ask = new() { Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
+    /// <summary>Groups the AI found (kept until the window closes; refreshed after each merge).</summary>
+    List<TagClusters.Cluster> _aiFound = new();
+    List<TagClusters.Cluster> _aiClusters = new();
+    CancellationTokenSource? _cts;
     readonly List<Group> _groups = new();
     readonly Stack<Step> _steps = new();
     readonly Brush _muted = (Brush)Application.Current.FindResource("MutedBrush");
@@ -67,6 +72,8 @@ public sealed class TagCleanupWindow : Window
         var close = new Button { Content = "Close", IsCancel = true, Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
         var bottom = new DockPanel { Margin = new Thickness(14, 10, 14, 14) };
         foreach (var b in new[] { close, _merge, _undo }) { DockPanel.SetDock(b, Dock.Right); bottom.Children.Add(b); }
+        DockPanel.SetDock(_ask, Dock.Left);
+        bottom.Children.Add(_ask);
         bottom.Children.Add(_status);
 
         var root = new DockPanel();
@@ -79,6 +86,9 @@ public sealed class TagCleanupWindow : Window
 
         _merge.Click += (_, _) => Merge();
         _undo.Click += (_, _) => Undo();
+        _ask.Click += async (_, _) => await AskAi();
+        Closed += (_, _) => _cts?.Cancel();
+        SetAskButton();
         PreviewKeyDown += OnKey;
         Loaded += (_, _) => Focus();
         Fill();
@@ -90,18 +100,71 @@ public sealed class TagCleanupWindow : Window
         _groups.Clear();
         var clusters = TagClusters.Find(_library);
         foreach (var c in clusters) _groups.Add(MakeGroup(c));
+        var known = _library.TagCounts().Select(c => TagDb.AsciiLower(c.Tag)).ToHashSet();
+        _aiClusters = _aiFound.Select(c => Refresh(c, known)).OfType<TagClusters.Cluster>().ToList();
+        foreach (var c in _aiClusters) _groups.Add(MakeGroup(c));
         foreach (var g in _groups) _cards.Children.Add(g.Card);
         if (_groups.Count == 0)
             _cards.Children.Add(new TextBlock { Text = "No similar tags left. Nice and tidy.", Foreground = _muted, Margin = new Thickness(0, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
-        int tags = clusters.Sum(c => c.Others.Count + 1);
+        int tags = clusters.Concat(_aiClusters).Sum(c => c.Others.Count + 1);
         _summary.Text = _groups.Count == 0 ? "Tags that look like the same thing are grouped here." :
             $"{_groups.Count} groups of similar tags ({tags} tags). Sure matches are ticked; looser ones (name inside a name, always together) are not.";
+        if (_aiClusters.Count > 0) _summary.Text += " " + L.F("tagcleanup.ai.summary", "{0} of the groups come from AI (same meaning, other spelling or language): check them before merging.", _aiClusters.Count);
         _current = Math.Clamp(_current, 0, Math.Max(0, _groups.Count - 1));
         Highlight();
         Update();
     }
 
-    Group MakeGroup(TagClusters.Cluster c)
+    void SetAskButton()
+    {
+        var provider = Ai.ProviderFor("tags");
+        _ask.Content = _cts != null ? L.T("tagcleanup.ai.stop", "Stop AI") : L.T("tagcleanup.ai.ask", "Find same meaning with AI…");
+        _ask.IsEnabled = _cts != null || provider != Ai.None;
+        _ask.ToolTip = provider == Ai.None
+            ? L.T("tagcleanup.ai.off", "AI is off. Pick a provider in Preferences › AI to also find translations, abbreviations and synonyms.")
+            : L.F("tagcleanup.ai.tip", "Ask {0} ({1}) for tags that mean the same but are written differently: Korean / Japanese / English, abbreviations, romanizations, synonyms. Nothing is merged until you tick and merge it.",
+                Ai.Info(provider).Name, Ai.Model(provider));
+    }
+
+    async Task AskAi()
+    {
+        if (_cts != null) { _cts.Cancel(); return; }
+        var client = Ai.For("tags");
+        if (client == null) { Say(L.T("tagcleanup.ai.off", "AI is off. Pick a provider in Preferences › AI to also find translations, abbreviations and synonyms.")); return; }
+        _cts = new CancellationTokenSource();
+        SetAskButton();
+        try
+        {
+            var rules = TagClusters.Find(_library);
+            var r = await TagCleanupAi.FindAsync(_library, client, rules,
+                (done, all) => Say(L.F("tagcleanup.ai.asking", "Asking {0}… {1} of {2} tags", client.Model, done, all) +
+                    (done == 0 ? L.T("tagcleanup.ai.loading", " (a local model can take a minute to load)") : "")), _cts.Token);
+            _aiFound = r.Clusters;
+            Fill();
+            var parts = new List<string> { L.F("tagcleanup.ai.found", "AI found {0} more groups", _aiClusters.Count) };
+            if (r.Blocked > 0) parts.Add(L.F("tagcleanup.ai.blocked", "{0} questions blocked by the service", r.Blocked));
+            if (r.Failed > 0) parts.Add(L.F("tagcleanup.ai.failed", "{0} failed: {1}", r.Failed, r.Error));
+            Say(string.Join(" · ", parts) + (_aiClusters.Count > 0 ? L.T("tagcleanup.ai.check", ". They are not ticked: tick the ones that really are the same.") : "."));
+        }
+        catch (OperationCanceledException) { if (IsLoaded) Say(L.T("tagcleanup.ai.stopped", "AI stopped.")); }
+        finally
+        {
+            _cts.Dispose();
+            _cts = null;
+            if (IsLoaded) SetAskButton();
+        }
+    }
+
+    /// <summary>An AI group after a merge: only tags still in the library and not marked "Not the same"; null when under two are left.</summary>
+    TagClusters.Cluster? Refresh(TagClusters.Cluster c, HashSet<string> known)
+    {
+        var keep = new List<TagClusters.Member>();
+        foreach (var m in new[] { new TagClusters.Member(c.Target, c.TargetCount, 0, TagClusters.Why.Ai) }.Concat(c.Others))
+            if (known.Contains(TagDb.AsciiLower(m.Tag)) && keep.All(k => !TagClusters.IsIgnored(k.Tag, m.Tag)))
+                keep.Add(m with { Here = _library.TagCount(m.Tag) });
+        if (keep.Count < 2) return null;
+        return new TagClusters.Cluster(keep[0].Tag, keep[0].Count, keep.Skip(1).ToList());
+    }    Group MakeGroup(TagClusters.Cluster c)
     {
         var all = new List<(string Tag, int Count, int Here, TagClusters.Why? Why)> { (c.Target, c.TargetCount, _library.TagCount(c.Target), null) };
         all.AddRange(c.Others.Select(o => (o.Tag, o.Count, o.Here, (TagClusters.Why?)o.Why)));

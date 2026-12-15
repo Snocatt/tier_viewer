@@ -252,10 +252,13 @@ Done and verified in the app unless marked otherwise:
   "a_b" made of two existing tags becomes both. Manage Tags suggestions also pair "x (series)"/"x" and, for named
   categories (artist, character, series, actor, director, studio), "samus"/"samus_aran"; "Not the same" remembers
   the pair (`Settings.IgnoredMerges`).
-  **Clean-up wizard** (Tags → Clean up similar tags, or the button in Manage Tags; `TagCleanupWindow` + `TagClusters`, rules only, no AI):
+  **Clean-up wizard** (Tags → Clean up similar tags, or the button in Manage Tags; `TagCleanupWindow` + `TagClusters`; optional AI via `TagCleanupAi`):
   groups tags linked by spelling (case, _ - spaces, plural incl. -ies, "(series)"), one typo, a name inside a name (named
   categories; other tags need a 5+ letter whole word at the start or end), or 80 %+ shared files (3+ each). Loose links
-  may not grow a group past 6. Spelling/typo are ticked, looser ones not. Keys: ↑↓ group, Space tick group, 1–9 tick a tag,
+  may not grow a group past 6. "Find same meaning with AI…" asks the "tags" AI provider (200 tags per question) for
+  same-meaning tags in other spellings/languages (KO/JA/EN translations, abbreviations, romanizations, synonyms); they become
+  extra groups marked "same meaning (AI)", never ticked, kept until the window closes; off when AI is off.
+  Spelling/typo are ticked, looser ones not. Keys: ↑↓ group, Space tick group, 1–9 tick a tag,
   Shift+1–9 or double-click keep that name, F2 type a name, N not the same, A tick all, Enter merge all ticked, Ctrl+Z/u undo.
   Merges go through `ReplaceTags` (aliases in TagRenames); unticked tags of a merged group are remembered as different.
   Undo restores the library entries, `CentralDb.SaveTagState/RestoreTagState`, IgnoredMerges and tag colours/categories.

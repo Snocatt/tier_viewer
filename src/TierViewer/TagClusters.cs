@@ -8,7 +8,7 @@ namespace TierViewer;
 /// </summary>
 public static class TagClusters
 {
-    public enum Why { Spelling, Typo, Contains, Together }
+    public enum Why { Spelling, Typo, Contains, Together, Ai }
 
     /// <summary>Spelling and typo links are ticked by default; the looser ones are offered unticked.</summary>
     public static bool Strong(Why w) => w is Why.Spelling or Why.Typo;
@@ -18,6 +18,7 @@ public static class TagClusters
         Why.Spelling => "same spelling",
         Why.Typo => "one letter apart",
         Why.Contains => "name inside the other",
+        Why.Ai => L.T("tagcleanup.why.ai", "same meaning (AI)"),
         _ => "always on the same files",
     };
 

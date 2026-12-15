@@ -91,9 +91,21 @@ public partial class MainWindow
     }
 
     /// <summary>Open any mix of folders (scanned recursively) and media files, and start playing.</summary>
-    void OpenPaths(IReadOnlyList<string> paths)
+    void OpenPaths(IReadOnlyList<string> paths, bool ask = true)
     {
         if (_mpv == null) return;
+        // A list is already open: add to it or open as a new list (Preferences can remember the answer).
+        if (ask && _library is { IsStreaming: false } open && open.Items.Count > 0)
+        {
+            var choice = Settings.Current.OpenWhileLoaded switch
+            {
+                "add" => OpenChoice.Add,
+                "new" => OpenChoice.New,
+                _ => OpenChoiceDialog.Ask(this, paths),
+            };
+            if (choice == OpenChoice.Cancel) return;
+            if (choice == OpenChoice.Add) { AddPaths(open, paths); return; }
+        }
         var library = Library.Open(paths);
         if (library == null)
         {
@@ -104,7 +116,21 @@ public partial class MainWindow
         if (!Modes.Private) Settings.Current.LastOpened = paths.ToList(); // a private session never becomes "the last folder"
         Settings.Current.AddRecent(paths);
         // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
-        UseLibrary(library, library.Root, play: Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists));
+        var play = Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists);
+        if (!play) Stop(); // the old video must not keep playing behind the new list
+        UseLibrary(library, library.Root, play);
+    }
+
+    /// <summary>Add folders and files to the open list; what is playing keeps playing.</summary>
+    void AddPaths(Library library, IReadOnlyList<string> paths)
+    {
+        var added = library.AddFiles(paths);
+        if (added.Count == 0) { Osd("Nothing new to add: those videos are already in the list"); return; }
+        if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Settings.Current.AddRecent(paths);
+        Osd($"Added {added.Count} video{(added.Count == 1 ? "" : "s")} to the list");
+        LoadDurations(library);
+        LoadFingerprints(library);
     }
 
     /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
@@ -126,6 +152,7 @@ public partial class MainWindow
         _library.Changed += OnLibraryChanged;
         PlaylistView.HoldDir = HoldDir;
         _current = null;
+        UpdateInfo();
         _seen.Clear();
         _history.Clear();
 

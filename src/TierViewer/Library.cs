@@ -190,6 +190,18 @@ public sealed partial class Library
 
     public static Library? Open(IReadOnlyList<string> paths)
     {
+        var files = MediaFiles(paths);
+        if (files.Count == 0) return null;
+
+        var first = Path.GetFullPath(paths[0]);
+        var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
+        var items = files.Select((f, i) => new MediaItem(i + 1, Path.GetFullPath(f))).ToList();
+        return new Library(FindRoot(start), items);
+    }
+
+    /// <summary>The media files in these folders (recursive, natural order) and files.</summary>
+    static List<string> MediaFiles(IReadOnlyList<string> paths)
+    {
         var files = new List<string>();
         foreach (var path in paths)
         {
@@ -200,12 +212,27 @@ public sealed partial class Library
             else if (File.Exists(path) && IsMedia(path))
                 files.Add(path);
         }
-        if (files.Count == 0) return null;
+        return files;
+    }
 
-        var first = Path.GetFullPath(paths[0]);
-        var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
-        var items = files.Select((f, i) => new MediaItem(i + 1, Path.GetFullPath(f))).ToList();
-        return new Library(FindRoot(start), items);
+    /// <summary>Add the media in these folders and files to this open list; files already in it are skipped.
+    /// Their ratings and tags are kept in this library's .tags.json. Returns the items added.</summary>
+    public List<MediaItem> AddFiles(IReadOnlyList<string> paths)
+    {
+        var have = Items.Where(i => !i.IsOnline).Select(i => i.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var added = new List<MediaItem>();
+        foreach (var f in MediaFiles(paths).Select(Path.GetFullPath))
+        {
+            if (!have.Add(f)) continue;
+            var item = new MediaItem(Items.Count + 1, f) { Video = VideoRef.FromFile(f, deep: false) };
+            Items.Add(item);
+            Refresh(item);
+            added.Add(item);
+        }
+        if (added.Count == 0) return added;
+        if (LinkVideos(added) > 0) Save();
+        RaiseChanged();
+        return added;
     }
 
     public static bool IsMedia(string path) => Config.MediaExtensions.Contains(Path.GetExtension(path));

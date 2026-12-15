@@ -18,6 +18,8 @@ public sealed partial class PreferencesWindow
 
     readonly CheckBox _playOnOpen = new() { Content = "Play immediately when a folder is opened (off: show the home screen first)", IsChecked = Settings.Current.PlayOnOpen };
     readonly ComboBox _insightCards = Choice(200, new[] { "Thumbnails", "File names only" }, Settings.Current.InsightThumbnails ? 0 : 1);
+    readonly ComboBox _openWhileLoaded = Choice(220, new[] { "Ask every time", "Add to the current list", "Open as a new list" },
+        Settings.Current.OpenWhileLoaded switch { "add" => 1, "new" => 2, _ => 0 });
     readonly CheckBox _insightPreview = new() { Content = "Play a short muted preview when the mouse rests on a cover", IsChecked = Settings.Current.InsightPreview };
     readonly TextBox _holdFolder = new() { Text = Settings.Current.HoldFolder, Width = 160 };
     readonly TextBox _fameDays = Num(Settings.Current.HallOfFameDays);
@@ -100,6 +102,7 @@ public sealed partial class PreferencesWindow
         var page = new StackPanel();
         page.Children.Add(Section("Opening a folder"));
         page.Children.Add(Ui.Spaced(_playOnOpen));
+        page.Children.Add(Ui.Row("When a list is already open", _openWhileLoaded, labelWidth: 200));
         page.Children.Add(Section("Home screen"));
         _insightCards.SelectionChanged += (_, _) => _insightPreview.IsEnabled = _insightCards.SelectedIndex == 0;
         _insightPreview.IsEnabled = _insightCards.SelectedIndex == 0;
@@ -157,6 +160,7 @@ public sealed partial class PreferencesWindow
     void SaveLibrary(Settings s)
     {
         s.PlayOnOpen = _playOnOpen.IsChecked == true;
+        s.OpenWhileLoaded = _openWhileLoaded.SelectedIndex switch { 1 => "add", 2 => "new", _ => "ask" };
         s.InsightPreview = _insightPreview.IsChecked == true;
         s.InsightThumbnails = _insightCards.SelectedIndex == 0;
         s.HoldFolder = _holdFolder.Text.Trim();

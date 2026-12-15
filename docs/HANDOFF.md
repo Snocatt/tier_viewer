@@ -83,7 +83,11 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   thumbnail (`ShellThumb`, cached, 2 at a time). Clicking a cover plays its group from there. `i` (command `home`) toggles it
   over a playing video (pauses, and resumes on the way back). The side panel has a Playlist / Insight switch (compact rows).
   A folder opens to the home screen; `Settings.PlayOnOpen` (Preferences, default off) plays at once; a file opened directly
-  always plays, then an OSD line sums up Insight. Space with nothing loaded plays the first file in scope.
+  always plays, then an OSD line sums up Insight. Space with nothing loaded plays the first file in scope. A folder opened as a new
+  list stops the playing video first (it used to keep playing behind the home screen). Opening files or folders (menus, recent, drop,
+  Explorer hand-off) while a local list is open asks `OpenChoiceDialog`: add to the current list (A / 1 / Enter, `Library.AddFiles`,
+  playing video keeps playing, ratings go to the open library's .tags.json) or open as new (S / 2); D ticks "remember", which sets
+  `Settings.OpenWhileLoaded` ask/add/new (Preferences, Library and Insight). Reopen-last at startup never asks.
   **Hover preview** (`CardPreview.cs`): 0.3 s over a cover card plays a muted 4 s loop in the cover (ab-loop from a random favourite
   moment, else 20-80 %; clips <= 6 s loop whole) in one shared small mpv (no audio/OSD/keys, hwdec, skip loop filter). The video
   window takes the mouse, so a 120 ms cursor check ends it; a click on it plays like the card. Local files only.

@@ -139,7 +139,8 @@ public partial class MainWindow : Window
     void UpdateInfo()
     {
         var item = _current;
-        FileNameText.Text = item?.Name ?? "Open a folder to start (File › Open folder, or drop it here)";
+        FileNameText.Text = item?.Name ?? (_library is { Items.Count: > 0 } ? "Nothing playing: pick a video from the list"
+            : "Open a folder to start (File › Open folder, or drop it here)");
         TierBadge.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item != null)
         {

@@ -123,6 +123,8 @@ public sealed class Settings
     public bool ReopenLast { get; set; }
     /// <summary>Start playing right away when a folder is opened (off: show the Insight home screen first).</summary>
     public bool PlayOnOpen { get; set; }
+    /// <summary>Opening files or folders while a list is open: "ask", "add" (to the open list) or "new" (open as a new list).</summary>
+    public string OpenWhileLoaded { get; set; } = "ask";
     /// <summary>Insight cover cards play a short muted preview on mouse-over.</summary>
     /// <summary>Insight cards show pictures (thumbnails); off = file names only (and no hover preview).</summary>
     public bool InsightThumbnails { get; set; } = true;

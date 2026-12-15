@@ -32,7 +32,7 @@ public partial class MainWindow
     {
         if (!Modes.ReopenLast) return;
         var paths = Settings.Current.LastOpened.Where(p => Directory.Exists(p) || File.Exists(p)).ToList();
-        if (paths.Count > 0) OpenPaths(paths);
+        if (paths.Count > 0) OpenPaths(paths, ask: false);
     }
 
     void SaveLastState()

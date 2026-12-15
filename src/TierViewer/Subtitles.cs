@@ -75,6 +75,10 @@ public static class SubtitleTranslator
         ["ko"] = "Korean", ["en"] = "English",
     };
 
+    /// <summary>Starts the error of a request that never reached the AI server.</summary>
+    public const string Unreachable = "AI not reachable: ";
+    public static bool IsUnreachable(string? error) => error != null && error.StartsWith(Unreachable, StringComparison.Ordinal);
+
     public const int BatchSize = 20;
     const int Context = 3;
 
@@ -84,13 +88,24 @@ public static class SubtitleTranslator
         int from, int count, string lang, AiClient client, CancellationToken ct)
     {
         var name = Languages.GetValueOrDefault(lang, lang);
-        var ids = Enumerable.Range(from, count).ToList();
+        // A line said again word for word in the same batch is translated once and the answer used for all of them.
+        var firstOf = new Dictionary<string, int>();
+        var twins = new Dictionary<int, int>();
+        var ids = new List<int>();
+        foreach (var i in Enumerable.Range(from, count))
+        {
+            var key = Tidy(source[i].Text);
+            if (firstOf.TryGetValue(key, out var first)) twins[i] = first;
+            else { firstOf[key] = i; ids.Add(i); }
+        }
         var got = await Ask(source, ids, name, client, ct);
         var done = new Dictionary<int, string>();
         foreach (var i in ids)
             if (got.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) done[i] = t;
-        // Nothing came back at all and there was an error: the AI is not reachable, don't retry line by line.
-        if (done.Count == 0 && got.Error != null && got.Error != "blocked") return (done, got.Error);
+        // The AI server did not answer at all (not running, wrong address): don't retry line by line.
+        // Any other error (a refusal, "token repeat limit reached" on a line of あああ…) is about these lines:
+        // they are tried one by one below, and a line that still fails keeps the Japanese.
+        if (done.Count == 0 && IsUnreachable(got.Error)) return (done, got.Error);
         string? error = got.Error;
         foreach (var i in ids.Where(i => !done.ContainsKey(i)).ToList())
         {
@@ -98,7 +113,11 @@ public static class SubtitleTranslator
             var one = await Ask(source, new() { i }, name, client, ct);
             if (one.Lines.TryGetValue(i, out var t) && Good(t, source[i].Text)) done[i] = t;
             else error = one.Error ?? error ?? "no usable answer";
+            // The server went away in the middle: stop here, the caller goes on from this batch next time.
+            if (IsUnreachable(one.Error)) return (new(), one.Error);
         }
+        foreach (var (i, first) in twins)
+            if (done.TryGetValue(first, out var t)) done[i] = t;
         return (done, error);
     }
 
@@ -148,7 +167,7 @@ public static class SubtitleTranslator
         AiReply reply;
         try { reply = await client.ChatAsync(system, user.ToString(), schema, ct); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return (result, ex.Message); }
+        catch (Exception ex) { return (result, Unreachable + ex.Message); }
         if (reply.Text == null) return (result, reply.Blocked ? "blocked" : reply.Error);
         if (Ai.ParseJson(reply.Text)?["lines"] is JsonArray arr)
             foreach (var n in arr)
@@ -157,5 +176,34 @@ public static class SubtitleTranslator
         return (result, null);
     }
 
-    static string Flat(string s) => s.Replace("\n", " / ");
+    static string Flat(string s) => Tidy(s).Replace("\n", " / ");
+
+    static readonly Regex SameLetter = new(@"(\p{L})\1{4,}"), SamePhrase = new(@"(.{2,8}?)\1{3,}"),
+        GapInJapanese = new(@"(?<=[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}、。!?!?])[ 　]+(?=[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}])");
+
+    static readonly Regex Filler = new(@"[\s\p{P}\p{S}…]"),
+        OnlySounds = new(@"^(?:[あぁいぃうぅえぇおぉんっー〜アァイィウゥエェオォンッ]|は[ぁあっ]|ふ[ぅうっ]|ひ[ぃっ]|ハ[ァアッ]|フ[ゥウッ])+$");
+    /// <summary>Real words that are spelled with the same few letters as moans.</summary>
+    static readonly HashSet<string> ShortWords = new() { "いい", "いいえ", "いえ", "ええ", "おい", "おおい", "うん", "ううん", "おう", "あう", "いう", "うえ", "あい", "えい", "いいん", "おん" };
+
+    /// <summary>A line with no words in it: a moan, a breath, a held vowel ("ああああ…", "んっ", "はぁはぁ", "♪").
+    /// Such lines are not sent to the translation model and are left out of the translated subtitles
+    /// (<see cref="Settings.SubtitleSkipSounds"/>); the Japanese file keeps them.</summary>
+    public static bool IsSound(string text)
+    {
+        var bare = Filler.Replace(Tidy(text), "");
+        return bare.Length == 0 || (OnlySounds.IsMatch(bare) && !ShortWords.Contains(bare));
+    }
+
+    /// <summary>Clean a line Whisper heard: a letter held for a long time ("ああああああああ", often 50 and more) becomes
+    /// four of it and "…", a short sound repeated over and over ("はぁはぁはぁはぁはぁ") three times and "…", and stray
+    /// blanks inside Japanese words go ("早 く" → "早く"). Long runs made the translation model repeat itself until the
+    /// server stopped it ("token repeat limit reached"), which held up every line after them.</summary>
+    public static string Tidy(string text)
+    {
+        text = GapInJapanese.Replace(text, "");
+        text = SameLetter.Replace(text, m => new string(m.Groups[1].Value[0], 4) + "…");
+        text = SamePhrase.Replace(text, m => m.Groups[1].Value + m.Groups[1].Value + m.Groups[1].Value + "…");
+        return text.Replace("……", "…");
+    }
 }

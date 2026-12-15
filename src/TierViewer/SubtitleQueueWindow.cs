@@ -25,6 +25,7 @@ public sealed class SubtitleQueueWindow : Window
     readonly RadioButton _pickFiles = new();
     readonly RadioButton _pickCurrent = new(), _pickSelected = new(), _pickShown = new();
     readonly CheckBox _ko = new() { Content = "Korean" }, _en = new() { Content = "English" };
+    readonly CheckBox _sounds = new() { Content = "Leave moans and other wordless sounds out of the translations" };
     readonly CheckBox _skip = new() { Content = "Skip videos that already have these subtitles", IsChecked = true };
     readonly RadioButton _fast = new() { Content = "Fast (about 5 minutes for a 4-hour video on an RTX 5080)" };
     readonly RadioButton _careful = new() { Content = "Careful (one line at a time: about 7 times slower, less graphics memory)" };
@@ -92,8 +93,12 @@ public sealed class SubtitleQueueWindow : Window
         top.Children.Add(Heading("Speed"));
         (Settings.Current.WhisperBatch > 1 ? _fast : _careful).IsChecked = true;
         foreach (var r in new[] { _fast, _careful }) { r.GroupName = "speed"; Dress(r); top.Children.Add(r); }
+        Dress(_sounds);
+        _sounds.IsChecked = Settings.Current.SubtitleSkipSounds;
+        _sounds.Margin = new Thickness(0, 6, 0, 0);
+        top.Children.Add(_sounds);
         Dress(_skip);
-        _skip.Margin = new Thickness(0, 10, 0, 0);
+        _skip.Margin = new Thickness(0, 2, 0, 0);
         top.Children.Add(_skip);
         top.Children.Add(_estimate);
         top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _add } });
@@ -228,6 +233,7 @@ public sealed class SubtitleQueueWindow : Window
         if (items.Count == 0) return;
         Settings.Current.SubtitleLanguages = Languages();
         Settings.Current.WhisperBatch = _fast.IsChecked == true ? 8 : 0;
+        Settings.Current.SubtitleSkipSounds = _sounds.IsChecked == true;
         Settings.Current.Save();
         SubtitleQueue.Add(items.Select(i => i.FullPath), Languages(), Settings.Current.WhisperBatch);
         SubtitleQueue.StartWorker();

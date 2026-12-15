@@ -75,6 +75,8 @@ public sealed class Settings
     public string WhisperModel { get; set; } = "large-v2";
     /// <summary>Whisper batched mode: lines heard at once (8 is about 7x faster than one by one on an RTX 5080; 0 = one by one, less graphics memory).</summary>
     public int WhisperBatch { get; set; } = 8;
+    /// <summary>AI subtitles: moans and other wordless sounds (ああ…, はぁはぁ) are left out of the translated subtitles.</summary>
+    public bool SubtitleSkipSounds { get; set; } = true;
     /// <summary>AI jobs pause while the graphics card is at or above this temperature (°C; 0 = never pause).</summary>
     public int GpuTempLimit { get; set; } = 85;
     /// <summary>Tag search source last picked: 0 auto, 1 TMDB, 2 R18.dev, 3 Rule34, 4 Rule34video, 5 StashDB, 6 online video.</summary>

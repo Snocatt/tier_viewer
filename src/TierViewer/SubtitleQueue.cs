@@ -11,6 +11,8 @@ public sealed class SubtitleQueueItem
     public List<string> Languages { get; set; } = new();
     /// <summary>Whisper batch size for this video (8 = fast, 0 = one line at a time); null = the setting.</summary>
     public int? Batch { get; set; }
+    /// <summary>Leave moans and other wordless sounds out of the translations (the setting when the video was added).</summary>
+    public bool? SkipSounds { get; set; }
     /// <summary>waiting, working, done, failed (run again to go on) or stopped (by the user; stays until started again).</summary>
     public string State { get; set; } = "waiting";
     public string Message { get; set; } = "";
@@ -81,6 +83,7 @@ public static class SubtitleQueue
             else if (item.State == "working") continue;
             item.Languages = languages.ToList();
             item.Batch = batch;
+            item.SkipSounds = Settings.Current.SubtitleSkipSounds;
             item.State = "waiting";
             item.Message = "";
             item.Finished = null;
@@ -213,7 +216,7 @@ public static class SubtitleQueue
                 if (!File.Exists(video)) throw new FileNotFoundException("the file is not there (moved, renamed or its drive is not connected)");
                 var r = await SubtitleJob.RunAsync(new SubtitleJob.Options
                 {
-                    Video = video, Length = ShellDuration.Get(video), Client = Ai.For("subtitles"), Languages = item.Languages, Batch = item.Batch,
+                    Video = video, Length = ShellDuration.Get(video), Client = Ai.For("subtitles"), Languages = item.Languages, Batch = item.Batch, SkipSounds = item.SkipSounds,
                     Pause = () => paused,
                     Status = s =>
                     {

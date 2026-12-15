@@ -181,6 +181,7 @@ public static class Whisper
         foreach (var c in cues.Where(c => c.Start >= from - TimeSpan.FromMilliseconds(100) && c.Start < to).OrderBy(c => c.Start))
         {
             // Whisper sometimes gets stuck and repeats one line dozens of times: keep three in a row at most.
+            c.Text = SubtitleTranslator.Tidy(c.Text);
             if (heard.Count >= 3 && heard[^1].Text == c.Text && heard[^2].Text == c.Text && heard[^3].Text == c.Text) continue;
             heard.Add(c);
         }

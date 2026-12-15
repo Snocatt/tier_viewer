@@ -110,6 +110,8 @@ public static class SubtitleJob
         public AiClient? Client;
         /// <summary>Whisper batch size (8 = fast, 0 = one line at a time); null = the setting.</summary>
         public int? Batch;
+        /// <summary>Leave moans and other wordless sounds out of the translated subtitles; null = the setting.</summary>
+        public bool? SkipSounds;
         /// <summary>Translate the pieces already heard while Whisper hears the rest (subtitles show sooner, both models share the card).</summary>
         public bool TranslateWhileListening;
         public Action<string>? Status;
@@ -140,8 +142,19 @@ public static class SubtitleJob
         // What was heard so far: a finished transcript beside the video, else the saved lines of an earlier run.
         var heard = new List<Cue>();
         var jaFinal = Srt.PathFor(video, "ja");
-        if (File.Exists(work.Path("ja"))) heard = Srt.Read(work.Path("ja"));
+        if (File.Exists(work.Path("ja")))
+        {
+            heard = Srt.Read(work.Path("ja"));
+            // Lines heard by an earlier version may still hold endless "ああああ": clean them where they are saved.
+            bool cleaned = false;
+            foreach (var c in heard)
+                if (SubtitleTranslator.Tidy(c.Text) is var tidy && tidy != c.Text) { c.Text = tidy; cleaned = true; }
+            if (cleaned) Srt.Write(work.Path("ja"), heard);
+        }
         else if (File.Exists(jaFinal)) { heard = Srt.Read(jaFinal); st.HeardDone = heard.Count > 0; }
+        bool skipSounds = o.SkipSounds ?? Settings.Current.SubtitleSkipSounds;
+        // The lines to translate: all that was heard, without the wordless sounds when those are left out.
+        List<Cue> Lines() { lock (heard) return (skipSounds ? heard.Where(c => !SubtitleTranslator.IsSound(c.Text)) : heard).ToList(); }
         work.Save();
 
         Task<string?>? listening = null;
@@ -264,7 +277,7 @@ public static class SubtitleJob
                 var label = Label(lang);
                 var path = work.Path(lang);
                 List<Cue> source;
-                lock (heard) source = heard.ToList();
+                source = Lines();
                 // Lines translated before: the saved ones that still sit on the same times as the transcript.
                 var saved = File.Exists(path) ? Srt.Read(path) : File.Exists(Srt.PathFor(video, lang)) ? Srt.Read(Srt.PathFor(video, lang)) : new();
                 int same = 0;
@@ -276,7 +289,7 @@ public static class SubtitleJob
                 while (true)
                 {
                     bool heardAll = await HeardAll();
-                    lock (heard) source = heard.ToList();
+                    source = Lines();
                     if (next >= source.Count && heardAll) break;
                     int n = Math.Min(SubtitleTranslator.BatchSize, source.Count - next);
                     if (n <= 0 || (n < SubtitleTranslator.BatchSize && !heardAll))
@@ -293,7 +306,7 @@ public static class SubtitleJob
                     var (lines, err) = await SubtitleTranslator.TranslateBatchAsync(source, next, n, lang, o.Client!, ct);
                     error = err;
                     // A whole batch got nothing back: the AI is not reachable. Stop this language; it goes on next time.
-                    if (lines.Count == 0 && err != null && err != "blocked") { failed = true; break; }
+                    if (lines.Count == 0 && SubtitleTranslator.IsUnreachable(err)) { failed = true; break; }
                     for (int i = next; i < next + n; i++)
                     {
                         if (!lines.TryGetValue(i, out var text)) { text = source[i].Text; kept++; }

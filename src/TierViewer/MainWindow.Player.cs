@@ -160,6 +160,7 @@ public partial class MainWindow
         else
         {
             _overlayTimer.Stop();
+            SetVideoCursorHidden(false);
             MovePanelsBack();
             WindowStyle = WindowStyle.SingleBorderWindow;
             WindowState = _stateBeforeFullscreen;

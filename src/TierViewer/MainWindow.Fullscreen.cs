@@ -74,7 +74,31 @@ public partial class MainWindow
         _lastActivity = DateTime.Now;
         if (_overlay.IsVisible) return;
         PlaceOverlay();
+        SetVideoCursorHidden(false);
         _overlay.Show();
+    }
+
+    readonly VideoCursor _videoCursor = new();
+
+    System.Windows.Forms.Cursor? _blankCursor;
+
+    void SetVideoCursorHidden(bool hidden)
+    {
+        if (hidden == _videoCursor.Hidden) return;
+        _blankCursor ??= new System.Windows.Forms.Cursor(_videoCursor.Blank);
+        VideoPanel.Cursor = hidden ? _blankCursor : System.Windows.Forms.Cursors.Default;
+        _videoCursor.Set(VideoPanel.Handle, hidden);
+    }
+
+    /// <summary>Only over the video itself, and never while a menu or another window (dialog) is in front.</summary>
+    bool CanHideVideoCursor(System.Drawing.Point p)
+    {
+        if (!_fullscreen || Mouse.Captured != null || _seeking) return false;
+        foreach (Window w in Application.Current.Windows)
+            if (w != this && w != _overlay && w.IsActive) return false;
+        var topLeft = VideoHost.PointToScreen(new Point(0, 0));
+        var bottomRight = VideoHost.PointToScreen(new Point(VideoHost.ActualWidth, VideoHost.ActualHeight));
+        return p.X >= topLeft.X && p.X < bottomRight.X && p.Y >= topLeft.Y && p.Y < bottomRight.Y;
     }
 
     void OverlayTick()
@@ -83,10 +107,16 @@ public partial class MainWindow
         if (cursor != _lastCursor)
         {
             _lastCursor = cursor;
+            SetVideoCursorHidden(false);
             ShowOverlay();
             return;
         }
-        if (_overlay is not { IsVisible: true }) return;
+        if (_overlay is not { IsVisible: true })
+        {
+            // Controls are hidden: the pointer goes with them while it rests over the video.
+            SetVideoCursorHidden(CanHideVideoCursor(cursor));
+            return;
+        }
         // Stay while the mouse is on the controls, a slider is dragged or a menu is open.
         bool busy = _overlay.IsMouseOver || Mouse.Captured != null || _seeking;
         if (!busy && DateTime.Now - _lastActivity > OverlayIdle)

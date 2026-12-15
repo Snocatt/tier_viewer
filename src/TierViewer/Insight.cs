@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,6 +10,12 @@ namespace TierViewer;
 
 /// <summary>One Insight group: files picked by a rule, each with a short reason ("21 plays").</summary>
 public sealed record InsightGroup(string Id, string Section, string Title, string Description, List<(MediaItem Item, string Why)> Items);
+
+/// <summary>A "next steps" card on the home screen: one thing worth doing now for one stage of the flow.</summary>
+public sealed record HomeStep(string Stage, string Headline, string Hint, string Button, string Key, Action Run);
+
+/// <summary>A tool tile at the bottom of the home screen.</summary>
+public sealed record HomeTool(string Name, string Hint, string Key, Action Run);
 
 /// <summary>Insight groups, built from play statistics, the tier history and the arena record (CentralDb).
 /// Sections: Enjoy (gold), Rediscover (blue), Re-rate (orange). Empty groups are left out.</summary>
@@ -121,6 +128,10 @@ public sealed class InsightView : UserControl
     /// <summary>The hotkey shown in the hints ("i").</summary>
     public string HomeKey { get; set; } = "";
 
+    /// <summary>Large view only: the "next steps" row at the top and the tools row at the bottom.</summary>
+    public List<HomeStep> Steps { get; set; } = new();
+    public List<HomeTool> Tools { get; set; } = new();
+
     public InsightView(bool compact)
     {
         _compact = compact;
@@ -152,6 +163,13 @@ public sealed class InsightView : UserControl
             var hint = $"{fileCount} files. Click a cover to play its group from there.";
             if (HomeKey != "") hint += $"  {HomeKey} opens this screen again.";
             _body.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 14, Margin = new Thickness(0, 2, 0, 8) });
+            if (Steps.Count > 0)
+            {
+                _body.Children.Add(Heading("NEXT STEPS", Find("AccentBrush")));
+                var row = new UniformGrid { Rows = 1, Columns = Steps.Count, Margin = new Thickness(0, 6, 0, 0) };
+                foreach (var s in Steps) row.Children.Add(Tile(s.Stage.ToUpperInvariant(), s.Headline, s.Hint, $"{s.Button}{(s.Key != "" ? " · " + s.Key : "")}", s.Run));
+                _body.Children.Add(row);
+            }
         }
         if (groups.Count == 0)
             _body.Children.Add(new TextBlock { Text = "Nothing to show yet. Play a few files and come back.", Foreground = Find("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
@@ -160,12 +178,43 @@ public sealed class InsightView : UserControl
             var list = groups.Where(g => g.Section == section).ToList();
             if (list.Count == 0) continue;
             var brush = Hex(color);
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, _compact ? 14 : 26, 0, 2) };
-            head.Children.Add(new Border { Width = 4, Height = _compact ? 14 : 18, Background = brush, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) });
-            head.Children.Add(new TextBlock { Text = section.ToUpperInvariant(), Foreground = brush, FontWeight = FontWeights.Bold, FontSize = _compact ? 12 : 14, VerticalAlignment = VerticalAlignment.Center });
-            _body.Children.Add(head);
+            _body.Children.Add(Heading(section.ToUpperInvariant(), brush));
             foreach (var g in list) _body.Children.Add(GroupBox(g, brush));
         }
+        if (!_compact && Tools.Count > 0)
+        {
+            _body.Children.Add(Heading("TOOLS", Find("MutedBrush")));
+            var row = new UniformGrid { Columns = Math.Min(Tools.Count, 3), Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var t in Tools) row.Children.Add(Tile(null, t.Name, t.Hint, t.Key, t.Run));
+            _body.Children.Add(row);
+        }
+    }
+
+    UIElement Heading(string text, Brush brush)
+    {
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, _compact ? 14 : 26, 0, 2) };
+        head.Children.Add(new Border { Width = 4, Height = _compact ? 14 : 18, Background = brush, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) });
+        head.Children.Add(new TextBlock { Text = text, Foreground = brush, FontWeight = FontWeights.Bold, FontSize = _compact ? 12 : 14, VerticalAlignment = VerticalAlignment.Center });
+        return head;
+    }
+
+    /// <summary>A clickable card for a next step or a tool: small stage label, headline, hint, action and key.</summary>
+    static UIElement Tile(string? stage, string headline, string hint, string action, Action run)
+    {
+        var text = new StackPanel();
+        if (stage != null) text.Children.Add(new TextBlock { Text = stage, Foreground = Find("AccentBrush"), FontSize = 11, FontWeight = FontWeights.Bold });
+        text.Children.Add(new TextBlock { Text = headline, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
+        text.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+        if (action != "") text.Children.Add(new TextBlock { Text = action, Foreground = Find("AccentBrush"), FontSize = 12.5, Margin = new Thickness(0, 6, 0, 0) });
+        var card = new Border
+        {
+            Child = text, Background = Find("CardBrush"), BorderBrush = Find("BorderBrush"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 10, 10), Cursor = Cursors.Hand,
+        };
+        card.MouseEnter += (_, _) => card.Background = Find("HoverBrush");
+        card.MouseLeave += (_, _) => card.Background = Find("CardBrush");
+        card.MouseLeftButtonUp += (_, _) => run();
+        return card;
     }
 
     UIElement GroupBox(InsightGroup g, Brush accent)

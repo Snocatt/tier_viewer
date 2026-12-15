@@ -74,8 +74,57 @@ public partial class MainWindow
         var groups = InsightGroups();
         int files = Playlist.Shown.Count();
         _home!.HomeKey = Hotkeys.FirstKey("home");
-        if (_homeVisible) _home.Show(groups, files, keepScroll: true);
+        if (_homeVisible)
+        {
+            _home.Steps = HomeSteps();
+            _home.Tools = HomeTools();
+            _home.Show(groups, files, keepScroll: true);
+        }
         if (side) _insightSide!.Show(groups, files, keepScroll: true);
+    }
+
+    /// <summary>Home "next steps": one thing per flow stage, counted with the list's own filter words
+    /// (unrated, untagged, tier) and the tag clean-up finder. A stage with nothing to do is left out.</summary>
+    List<HomeStep> HomeSteps()
+    {
+        var shown = Playlist.Shown.ToList();
+        var steps = new List<HomeStep>();
+        int unrated = PlaylistView.CountMatching(shown, "unrated");
+        if (unrated > 0)
+            steps.Add(new("Rate", $"{unrated} unrated", "Play them in a row. Rating one moves to the next.", "Start",
+                Hotkeys.FirstKey("unrated"), () => { if (!_unratedOnly) RunCommand("unrated"); }));
+        var untagged = shown.Where(i => PlaylistView.WordMatches(i, "untagged")).ToList();
+        if (untagged.Count > 0)
+            steps.Add(new("Tag", $"{untagged.Count} {(untagged.Count == 1 ? "file has" : "files have")} no tags", "Look them up online one by one.", "Look up",
+                "", () => LookUpTagsBatch(untagged)));
+        if (_library != null && TagClusters.Find(_library) is { Count: > 0 } clusters)
+            steps.Add(new("Organize", $"{clusters.Count} {(clusters.Count == 1 ? "group" : "groups")} of similar tags",
+                string.Join(" / ", clusters[0].Others.Select(m => m.Tag).Prepend(clusters[0].Target).Take(3)) + (clusters.Count > 1 ? " and others." : "."),
+                "Clean up", Hotkeys.FirstKey("tagcleanup"), () => RunCommand("tagcleanup")));
+        if (Config.Tiers.Count > 0 && Config.ByStars(Config.Tiers.Max(t => t.Stars)) is { } top
+            && PlaylistView.CountMatching(shown, top.Label + "-tier") >= 2)
+        {
+            var best = shown.Where(i => PlaylistView.WordMatches(i, top.Label + "-tier")).ToList();
+            steps.Add(new("Enjoy", $"{top.Label} tier has {best.Count} files", "Find the best one with a tournament.", "Tournament",
+                Hotkeys.FirstKey("tournament"), () => InsightTournament($"{top.Label} tier", best)));
+        }
+        return steps;
+    }
+
+    /// <summary>Home tools row: the doors to the bigger windows (not shown while playing).</summary>
+    List<HomeTool> HomeTools()
+    {
+        HomeTool T(string name, string hint, string id) => new(name, hint, Hotkeys.FirstKey(id), () => RunCommand(id));
+        int waiting = SubtitleQueue.Read().Items.Count(i => i.State is "waiting" or "working");
+        return new()
+        {
+            T("Arena", "Pick the better of two", "tournament"),
+            T("Trophy Room", "Hall of Fame, tags of the week", "trophy"),
+            T("Streaming Center", "YouTube lists, rated like files", "streaming"),
+            new("✦ AI subtitles", "Make subtitles for videos", waiting > 0 ? $"{waiting} waiting" : "", ShowSubtitleHelper),
+            T("Clean-up", "Filters, collections, duplicates", "filters"),
+            T("Reorganize folders", "By tier, tag, year", "reorganize"),
+        };
     }
 
     /// <summary>Library changed (rating, tags, moves): redraw what is showing, a moment later.</summary>

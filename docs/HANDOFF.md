@@ -114,6 +114,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
     play-time scans), `Playback` (order, scope, history), `Player` (mpv properties), `Fullscreen`, `Menu`
     (menu, control bar, library actions), `Panel` (attached or separate playlist window).
   - `MenuBar`: the menu bar, built from `MenuLayout` (command ids, "=Label" overrides, "#HEADING", "@part" built on opening); every menu is rebuilt when it opens. `Menus.Item` (Menus.cs) is the one helper for menu entries.
+  - `Activity`: the activity chip at the right of the menu bar (`SetActivity(id, text|null, tip, click)`; AI subtitles and downloads use it) and the CC button (opens the Subtitles menu). Control bar play modes (random, repeat, unrated only, skim) are all drawn by `UpdateModes` in `Modes`.
   - `Filters`: F menu, presets, dashboard launch.
   - `Info`: info area, tag chips (fold at 3 lines).
   - `Modes`: random, repeat, group jumps, tier steps, right Ctrl bridge, quick tag pick.

@@ -904,6 +904,12 @@ public partial class PlaylistView : UserControl
         }
         menu.Items.Add(new Separator());
 
+        if (items.Any(i => !i.IsOnline))
+        {
+            menu.Items.Add(MenuItem(many ? $"Make AI subtitles for {items.Count(i => !i.IsOnline)} files" : "Make AI subtitles", () => Run("subtitles"), Glyph.Add));
+            menu.Items.Add(new Separator());
+        }
+
         bool anyHeld = items.Any(i => WordMatches(i, "held")), anyFree = items.Any(i => !i.IsOnline && !WordMatches(i, "held"));
         if (anyFree) menu.Items.Add(MenuItem($"Move to the hold folder ({Settings.Current.HoldFolder})", () => Run("hold"), Glyph.Folder));
         if (anyHeld) menu.Items.Add(MenuItem("Return from the hold folder", () => Run("unhold"), Glyph.Back));
@@ -946,6 +952,7 @@ public partial class PlaylistView : UserControl
             menu.Items.Add(MenuItem("Check for new videos", () => ItemCommand?.Invoke(new[] { src }, "source:refresh"), Glyph.Back));
         menu.Items.Add(MenuItem($"Select all files in this group ({files.Count})", () => SelectGroup(id), Glyph.SelectAll));
         if (files.Count > 0) menu.Items.Add(RateMenu($"Rate all in this group ({files.Count})", files, cmd => ItemCommand?.Invoke(files, cmd)));
+        if (files.Any(f => !f.IsOnline)) menu.Items.Add(MenuItem($"Make AI subtitles for this group ({files.Count(f => !f.IsOnline)})", () => ItemCommand?.Invoke(files, "subtitles"), Glyph.Add));
         menu.Items.Add(new Separator());
 
         menu.Items.Add(MenuItem(row.Folded ? "Unfold" : "Fold", () =>

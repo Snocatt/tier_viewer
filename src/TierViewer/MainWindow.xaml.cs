@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -64,7 +64,8 @@ public partial class MainWindow : Window
         Playlist.OpenMenuRequested += AddOpenItems;
         Playlist.ItemCommand += (items, cmd) =>
         {
-            if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);
+            if (cmd == "subtitles") QueueSubtitles(items);
+            else if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);
             else RunOnMany(items, cmd);
         };
 

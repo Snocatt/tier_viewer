@@ -159,11 +159,14 @@ public static class SubtitleQueue
     /// <summary>Keep the PC from going to sleep for as long as the calling thread lives (the worker's main thread).</summary>
     public static void KeepAwake() => SetThreadExecutionState(0x80000001); // ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 
+    /// <summary>What <see cref="RunWorker"/> returns when another worker has the job already.</summary>
+    public const int AlreadyRunning = -1;
+
     /// <summary>The worker: one video after another until nothing waits. Returns how many did not finish.</summary>
     public static async Task<int> RunWorker()
     {
         using var mine = new Mutex(true, WorkerLock, out bool first);
-        if (!first) return 0;
+        if (!first) return AlreadyRunning;
         Directory.CreateDirectory(SubtitleWork.Root);
         var log = Path.Combine(SubtitleWork.Root, "worker.log");
         void Log(string s) { try { File.AppendAllText(log, $"{DateTime.Now:MM-dd HH:mm:ss} {s}\n"); } catch (Exception) { } }

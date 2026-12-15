@@ -88,6 +88,8 @@ public static class SubtitleTray
         {
             Look();
             if (!work.IsCompleted) { leaving = null; return; }
+            // Another worker is at it already: this one has nothing to do and must not show a second icon.
+            if (work.IsCompletedSuccessfully && work.Result == SubtitleQueue.AlreadyRunning) { frame.Continue = false; return; }
             // The list is finished. Something was added since (from the helper here or the player): work again.
             if (!quitting && SubtitleQueue.Read().Items.Any(i => i.State == "waiting"))
             {
@@ -112,6 +114,6 @@ public static class SubtitleTray
         Dispatcher.PushFrame(frame);
         timer.Stop();
         icon.Visible = false;
-        return work.IsCompletedSuccessfully ? work.Result : 1;
+        return work.IsCompletedSuccessfully ? Math.Max(0, work.Result) : 1;
     }
 }

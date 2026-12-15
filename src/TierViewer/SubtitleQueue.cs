@@ -133,6 +133,9 @@ public static class SubtitleQueue
         catch (Exception) { return null; }
     }
 
+    /// <summary>This program is the worker itself (its tray loop starts the work again when something is added).</summary>
+    public static bool IsWorkerProcess;
+
     public static bool WorkerRunning()
     {
         try { using var m = Mutex.OpenExisting(WorkerLock); return true; }
@@ -142,7 +145,7 @@ public static class SubtitleQueue
     /// <summary>Start the worker when something waits and none runs. It is its own program: closing the player leaves it working.</summary>
     public static void StartWorker()
     {
-        if (WorkerRunning() || !Read().Items.Any(i => i.State is "waiting" or "working")) return;
+        if (IsWorkerProcess || WorkerRunning() || !Read().Items.Any(i => i.State is "waiting" or "working")) return;
         try
         {
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--subtitles-worker") { UseShellExecute = false, CreateNoWindow = true });

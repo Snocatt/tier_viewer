@@ -16,8 +16,13 @@ namespace TierViewer;
 /// </summary>
 public sealed class SubtitleQueueWindow : Window
 {
-    readonly MediaItem? _current;
-    readonly List<MediaItem> _selected, _shown;
+    /// <summary>A video to choose: its path and length (when known).</summary>
+    public sealed record Pick(string FullPath, TimeSpan? Duration);
+
+    readonly Pick? _current;
+    readonly List<Pick> _selected, _shown;
+    List<Pick> _files = new();
+    readonly RadioButton _pickFiles = new();
     readonly RadioButton _pickCurrent = new(), _pickSelected = new(), _pickShown = new();
     readonly CheckBox _ko = new() { Content = "Korean" }, _en = new() { Content = "English" };
     readonly CheckBox _skip = new() { Content = "Skip videos that already have these subtitles", IsChecked = true };
@@ -33,18 +38,18 @@ public sealed class SubtitleQueueWindow : Window
     bool _paused, _readingGpu;
     string _shownList = "";
 
-    public SubtitleQueueWindow(MediaItem? current, List<MediaItem> selected, List<MediaItem> shown)
+    public SubtitleQueueWindow(MediaItem? current, List<MediaItem> selected, List<MediaItem> shown, bool standalone = false)
     {
         static bool Local(MediaItem i) => !i.IsOnline && File.Exists(i.FullPath);
-        _current = current is { IsOnline: false } ? current : null;
-        _selected = selected.Where(Local).ToList();
-        _shown = shown.Where(Local).ToList();
+        _current = current is { IsOnline: false } ? new Pick(current.FullPath, current.Duration) : null;
+        _selected = selected.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
+        _shown = shown.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
         Title = "AI subtitle helper";
         Width = 680;
         Height = 720;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = standalone ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         WindowPlacement.RememberSize(this, "SubtitleQueue");
-        ShowInTaskbar = false;
+        ShowInTaskbar = standalone;
         Background = (Brush)Application.Current.FindResource("PanelBrush");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");
         _muted = (Brush)Application.Current.FindResource("MutedBrush");
@@ -58,8 +63,18 @@ public sealed class SubtitleQueueWindow : Window
         _pickSelected.IsEnabled = _selected.Count > 0;
         _pickShown.Content = $"Everything shown in the list ({_shown.Count})";
         _pickShown.IsEnabled = _shown.Count > 0;
-        (_selected.Count > 1 ? _pickSelected : _current != null ? _pickCurrent : _selected.Count > 0 ? _pickSelected : _pickShown).IsChecked = true;
-        foreach (var r in new[] { _pickCurrent, _pickSelected, _pickShown }) { r.GroupName = "pick"; Dress(r); top.Children.Add(r); }
+        (_selected.Count > 1 ? _pickSelected : _current != null ? _pickCurrent : _selected.Count > 0 ? _pickSelected : _shown.Count > 0 ? _pickShown : _pickFiles).IsChecked = true;
+        // Opened from the notification-area icon there is no player list to choose from: only files and folders.
+        foreach (var r in new[] { _pickCurrent, _pickSelected, _pickShown }) { r.GroupName = "pick"; Dress(r); if (!standalone) top.Children.Add(r); }
+        _pickFiles.GroupName = "pick";
+        _pickFiles.Content = "Files or a folder I choose";
+        Dress(_pickFiles);
+        _pickFiles.VerticalAlignment = VerticalAlignment.Center;
+        var files = Make("Files...", null, ChooseFiles);
+        var folder = Make("Folder...", null, ChooseFolder);
+        files.Margin = new Thickness(12, 0, 8, 0);
+        folder.Margin = new Thickness(0);
+        top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0), Children = { _pickFiles, files, folder } });
 
         top.Children.Add(Heading("Translate the Japanese into"));
         _ko.IsChecked = Settings.Current.SubtitleLanguages.Contains("ko");
@@ -117,7 +132,7 @@ public sealed class SubtitleQueueWindow : Window
         root.Children.Add(_list);
         Content = root;
 
-        foreach (var t in new ToggleButton[] { _pickCurrent, _pickSelected, _pickShown, _ko, _en, _fast, _careful, _skip })
+        foreach (var t in new ToggleButton[] { _pickCurrent, _pickSelected, _pickShown, _pickFiles, _ko, _en, _fast, _careful, _skip })
         { t.Checked += (_, _) => ShowEstimate(); t.Unchecked += (_, _) => ShowEstimate(); }
         _add.Click += (_, _) => Add();
         _timer.Tick += (_, _) => Refresh();
@@ -158,9 +173,31 @@ public sealed class SubtitleQueueWindow : Window
     }
 
     /// <summary>The videos the choices above stand for, without the ones that are finished already.</summary>
-    List<MediaItem> Chosen()
+    void ChooseFiles()
     {
-        var items = _pickCurrent.IsChecked == true ? (_current == null ? new() : new List<MediaItem> { _current })
+        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Videos to subtitle", Filter = "Videos|" + string.Join(";", Config.MediaExtensions.Select(e => "*" + e)) + "|All files|*.*" };
+        if (dialog.ShowDialog(this) == true) SetFiles(dialog.FileNames);
+    }
+
+    void ChooseFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder with videos to subtitle (subfolders too)" };
+        if (dialog.ShowDialog(this) != true) return;
+        try { SetFiles(Directory.EnumerateFiles(dialog.FolderName, "*", SearchOption.AllDirectories).Where(Library.IsMedia).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)); }
+        catch (Exception ex) { _estimate.Text = "Could not read the folder: " + ex.Message; }
+    }
+
+    void SetFiles(IEnumerable<string> paths)
+    {
+        _files = paths.Select(p => new Pick(p, ShellDuration.Get(p))).ToList();
+        _pickFiles.Content = $"Files or a folder I choose ({_files.Count})";
+        _pickFiles.IsChecked = true;
+        ShowEstimate();
+    }
+
+    List<Pick> Chosen()
+    {
+        var items = _pickFiles.IsChecked == true ? _files : _pickCurrent.IsChecked == true ? (_current == null ? new() : new List<Pick> { _current })
             : _pickSelected.IsChecked == true ? _selected : _shown;
         if (_skip.IsChecked != true) return items;
         var langs = Languages().Prepend("ja").ToList();
@@ -169,7 +206,7 @@ public sealed class SubtitleQueueWindow : Window
 
     /// <summary>A rough time for a video: listening (measured: about 50x play speed fast, 7x careful, plus loading)
     /// and translating (about 300x per language with a local 12b model).</summary>
-    double Seconds(MediaItem i, int langs)
+    double Seconds(Pick i, int langs)
     {
         double len = i.Duration?.TotalSeconds ?? 1800;
         return len / (_fast.IsChecked == true ? 50 : 7) + 30 + langs * len / 300;
@@ -180,7 +217,7 @@ public sealed class SubtitleQueueWindow : Window
         var items = Chosen();
         int langs = Ai.ProviderFor("subtitles") == Ai.None ? 0 : Languages().Count;
         var length = TimeSpan.FromSeconds(items.Sum(i => i.Duration?.TotalSeconds ?? 0));
-        _estimate.Text = items.Count == 0 ? (_skip.IsChecked == true && (_current != null || _selected.Count + _shown.Count > 0) ? "Nothing to add: these videos have their subtitles already." : "No video to add: open a folder or a video first.")
+        _estimate.Text = items.Count == 0 ? (_pickFiles.IsChecked == true && _files.Count == 0 ? "Choose files or a folder first." : "Nothing to add: these videos have their subtitles already.")
             : $"{items.Count} video{(items.Count == 1 ? "" : "s")}, {(int)length.TotalHours}:{length.Minutes:00} of video: " +
               SubtitleJob.Minutes(items.Sum(i => Seconds(i, langs))) + " of work.";
         _add.IsEnabled = items.Count > 0;

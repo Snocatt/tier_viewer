@@ -26,7 +26,7 @@ public partial class App : Application
         // Test aid: "tierp --shot-subtitles <png> [seconds]" draws the AI subtitle helper into a picture and leaves.
         if (e.Args.Length >= 2 && e.Args[0] == "--shot-subtitles")
         {
-            var w = new SubtitleQueueWindow(null, new(), new());
+            var w = new SubtitleQueueWindow(null, new(), new(), standalone: true);
             w.Show();
             var frame = new System.Windows.Threading.DispatcherFrame();
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(e.Args.Length > 2 ? double.Parse(e.Args[2]) : 3) };

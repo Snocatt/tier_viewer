@@ -74,110 +74,7 @@
                         Foreground="{StaticResource AccentBrush}" />
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
-                <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14">
-                    <MenuItem Header="_File" SubmenuOpened="FileMenu_Opened">
-                        <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
-                        <MenuItem x:Name="RecentMenu" Header="Open recent" />
-                        <Separator />
-                        <MenuItem Header="Exit" InputGestureText="Alt+F4" Click="Exit_Click" />
-                    </MenuItem>
-                    <MenuItem Header="_Edit">
-                        <MenuItem Header="Undo" InputGestureText="u" Tag="key:undo" Click="Command_Click" />
-                        <MenuItem Header="Redo" InputGestureText="Ctrl+Y" Tag="key:redo" Click="Command_Click" />
-                        <MenuItem Header="Recent changes…" InputGestureText="Ctrl+H" Tag="key:history" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Search the list" InputGestureText="/" Tag="key:search" Click="Command_Click" />
-                        <MenuItem Header="Select all in the list" InputGestureText="Ctrl+A" Tag="key:selectall" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="_Playback">
-                        <MenuItem Header="Play / Pause" InputGestureText="Space" Tag="key:pause" Click="Command_Click" />
-                        <MenuItem Header="Stop" InputGestureText="q" Tag="key:stop" Click="Command_Click" />
-                        <MenuItem Header="Next" InputGestureText="n" Tag="key:next" Click="Command_Click" />
-                        <MenuItem Header="Previous" InputGestureText="p" Tag="key:prev" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Slower" InputGestureText="[" Tag="key:speed:down" Click="Command_Click" />
-                        <MenuItem Header="Faster" InputGestureText="]" Tag="key:speed:up" Click="Command_Click" />
-                        <MenuItem Header="Normal speed" InputGestureText="Backspace" Tag="key:speed:reset" Click="Command_Click" />
-                        <MenuItem Header="Previous frame" InputGestureText="," Tag="key:frame:prev" Click="Command_Click" />
-                        <MenuItem Header="Next frame" InputGestureText="." Tag="key:frame:next" Click="Command_Click" />
-                        <MenuItem Header="Previous chapter" Tag="key:chapter:prev" Click="Command_Click" />
-                        <MenuItem Header="Next chapter" Tag="key:chapter:next" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem x:Name="RandomMenu" Header="Random" InputGestureText="r" Tag="key:random" Click="Command_Click" />
-                        <MenuItem x:Name="RepeatMenu" Header="Repeat: off" InputGestureText="l" Tag="key:repeat" Click="Command_Click" />
-                        <MenuItem Header="Fullscreen" InputGestureText="f" Tag="key:fullscreen" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Play everything" Click="ClearScope_Click" />
-                        <MenuItem Header="Switch list view" InputGestureText="v" Tag="key:view" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="_Audio" SubmenuOpened="AudioMenu_Opened">
-                        <MenuItem Header="(no file)" IsEnabled="False" />
-                    </MenuItem>
-                    <MenuItem Header="_Video" SubmenuOpened="VideoMenu_Opened">
-                        <MenuItem Header="(no file)" IsEnabled="False" />
-                    </MenuItem>
-                    <MenuItem Header="_Tiers" SubmenuOpened="TiersMenu_Opened">
-                        <MenuItem x:Name="RateMenu" Header="Rate" />
-                        <MenuItem Header="One tier up" InputGestureText="Shift+Up" Tag="key:rate:up" Click="Command_Click" />
-                        <MenuItem Header="One tier down" InputGestureText="Shift+Down" Tag="key:rate:down" Click="Command_Click" />
-                        <MenuItem Header="Clear rating" InputGestureText="0" Tag="key:rate:clear" Click="Command_Click" />
-                        <MenuItem Header="Tier history..." Tag="key:tierhistory" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Tier in file names…" Click="RenameTier_Click" />
-                        <MenuItem Header="Export tier list image…" Click="ExportImage_Click" />
-                    </MenuItem>
-                    <MenuItem Header="Ta_gs">
-                        <MenuItem Header="Add tag…" InputGestureText="t" Tag="key:addtag" Click="Command_Click" />
-                        <MenuItem Header="Tag search (online)…" InputGestureText="e" Tag="key:tagsearch" Click="Command_Click" />
-                        <MenuItem Header="Quick tag (most used)" InputGestureText="Num /" Tag="key:tagpick" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Manage tags…" Click="TagManager_Click" />
-                        <MenuItem Header="Clean up similar tags…" Click="TagCleanup_Click" />
-                        <MenuItem Header="Sort tags into categories with AI…" Click="TagAi_Click" />
-                        <MenuItem Header="Suggest tags from file names…" Click="TagNames_Click" />
-                        <MenuItem Header="Spread names within folders…" Click="TagSpread_Click" />
-                        <MenuItem Header="Folder names to tags..." InputGestureText="I" Tag="key:import" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="_Streaming">
-                        <MenuItem Header="Streaming Center..." InputGestureText="Shift+V" Tag="key:streaming" Click="Command_Click" />
-                        <MenuItem Header="Open address (YouTube, Dailymotion)..." InputGestureText="Ctrl+L" Tag="key:openurl" Click="Command_Click" />
-                        <MenuItem Header="Open the address on the clipboard" InputGestureText="Ctrl+V" Tag="key:paste" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Show the streaming videos in the list" Click="StreamingList_Click" />
-                        <MenuItem Header="Back to the folder library" Click="LocalList_Click" />
-                        <Separator />
-                        <MenuItem Header="Accounts..." Click="Accounts_Click" />
-                    </MenuItem>
-                    <MenuItem Header="A_rena">
-                        <MenuItem Header="Tournament…" InputGestureText="T" Tag="key:tournament" Click="Command_Click" />
-                        <MenuItem Header="Tag vs tag…" Tag="key:tournament:tags" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem x:Name="UnratedMenu" Header="Unrated only (rating moves on)" InputGestureText="U" Tag="key:unrated" Click="Command_Click" />
-                        <MenuItem x:Name="SkimMenu" Header="Quick skim" InputGestureText="k" Tag="key:skim" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="Trophy Roo_m">
-                        <MenuItem Header="Hall of Fame…" InputGestureText="O" Tag="key:trophy" Click="Command_Click" />
-                        <MenuItem Header="Tags of the week / month…" Tag="key:trophy:tags" Click="Command_Click" />
-                        <MenuItem Header="Promotions and demotions…" Tag="key:trophy:moves" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Statistics…" Click="Stats_Click" />
-                        <MenuItem Header="Dashboard…" InputGestureText="D" Tag="key:dashboard" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="T_ools">
-                        <MenuItem Header="Clean-up filters…" InputGestureText="F" Tag="key:filters" Click="Command_Click" />
-                        <MenuItem Header="Collections…" InputGestureText="w" Tag="key:collections" Click="Command_Click" />
-                        <MenuItem Header="Find duplicates…" Click="Duplicates_Click" />
-                        <MenuItem Header="Reorganize folders…" InputGestureText="R" Tag="key:reorganize" Click="Command_Click" />
-                        <Separator />
-                        <MenuItem Header="Preferences…" InputGestureText="Ctrl+," Tag="key:prefs" Click="Command_Click" />
-                        <MenuItem Header="Reset player settings" InputGestureText="Ctrl+R" Tag="key:reset" Click="Command_Click" />
-                    </MenuItem>
-                    <MenuItem Header="_Help">
-                        <MenuItem Header="User guide" Click="Guide_Click" />
-                        <MenuItem Header="Keyboard shortcuts…" InputGestureText="F1" Tag="key:shortcuts" Click="Command_Click" />
-                        <MenuItem Header="About Tier Player" Click="About_Click" />
-                    </MenuItem>
-                </Menu>
+                <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14" />
             </DockPanel>
         </Border>
 
@@ -291,7 +188,7 @@
                                     <TextBlock x:Name="ScopeText" Foreground="#FFCC44" VerticalAlignment="Center"
                                                MaxWidth="220" TextTrimming="CharacterEllipsis" />
                                     <Button Style="{StaticResource FlatButton}" Content="✕" Foreground="#FFCC44" Margin="4,0,0,0"
-                                            ToolTip="Play everything" Click="ClearScope_Click" />
+                                            ToolTip="Play everything" Tag="key:clearscope" Click="Command_Click" />
                                 </StackPanel>
                             </Border>
                         <TextBlock x:Name="FileNameText" Text="Open a folder to start (File › Open folder, or drop it here)"

@@ -137,7 +137,6 @@ public partial class MainWindow
         _seen.Clear();
         _history.Clear();
         RandomToggle.IsChecked = on;
-        RandomMenu.IsChecked = on;
         UpdateBadges();
         Osd(on ? "Random: on" : "Random: off");
     }
@@ -162,7 +161,6 @@ public partial class MainWindow
         RepeatBadge.Text = mode == RepeatMode.Group ? "G" : "";
         RepeatToggle.IsChecked = mode != RepeatMode.Off;
         RepeatToggle.ToolTip = $"{text}  (click{(Hotkeys.FirstKey("repeat") is { Length: > 0 } k ? " or " + k : "")}: off → list → group → file)";
-        RepeatMenu.Header = text;
         if (!announce) return;
         if (mode == RepeatMode.Group && _current != null && Playlist.GroupOf(_current) is { } g) text += $" ({g.Label})";
         Osd(text);

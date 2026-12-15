@@ -16,7 +16,6 @@ public partial class MainWindow
     void SetUnratedOnly(bool on)
     {
         _unratedOnly = on;
-        UnratedMenu.IsChecked = on;
         UnratedBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (!on) { Osd("Unrated only: off"); return; }
         int left = _library?.Items.Count(i => i.Stars == null && Playlist.InScope(i)) ?? 0;
@@ -100,7 +99,6 @@ public partial class MainWindow
     void SetSkim(bool on)
     {
         _skim = on;
-        SkimMenu.IsChecked = on;
         SkimBadge.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         ResetSkim();
         Osd(on ? $"Quick skim: {Settings.Current.SkimSeconds:0.#} s at 5 points of each file" : "Quick skim: off");

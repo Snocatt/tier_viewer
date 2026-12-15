@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        BuildMenuBar();
         Config.Apply(Settings.Current);
         Loaded += OnLoaded;
         Closed += OnClosed;

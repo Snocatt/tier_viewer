@@ -17,15 +17,10 @@ public partial class MainWindow
         catch { return null; } // the clipboard is busy in another program
     }
 
-
     Library? _streaming, _local;
 
     /// <summary>The streaming library, loaded once and kept (also while a folder library is shown).</summary>
     Library Streaming => _streaming ??= Library.OpenOnline();
-
-    void StreamingList_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
-    void LocalList_Click(object sender, RoutedEventArgs e) => ShowStreaming(false);
-    void Accounts_Click(object sender, RoutedEventArgs e) => new AccountsWindow { Owner = this }.ShowDialog();
 
     /// <summary>Switch the list to the streaming library (or back to the last folder library). What plays keeps playing.</summary>
     void ShowStreaming(bool on)
@@ -35,8 +30,6 @@ public partial class MainWindow
         else if (!on && _local == null) Osd("No folder library open yet (File › Open folder)");
         Playlist.ShowStreaming(_library?.IsStreaming == true);
     }
-
-
 
     /// <summary>Ctrl+L: ask for an address (the clipboard's, if it holds one).</summary>
     void AskAddress()

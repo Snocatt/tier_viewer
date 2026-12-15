@@ -26,33 +26,9 @@ public partial class MainWindow
         if (sender is FrameworkElement { Tag: string tag } && tag.StartsWith("key:")) RunCommand(tag[4..]);
     }
 
-    /// <summary>Tiers menu: one entry per configured tier under Rate.</summary>
-    void TiersMenu_Opened(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource != sender) return;
-        RateMenu.Items.Clear();
-        foreach (var t in Config.Tiers)
-        {
-            var mi = new MenuItem { Header = $"Rate {t.Label}", Tag = $"key:rate:{t.Stars}", InputGestureText = Hotkeys.FirstKey($"rate:{t.Stars}") };
-            mi.Click += Command_Click;
-            RateMenu.Items.Add(mi);
-        }
-    }
-
-    /// <summary>Menu entries tagged "key:<command>" show that command's current key.</summary>
-    static void ShowMenuKeys(ItemCollection items)
-    {
-        foreach (var mi in items.OfType<MenuItem>())
-        {
-            if (mi.Tag is string tag && tag.StartsWith("key:")) mi.InputGestureText = Hotkeys.FirstKey(tag[4..]);
-            ShowMenuKeys(mi.Items);
-        }
-    }
-
     /// <summary>(Re)bind every shortcut from the preferences, in mpv and for the window.</summary>
     void ApplyHotkeys()
     {
-        ShowMenuKeys(MainMenu.Items);
         _keyMap = Hotkeys.Map();
         if (_mpv == null) return;
         foreach (var old in _boundKeys.Where(k => !_keyMap.ContainsKey(k)).ToList())

@@ -16,7 +16,6 @@ public partial class MainWindow
 {
     // ---------------- menu and control bar ----------------
 
-    void Exit_Click(object sender, RoutedEventArgs e) => Close();
     /// <summary>Resume: keep where the current file was left (forget it if it was near the start or end).</summary>
     static readonly double[] Speeds = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
 
@@ -29,7 +28,6 @@ public partial class MainWindow
         TrySet("speed", next.ToString(CultureInfo.InvariantCulture));
         Osd("Speed: " + next.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7");
     }
-
 
     void RememberPosition()
     {
@@ -58,7 +56,6 @@ public partial class MainWindow
         UpdateBadges();
     }
 
-
     void Search_Click(object sender, RoutedEventArgs e) => RunCommand("search");
 
     void TryCycle(string property)
@@ -66,14 +63,13 @@ public partial class MainWindow
         try { _mpv?.Command("cycle", property); } catch (InvalidOperationException) { }
     }
 
-
     /// <summary>Help → Keyboard shortcuts (F1): see and change every shortcut; changes apply at once.</summary>
     void ShowShortcuts()
     {
         new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }) { Owner = this }.ShowDialog();
     }
 
-    void Guide_Click(object sender, RoutedEventArgs e)
+    void OpenGuide()
     {
         // English, or Korean on a Korean Windows.
         var name = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? "GUIDE-ko.html" : "GUIDE.html";
@@ -83,16 +79,10 @@ public partial class MainWindow
         catch (Exception ex) { Osd("Could not open the guide: " + ex.Message); }
     }
 
-    void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
-
-    void ClearScope_Click(object sender, RoutedEventArgs e) => Playlist.ClearScope();
-
     void RemoveTag_Click(object sender, RoutedEventArgs e)
     {
         if (_current != null && (sender as Button)?.Tag is string tag) _library?.ToggleTag(_current, tag);
     }
-
-
 
     // ---------------- library actions ----------------
 

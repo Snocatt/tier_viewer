@@ -1,0 +1,143 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace TierViewer;
+
+/// <summary>
+/// The menu bar, built from the command table. Player menus on the left, the gold "flow" menus
+/// (rate → tag → organize → enjoy) after them, Help last. Each menu is rebuilt when it opens, so keys,
+/// checks and track lists are always current.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>
+    /// The layout: a command id (optionally "id=Menu label"), "-" for a separator, "#TEXT" for a small heading,
+    /// "Name>" … "<" for a submenu, or "@part" for a part that is built on the spot.
+    /// </summary>
+    static readonly (string Header, bool Flow, string[] Items)[] MenuLayout =
+    {
+        ("_File", false, new[] { "openfiles", "openfolder", "@recent", "openurl=Open address…", "paste=Open the address on the clipboard", "-",
+            "#STREAMING", "streaming", "streaming:list", "streaming:local", "accounts", "-", "prefs", "exit" }),
+        ("_Edit", false, new[] { "undo", "redo", "history", "-", "search", "selectall=Select all in the list", "-",
+            "remove=Remove from the list", "trash=Move to the Recycle Bin" }),
+        ("_Playback", false, new[] { "pause=Play / Pause", "stop=Stop", "next=Next", "prev=Previous",
+            "group:first=First of the group", "group:last=Last of the group", "-",
+            "Speed>", "speed:down", "speed:up", "speed:reset", "<", "Step>", "frame:prev=Previous frame", "frame:next=Next frame",
+            "chapter:prev", "chapter:next", "<", "-",
+            "random=Random", "@repeat", "clearscope", "-", "moment=Mark a moment", "moment:remove", "-",
+            "panic=Emergency (stop, mute, minimize)", "reset" }),
+        ("_Audio", false, new[] { "@audiotracks", "audio:next", "loudnorm=Even out loudness", "mute=Mute", "volume:up", "volume:down" }),
+        ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
+        ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),
+        ("_View", false, new[] { "panel=Playlist panel", "@groupby", "-", "fullscreen=Fullscreen" }),
+        ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
+            "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
+        ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
+            "#FILL IN MANY FILES", "tagnames", "tagspread", "import=Folder names to tags…", "-",
+            "#KEEP TAGS TIDY", "tagmanager", "tagcleanup", "tagai" }),
+        ("_Organize", true, new[] { "filters=Filters and clean-up…", "collections=Collections…", "-", "hold", "unhold", "-",
+            "duplicates", "reorganize=Reorganize folders…" }),
+        ("E_njoy", true, new[] { "home=Insight home", "-", "#ARENA", "tournament=Tournament…", "tournament:tags=Tag vs tag…", "-",
+            "#TROPHY ROOM", "trophy=Hall of Fame…", "trophy:tags=Tags of the week / month…", "trophy:moves=Promotions and demotions…", "-",
+            "#NUMBERS", "stats", "dashboard=Dashboard…" }),
+        ("_Help", false, new[] { "shortcuts", "guide", "about" }),
+    };
+
+    void BuildMenuBar()
+    {
+        MainMenu.Items.Clear();
+        foreach (var (header, flow, items) in MenuLayout)
+        {
+            if (header == "_Rate" || header == "_Help")
+                MainMenu.Items.Add(new Separator { Style = (Style)FindResource(ToolBar.SeparatorStyleKey), Margin = new Thickness(6, 3, 6, 3) });
+            var top = new MenuItem { Header = header };
+            if (flow) top.Foreground = (Brush)FindResource("AccentBrush");
+            top.Items.Add(new MenuItem()); // a placeholder so the menu can open; filled in on opening
+            top.SubmenuOpened += (s, e) =>
+            {
+                if (e.OriginalSource != s) return; // a submenu opening
+                top.Items.Clear();
+                FillMenu(top.Items, items);
+            };
+            MainMenu.Items.Add(top);
+        }
+    }
+
+    void FillMenu(ItemCollection target, string[] layout)
+    {
+        var stack = new Stack<ItemCollection>();
+        foreach (var entry in layout)
+        {
+            if (entry == "-") target.Add(new Separator());
+            else if (entry.StartsWith('#'))
+                target.Add(new MenuItem { Header = entry[1..], IsEnabled = false, FontSize = 11, Foreground = (Brush)FindResource("AccentBrush") });
+            else if (entry.EndsWith('>'))
+            {
+                var sub = new MenuItem { Header = entry[..^1] };
+                target.Add(sub);
+                stack.Push(target);
+                target = sub.Items;
+            }
+            else if (entry == "<") target = stack.Pop();
+            else if (entry.StartsWith('@')) FillPart(target, entry[1..]);
+            else target.Add(CommandItem(entry));
+        }
+        // No two separators in a row, none first or last (a part may have added nothing).
+        for (int i = target.Count - 1; i >= 0; i--)
+            if (target[i] is Separator && (i == 0 || i == target.Count - 1 || target[i - 1] is Separator)) target.RemoveAt(i);
+    }
+
+    /// <summary>A menu entry for a command: its menu label (or its name), current key and on/off state.</summary>
+    MenuItem CommandItem(string entry)
+    {
+        var (id, label) = entry.IndexOf('=') is var eq and > 0 ? (entry[..eq], entry[(eq + 1)..]) : (entry, null);
+        var c = CommandsById[id];
+        var on = c.On?.Invoke(this) == true;
+        return Item(label ?? c.Name, () => RunCommand(id), on, key: id);
+    }
+
+    void FillPart(ItemCollection items, string part)
+    {
+        switch (part)
+        {
+            case "recent":
+                var recent = new MenuItem { Header = "Open recent" };
+                AddRecentItems(recent.Items);
+                recent.IsEnabled = recent.Items.Count > 0;
+                items.Add(recent);
+                return;
+            case "repeat":
+                items.Add(Item(RepeatLooks[(int)_repeat].Text, () => RunCommand("repeat"), _repeat != RepeatMode.Off, key: "repeat"));
+                return;
+            case "audiotracks":
+                var audio = Tracks().Where(t => t.Type == "audio").ToList();
+                if (audio.Count == 0) { items.Add(Item("(no audio tracks)", () => { }, enabled: false)); items.Add(new Separator()); return; }
+                foreach (var t in audio) items.Add(Item(t.Label, () => TrySet("aid", t.Id), t.Selected));
+                items.Add(Item("No audio", () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
+                items.Add(new Separator());
+                return;
+            case "subtracks":
+                var subs = Tracks().Where(t => t.Type == "sub").ToList();
+                foreach (var t in subs) items.Add(Item(t.Label, () => TrySet("sid", t.Id), t.Selected));
+                items.Add(Item("Off", () => TrySet("sid", "no"), !subs.Any(t => t.Selected)));
+                items.Add(new Separator());
+                return;
+            case "aisubs":
+                var holder = new MenuItem();
+                AddAiSubtitleItems(holder);
+                foreach (var child in holder.Items.Cast<object>().ToList()) { holder.Items.Remove(child); items.Add(child); }
+                return;
+            case "picture": AddPictureItems(items); return;
+            case "quality": AddQualityItems(items); return;
+            case "groupby":
+                items.Add(Item("Switch list view (tiers / folders / tags)", () => RunCommand("view"), key: "view"));
+                return;
+            case "rate":
+                var rate = new MenuItem { Header = "Rate" };
+                foreach (var t in Config.Tiers) rate.Items.Add(Item($"Rate {t.Label}", () => RunCommand($"rate:{t.Stars}"), key: $"rate:{t.Stars}"));
+                items.Add(rate);
+                return;
+        }
+    }
+}

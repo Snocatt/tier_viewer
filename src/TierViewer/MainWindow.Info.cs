@@ -185,7 +185,6 @@ public partial class MainWindow
         return false;
     }
 
-
     /// <summary>e or "Tag search": look the playing file up online and add the ticked tags with their categories.</summary>
     void OpenTagSearch()
     {
@@ -233,7 +232,7 @@ public partial class MainWindow
         return win;
     }
 
-    void TagManager_Click(object sender, RoutedEventArgs e)
+    void ShowTagManager()
     {
         if (_library == null) { Osd("Open a folder first"); return; }
         new TagManagerWindow(_library) { Owner = this }.ShowDialog();
@@ -241,7 +240,7 @@ public partial class MainWindow
         Playlist.Rebuild();
     }
 
-    void TagCleanup_Click(object sender, RoutedEventArgs e)
+    void ShowTagCleanup()
     {
         if (_library == null) { Osd("Open a folder first"); return; }
         new TagCleanupWindow(_library) { Owner = this }.ShowDialog();
@@ -249,16 +248,13 @@ public partial class MainWindow
         Playlist.Rebuild();
     }
 
-    void TagAi_Click(object sender, RoutedEventArgs e)
+    void ShowTagAi()
     {
         if (_library == null) { Osd("Open a folder first"); return; }
         new TagAiWindow(_library) { Owner = this }.ShowDialog();
         UpdateInfo();
         Playlist.Rebuild();
     }
-
-    void TagNames_Click(object sender, RoutedEventArgs e) => ShowTagSuggest(TagSuggestWindow.Mode.FileNames);
-    void TagSpread_Click(object sender, RoutedEventArgs e) => ShowTagSuggest(TagSuggestWindow.Mode.Spread);
 
     void ShowTagSuggest(TagSuggestWindow.Mode mode)
     {

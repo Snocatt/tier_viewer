@@ -16,7 +16,7 @@ public partial class MainWindow
 {
     // ---------------- opening ----------------
 
-    void OpenFolder_Click(object sender, RoutedEventArgs e)
+    void AskFolder()
     {
         var dialog = new OpenFolderDialog { Title = "Choose a video folder" };
         if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
@@ -33,7 +33,7 @@ public partial class MainWindow
     void AddOpenItems(ItemCollection items)
     {
         items.Add(Item("Open files…", OpenFiles));
-        items.Add(Item("Open folder…", () => OpenFolder_Click(this, new RoutedEventArgs())));
+        items.Add(Item("Open folder…", AskFolder));
         items.Add(Item("Open address…", AskAddress, key: "openurl"));
         var recent = new MenuItem { Header = "Open recent" };
         foreach (var path in Settings.Current.Recent)
@@ -59,25 +59,23 @@ public partial class MainWindow
         cm.IsOpen = true;
     }
 
-    void FileMenu_Opened(object sender, RoutedEventArgs e)
+    void AddRecentItems(ItemCollection recentItems)
     {
-        if (e.OriginalSource != sender) return; // ignore the recent submenu opening
-        RecentMenu.Items.Clear();
+        recentItems.Clear();
         foreach (var path in Settings.Current.Recent)
         {
             var exists = Directory.Exists(path) || File.Exists(path);
             var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : "Not found" };
             mi.Click += (_, _) => OpenPaths([path]);
-            RecentMenu.Items.Add(mi);
+            recentItems.Add(mi);
         }
-        if (RecentMenu.Items.Count > 0)
+        if (recentItems.Count > 0)
         {
-            RecentMenu.Items.Add(new Separator());
+            recentItems.Add(new Separator());
             var clear = new MenuItem { Header = "Clear the list" };
             clear.Click += (_, _) => { Settings.Current.Recent.Clear(); Settings.Current.Save(); };
-            RecentMenu.Items.Add(clear);
+            recentItems.Add(clear);
         }
-        RecentMenu.IsEnabled = RecentMenu.Items.Count > 0;
     }
 
     void Window_DragOver(object sender, DragEventArgs e)

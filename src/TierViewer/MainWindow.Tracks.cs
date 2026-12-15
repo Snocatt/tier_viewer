@@ -38,23 +38,6 @@ public partial class MainWindow
         return mi;
     }
 
-    void AudioMenu_Opened(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource != sender) return;
-        var menu = (MenuItem)sender;
-        menu.Items.Clear();
-        var audio = Tracks().Where(t => t.Type == "audio").ToList();
-        if (audio.Count == 0) menu.Items.Add(Item("(no audio tracks)", () => { }, enabled: false));
-        else
-        {
-            foreach (var t in audio) menu.Items.Add(Item(t.Label, () => TrySet("aid", t.Id), t.Selected));
-            menu.Items.Add(Item("No audio", () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
-            menu.Items.Add(Item("Next audio track", () => RunCommand("audio:next"), key: "audio:next"));
-        }
-        menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Even out loudness", ToggleLoudnorm, LoudnormOn, key: "loudnorm"));
-    }
-
     const string LoudnormFilter = "@tvnorm:lavfi=[dynaudnorm=f=250:g=15]";
     bool LoudnormOn => (_mpv?.GetString("af") ?? "").Contains("tvnorm");
 
@@ -125,29 +108,6 @@ public partial class MainWindow
         var next = Math.Clamp(now + step, -100, 100);
         TrySet(prop, next.ToString());
         Osd($"{(prop == "brightness" ? "Brightness" : "Contrast")}: {(next > 0 ? "+" : "")}{next}");
-    }
-
-    void VideoMenu_Opened(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource != sender) return;
-        var menu = (MenuItem)sender;
-        menu.Items.Clear();
-
-        // Subtitles
-        var subs = new MenuItem { Header = "Subtitles" };
-        var subTracks = Tracks().Where(t => t.Type == "sub").ToList();
-        foreach (var t in subTracks) subs.Items.Add(Item(t.Label, () => TrySet("sid", t.Id), t.Selected));
-        subs.Items.Add(Item("Off", () => TrySet("sid", "no"), !subTracks.Any(t => t.Selected)));
-        subs.Items.Add(new Separator());
-        subs.Items.Add(Item("Next subtitle track", () => RunCommand("sub:next"), key: "sub:next"));
-        subs.Items.Add(Item("Show subtitles", () => RunCommand("sub:toggle"), _mpv?.GetString("sub-visibility") != "no", key: "sub:toggle"));
-        subs.Items.Add(Item("Load a subtitle file…", LoadSubtitle, enabled: _current != null));
-        AddAiSubtitleItems(subs);
-        menu.Items.Add(subs);
-        menu.Items.Add(new Separator());
-        AddPictureItems(menu.Items);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Reset video settings (Ctrl+R)", () => RunCommand("reset")));
     }
 
     /// <summary>Display-only items (aspect, crop, zoom, rotate, flip, picture), shared by the Video

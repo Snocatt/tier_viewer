@@ -122,7 +122,35 @@ public partial class MainWindow
         Cmd("reset", "Reset player settings", Groups.Playback, Ks("Ctrl+r"), w => w.ResetSettings()),
         Cmd("prefs", "Preferences…", Groups.File, Ks("Ctrl+,"), w => w.OpenPreferences()),
         Cmd("shortcuts", "Keyboard shortcuts…", Groups.Help, Ks("F1"), w => w.ShowShortcuts()),
+        // Menu commands without a default key (any can be given one in Preferences).
+        Cmd("openfiles", "Open files…", Groups.File, Ks(), w => w.OpenFiles()),
+        Cmd("openfolder", "Open folder…", Groups.File, Ks(), w => w.AskFolder()),
+        Cmd("streaming:list", "Show the streaming videos in the list", Groups.File, Ks(), w => w.ShowStreaming(true)),
+        Cmd("streaming:local", "Back to the folder library", Groups.File, Ks(), w => w.ShowStreaming(false)),
+        Cmd("accounts", "Streaming accounts…", Groups.File, Ks(), w => new AccountsWindow { Owner = w }.ShowDialog()),
+        Cmd("exit", "Exit", Groups.File, Ks(), w => w.Close()),
+        Cmd("clearscope", "Play everything", Groups.Playback, Ks(), w => w.Playlist.ClearScope()),
+        Cmd("sub:load", "Load a subtitle file…", Groups.Subtitles, Ks(), w => w.LoadSubtitle()),
+        Cmd("panel", "Playlist panel on / off", Groups.View, Ks(), w => w.TogglePanel(), w => w.PlaylistToggle.IsChecked == true),
+        Cmd("exportimage", "Export tier list image…", Groups.Rate, Ks(), w => w.ExportImage()),
+        Cmd("tiernames", "Tier in file names…", Groups.Rate, Ks(), w => w.RenameTier()),
+        Cmd("tagnames", "Suggest tags from file names…", Groups.Tag, Ks(), w => w.ShowTagSuggest(TagSuggestWindow.Mode.FileNames)),
+        Cmd("tagspread", "Spread names within folders…", Groups.Tag, Ks(), w => w.ShowTagSuggest(TagSuggestWindow.Mode.Spread)),
+        Cmd("tagmanager", "Manage tags…", Groups.Tag, Ks(), w => w.ShowTagManager()),
+        Cmd("tagcleanup", "Clean up similar tags…", Groups.Tag, Ks(), w => w.ShowTagCleanup()),
+        Cmd("tagai", "Sort tags into categories with AI…", Groups.Tag, Ks(), w => w.ShowTagAi()),
+        Cmd("duplicates", "Find duplicates…", Groups.Organize, Ks(), w => w.ShowDuplicates()),
+        Cmd("stats", "Statistics…", Groups.Enjoy, Ks(), w => w.ShowStats()),
+        Cmd("guide", "User guide", Groups.Help, Ks(), w => w.OpenGuide()),
+        Cmd("about", "About Tier Player", Groups.Help, Ks(), w => new AboutWindow { Owner = w }.ShowDialog()),
     };
+
+    /// <summary>The playlist panel button, from a key or the View menu.</summary>
+    void TogglePanel()
+    {
+        PlaylistToggle.IsChecked = PlaylistToggle.IsChecked != true;
+        PlaylistToggle_Click(PlaylistToggle, new RoutedEventArgs());
+    }
 
     static readonly Dictionary<string, Hotkeys.Command> CommandsById = CommandTable.ToDictionary(c => c.Id);
 

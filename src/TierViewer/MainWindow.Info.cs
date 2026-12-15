@@ -185,7 +185,6 @@ public partial class MainWindow
         return false;
     }
 
-    void TagSearch_Click(object sender, RoutedEventArgs e) => RunCommand("tagsearch");
 
     /// <summary>e or "Tag search": look the playing file up online and add the ticked tags with their categories.</summary>
     void OpenTagSearch()

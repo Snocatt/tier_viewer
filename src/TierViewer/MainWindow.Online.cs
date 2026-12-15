@@ -17,14 +17,12 @@ public partial class MainWindow
         catch { return null; } // the clipboard is busy in another program
     }
 
-    void OpenAddress_Click(object sender, RoutedEventArgs e) => AskAddress();
 
     Library? _streaming, _local;
 
     /// <summary>The streaming library, loaded once and kept (also while a folder library is shown).</summary>
     Library Streaming => _streaming ??= Library.OpenOnline();
 
-    void Center_Click(object sender, RoutedEventArgs e) => OpenCenter();
     void StreamingList_Click(object sender, RoutedEventArgs e) => ShowStreaming(true);
     void LocalList_Click(object sender, RoutedEventArgs e) => ShowStreaming(false);
     void Accounts_Click(object sender, RoutedEventArgs e) => new AccountsWindow { Owner = this }.ShowDialog();

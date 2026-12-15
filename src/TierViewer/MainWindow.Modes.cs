@@ -50,7 +50,6 @@ public partial class MainWindow
         Osd("Everything here is rated");
     }
 
-    void UnratedMenu_Click(object sender, RoutedEventArgs e) => RunCommand("unrated");
     void UnratedBadge_Click(object sender, MouseButtonEventArgs e) => RunCommand("unrated");
 
     // ---------------- undo history ----------------
@@ -61,9 +60,6 @@ public partial class MainWindow
         new HistoryWindow(_library) { Owner = this }.ShowDialog();
     }
 
-    void Undo_Click(object sender, RoutedEventArgs e) => RunCommand("undo");
-    void Redo_Click(object sender, RoutedEventArgs e) => RunCommand("redo");
-    void History_Click(object sender, RoutedEventArgs e) => RunCommand("history");
 
     // ---------------- tournament ----------------
 
@@ -94,7 +90,6 @@ public partial class MainWindow
         UpdateInfo();
     }
 
-    void Tournament_Click(object sender, RoutedEventArgs e) => RunCommand("tournament");
 
     // ---------------- quick skim ----------------
 
@@ -138,7 +133,6 @@ public partial class MainWindow
         try { _mpv.Command("seek", at.ToString("0.###", CultureInfo.InvariantCulture), "absolute+exact"); } catch { }
     }
 
-    void SkimMenu_Click(object sender, RoutedEventArgs e) => RunCommand("skim");
     void SkimBadge_Click(object sender, MouseButtonEventArgs e) => RunCommand("skim");
 
     // ---------------- one-hand keys ----------------

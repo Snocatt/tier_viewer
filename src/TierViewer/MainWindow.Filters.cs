@@ -171,7 +171,6 @@ public partial class MainWindow
         Osd($"Saved collection: {name}");
     }
 
-    void Dashboard_Click(object sender, RoutedEventArgs e) => ShowDashboard();
 
     void ShowDashboard()
     {

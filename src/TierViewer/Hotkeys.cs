@@ -8,100 +8,20 @@ namespace TierViewer;
 /// </summary>
 public static class Hotkeys
 {
-    public sealed record Command(string Id, string Name, string[] DefaultKeys);
-
-    /// <summary>Fixed commands. Rating and quick-tag commands are added from the tier / tag settings.</summary>
-    static readonly Command[] Fixed =
-    {
-        new("pause", "Play / pause", new[] { "SPACE", "KP0" }),
-        new("stop", "Stop (clear the screen)", new[] { "q" }),
-        new("panic", "Emergency: stop, mute and minimize", new[] { "b" }),
-        new("mute", "Mute on / off", new[] { "m" }),
-        new("seek:back", "Seek back (short)", new[] { "LEFT" }),
-        new("seek:fwd", "Seek forward (short)", new[] { "RIGHT" }),
-        new("seek:back-long", "Seek back (long)", new[] { "Shift+LEFT" }),
-        new("seek:fwd-long", "Seek forward (long)", new[] { "Shift+RIGHT" }),
-        new("seek:back-huge", "Seek back (very long)", new[] { "RCtrl+LEFT" }),
-        new("seek:fwd-huge", "Seek forward (very long)", new[] { "RCtrl+RIGHT" }),
-        new("volume:up", "Volume up", new[] { "UP", "KP_ADD" }),
-        new("volume:down", "Volume down", new[] { "DOWN", "KP_SUBTRACT" }),
-        new("speed:down", "Slower", new[] { "[" }),
-        new("speed:up", "Faster", new[] { "]" }),
-        new("speed:reset", "Normal speed", new[] { "BS" }),
-        new("frame:prev", "Previous frame (pauses)", new[] { "," }),
-        new("frame:next", "Next frame (pauses)", new[] { "." }),
-        new("chapter:prev", "Previous chapter", new[] { "Shift+PGUP" }),
-        new("chapter:next", "Next chapter", new[] { "Shift+PGDWN" }),
-        new("audio:next", "Next audio track", new[] { "y" }),
-        new("loudnorm", "Even out loudness on / off", new[] { "N" }),
-        new("sub:next", "Next subtitle track", new[] { "x" }),
-        new("sub:toggle", "Subtitles on / off", new[] { "X" }),
-        new("sub:bigger", "Bigger subtitles", new[] { "Z" }),
-        new("sub:smaller", "Smaller subtitles", new[] { "z" }),
-        new("aspect", "Next aspect ratio", new[] { "A" }),
-        new("zoom:in", "Zoom in", new[] { "Ctrl+=" }),
-        new("zoom:out", "Zoom out", new[] { "Ctrl+-" }),
-        new("zoom:reset", "Reset zoom", new[] { "Ctrl+0" }),
-        new("rotate", "Rotate 90°", new[] { "Ctrl+t" }),
-        new("contrast:down", "Less contrast", new[] { "Ctrl+1" }),
-        new("contrast:up", "More contrast", new[] { "Ctrl+2" }),
-        new("brightness:down", "Darker", new[] { "Ctrl+3" }),
-        new("brightness:up", "Brighter", new[] { "Ctrl+4" }),
-        new("picture:reset", "Reset brightness and contrast", new[] { "Ctrl+5" }),
-        new("next", "Next item", new[] { "n", ">", "PGDWN", "KP_ENTER" }),
-        new("prev", "Previous item", new[] { "p", "<", "PGUP", "KP_DEC" }),
-        new("group:first", "First file of this group", new[] { "HOME" }),
-        new("group:last", "Last file of this group", new[] { "END" }),
-        new("rate:up", "One tier up", new[] { "Shift+UP" }),
-        new("rate:down", "One tier down", new[] { "Shift+DOWN" }),
-        new("unrated", "Unrated only on / off (rating advances to the next)", new[] { "U" }),
-        new("skim", "Quick skim on / off", new[] { "k" }),
-        new("random", "Random mode on / off", new[] { "r" }),
-        new("repeat", "Repeat: off / all / group / one file", new[] { "l" }),
-        new("fullscreen", "Fullscreen on / off", new[] { "f" }),
-        new("exitfs", "Leave fullscreen", new[] { "ESC" }),
-        new("rate:clear", "Clear rating", new[] { "0", "`" }),
-        new("moment", "Mark a favourite moment (again within 2 s of one: remove it)", new[] { "c", "KP_MULTIPLY" }),
-        new("moment:remove", "Remove the nearest favourite moment", new[] { "C" }),
-        new("addtag", "Add a tag…", new[] { "t" }),
-        new("tagsearch", "Tag search (online database)…", new[] { "e" }),
-        new("tierhistory", "Tier history of the file…", new[] { "H" }),
-        new("undo", "Undo", new[] { "u" }),
-        new("redo", "Redo", new[] { "Ctrl+y" }),
-        new("tournament", "Tournament (pick the better of two)…", new[] { "T" }),
-        new("history", "Recent changes…", new[] { "Ctrl+h" }),
-        new("remove", "Remove from the list (file stays)", new[] { "DEL" }),
-        new("trash", "Move the file to the Recycle Bin", new[] { "Shift+DEL" }),
-        new("view", "Switch list view (tiers / folders / tags)", new[] { "v" }),
-        new("search", "Search the list", new[] { "/" }),
-        new("selectall", "Select everything in the list", new[] { "Ctrl+a" }),
-        new("filters", "Filters and clean-up menu", new[] { "F" }),
-        new("home", "Insight home screen on / off", new[] { "i" }),
-        new("collections", "Collections (saved filters)…", new[] { "w" }),
-        new("trophy", "Trophy Room: Hall of Fame…", new[] { "O" }),
-        new("trophy:tags", "Trophy Room: tags of the week / month…", Array.Empty<string>()),
-        new("trophy:moves", "Trophy Room: promotions and demotions…", Array.Empty<string>()),
-        new("dashboard", "Dashboard: tiers, favourite tags, clean-up candidates", new[] { "D" }),
-        new("tagpick", "Quick tag: the 9 most used tags, then 1-9", new[] { "KP_DIVIDE" }),
-        new("import", "Folder names to tags", new[] { "I" }),
-        new("reorganize", "Reorganize folders by tags…", new[] { "R" }),
-        new("openurl", "Open a YouTube / Dailymotion address…", new[] { "Ctrl+l" }),
-        new("paste", "Open the address on the clipboard", new[] { "Ctrl+v" }),
-        new("streaming", "Streaming Center…", new[] { "V" }),
-        new("reset", "Reset player settings", new[] { "Ctrl+r" }),
-        new("prefs", "Preferences…", new[] { "Ctrl+," }),
-        new("shortcuts", "Keyboard shortcuts…", new[] { "F1" }),
-    };
+    /// <summary>One command: its id, its name in Preferences and the shortcut list, its menu group (one of
+    /// <see cref="MainWindow.Groups"/>), default keys, what it does, whether it needs a file, and its on/off state.</summary>
+    public sealed record Command(string Id, string Name, string Group, string[] DefaultKeys,
+        Action<MainWindow, MediaItem?>? Run = null, bool NeedsItem = false, Func<MainWindow, bool>? On = null);
 
     /// <summary>All commands, in the order the Preferences window shows them.</summary>
     public static List<Command> All()
     {
-        var list = new List<Command>(Fixed);
-        int at = Array.FindIndex(Fixed, c => c.Id == "rate:clear");
+        var list = new List<Command>(MainWindow.CommandTable);
+        int at = list.FindIndex(c => c.Id == "rate:clear");
         list.InsertRange(at, Config.Tiers.Select(t =>
-            new Command($"rate:{t.Stars}", t.Extra ? $"Rate {t.Label}" : $"Rate {t.Label} ({t.Stars} stars)",
+            new Command($"rate:{t.Stars}", t.Extra ? $"Rate {t.Label}" : $"Rate {t.Label} ({t.Stars} stars)", MainWindow.Groups.Rate,
                 t.Key is >= 1 and <= 9 ? new[] { t.Key.ToString(), "KP" + t.Key } : Array.Empty<string>())));
-        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, $"Tag \"{k.Tag}\" on / off", new[] { k.Key })));
+        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, $"Tag \"{k.Tag}\" on / off", MainWindow.Groups.Tag, new[] { k.Key })));
         return list;
     }
 

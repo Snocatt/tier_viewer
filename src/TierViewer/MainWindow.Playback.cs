@@ -172,7 +172,6 @@ public partial class MainWindow
 
     void CycleRepeat() => SetRepeat((RepeatMode)(((int)_repeat + 1) % 4));
 
-    void Repeat_Click(object sender, RoutedEventArgs e) => CycleRepeat();
 
     /// <summary>Jump to an item not played yet this round, never the current one.</summary>
     void RandomJump()

@@ -11,9 +11,145 @@ using WinForms = System.Windows.Forms;
 
 namespace TierViewer;
 
-/// <summary>RunCommand: every named command and what it does.</summary>
+/// <summary>The command table (every named command and what it does) and RunCommand.</summary>
 public partial class MainWindow
 {
+    // ---------------- command table ----------------
+
+    /// <summary>Menu groups a command belongs to (the menu bar of the UX plan). Not shown yet.</summary>
+    public static class Groups
+    {
+        public const string File = "File", Edit = "Edit", Playback = "Playback", Audio = "Audio", Video = "Video",
+            Subtitles = "Subtitles", View = "View", Rate = "Rate", Tag = "Tag", Organize = "Organize", Enjoy = "Enjoy", Help = "Help";
+    }
+
+    static string[] Ks(params string[] keys) => keys;
+    static Hotkeys.Command Cmd(string id, string name, string group, string[] keys, Action<MainWindow> run, Func<MainWindow, bool>? on = null) =>
+        new(id, name, group, keys, (w, _) => run(w), On: on);
+    /// <summary>A command on the target file (or none: the method deals with that itself).</summary>
+    static Hotkeys.Command Cmd(string id, string name, string group, string[] keys, Action<MainWindow, MediaItem?> run) =>
+        new(id, name, group, keys, run);
+    /// <summary>A command that needs a library and a file; without one it says "Play something first".</summary>
+    static Hotkeys.Command ItemCmd(string id, string name, string group, string[] keys, Action<MainWindow, MediaItem> run) =>
+        new(id, name, group, keys, (w, i) => run(w, i!), NeedsItem: true);
+
+    /// <summary>
+    /// Every fixed command: id, name, menu group, default keys, what it does. This is the one place commands are
+    /// defined; keys, menus and buttons all run them by id. The order is the Preferences order. Rating and quick-tag
+    /// commands are added from the tier / tag settings (<see cref="Hotkeys.All"/>).
+    /// </summary>
+    internal static readonly Hotkeys.Command[] CommandTable =
+    {
+        Cmd("pause", "Play / pause", Groups.Playback, Ks("SPACE", "KP0"), w => w.TogglePause()),
+        Cmd("stop", "Stop (clear the screen)", Groups.Playback, Ks("q"), w => w.Stop()),
+        Cmd("panic", "Emergency: stop, mute and minimize", Groups.Playback, Ks("b"), w => w.Panic()),
+        Cmd("mute", "Mute on / off", Groups.Audio, Ks("m"), w => w.TryCycle("mute")),
+        Cmd("seek:back", "Seek back (short)", Groups.Playback, Ks("LEFT"), w => w.SeekBy(-Settings.Current.SeekStep)),
+        Cmd("seek:fwd", "Seek forward (short)", Groups.Playback, Ks("RIGHT"), w => w.SeekBy(Settings.Current.SeekStep)),
+        Cmd("seek:back-long", "Seek back (long)", Groups.Playback, Ks("Shift+LEFT"), w => w.SeekBy(-Settings.Current.SeekStepLong)),
+        Cmd("seek:fwd-long", "Seek forward (long)", Groups.Playback, Ks("Shift+RIGHT"), w => w.SeekBy(Settings.Current.SeekStepLong)),
+        Cmd("seek:back-huge", "Seek back (very long)", Groups.Playback, Ks("RCtrl+LEFT"), w => w.SeekBy(-Settings.Current.SeekStepHuge)),
+        Cmd("seek:fwd-huge", "Seek forward (very long)", Groups.Playback, Ks("RCtrl+RIGHT"), w => w.SeekBy(Settings.Current.SeekStepHuge)),
+        Cmd("volume:up", "Volume up", Groups.Audio, Ks("UP", "KP_ADD"), w => w.StepVolume(+5)),
+        Cmd("volume:down", "Volume down", Groups.Audio, Ks("DOWN", "KP_SUBTRACT"), w => w.StepVolume(-5)),
+        Cmd("speed:down", "Slower", Groups.Playback, Ks("["), w => w.StepSpeed(-1)),
+        Cmd("speed:up", "Faster", Groups.Playback, Ks("]"), w => w.StepSpeed(+1)),
+        Cmd("speed:reset", "Normal speed", Groups.Playback, Ks("BS"), w => { w.TrySet("speed", "1"); w.Osd("Speed: 1\u00D7"); }),
+        Cmd("frame:prev", "Previous frame (pauses)", Groups.Playback, Ks(","), w => w.MpvCommand("frame-back-step")),
+        Cmd("frame:next", "Next frame (pauses)", Groups.Playback, Ks("."), w => w.MpvCommand("frame-step")),
+        Cmd("chapter:prev", "Previous chapter", Groups.Playback, Ks("Shift+PGUP"), w => w.StepChapter(-1)),
+        Cmd("chapter:next", "Next chapter", Groups.Playback, Ks("Shift+PGDWN"), w => w.StepChapter(+1)),
+        Cmd("audio:next", "Next audio track", Groups.Audio, Ks("y"), w => w.NextTrack("aid", "Audio")),
+        Cmd("loudnorm", "Even out loudness on / off", Groups.Audio, Ks("N"), w => w.ToggleLoudnorm(), w => w.LoudnormOn),
+        Cmd("sub:next", "Next subtitle track", Groups.Subtitles, Ks("x"), w => w.NextTrack("sid", "Subtitles")),
+        Cmd("sub:toggle", "Subtitles on / off", Groups.Subtitles, Ks("X"), w => w.ToggleSubtitles()),
+        Cmd("sub:bigger", "Bigger subtitles", Groups.Subtitles, Ks("Z"), w => w.StepSubtitleScale(1)),
+        Cmd("sub:smaller", "Smaller subtitles", Groups.Subtitles, Ks("z"), w => w.StepSubtitleScale(-1)),
+        Cmd("aspect", "Next aspect ratio", Groups.Video, Ks("A"), w => w.NextAspect()),
+        Cmd("zoom:in", "Zoom in", Groups.Video, Ks("Ctrl+="), w => w.ZoomBy(+0.1)),
+        Cmd("zoom:out", "Zoom out", Groups.Video, Ks("Ctrl+-"), w => w.ZoomBy(-0.1)),
+        Cmd("zoom:reset", "Reset zoom", Groups.Video, Ks("Ctrl+0"), w => w.ResetZoom()),
+        Cmd("rotate", "Rotate 90°", Groups.Video, Ks("Ctrl+t"), w => w.RotateBy(90)),
+        Cmd("contrast:down", "Less contrast", Groups.Video, Ks("Ctrl+1"), w => w.StepPicture("contrast", -5)),
+        Cmd("contrast:up", "More contrast", Groups.Video, Ks("Ctrl+2"), w => w.StepPicture("contrast", +5)),
+        Cmd("brightness:down", "Darker", Groups.Video, Ks("Ctrl+3"), w => w.StepPicture("brightness", -5)),
+        Cmd("brightness:up", "Brighter", Groups.Video, Ks("Ctrl+4"), w => w.StepPicture("brightness", +5)),
+        Cmd("picture:reset", "Reset brightness and contrast", Groups.Video, Ks("Ctrl+5"),
+            w => { w.TrySet("brightness", "0"); w.TrySet("contrast", "0"); w.Osd("Brightness and contrast: reset"); }),
+        Cmd("next", "Next item", Groups.Playback, Ks("n", ">", "PGDWN", "KP_ENTER"), w => w.Step(+1)),
+        Cmd("prev", "Previous item", Groups.Playback, Ks("p", "<", "PGUP", "KP_DEC"), w => w.Step(-1)),
+        Cmd("group:first", "First file of this group", Groups.Playback, Ks("HOME"), w => w.JumpInGroup(first: true)),
+        Cmd("group:last", "Last file of this group", Groups.Playback, Ks("END"), w => w.JumpInGroup(first: false)),
+        Cmd("rate:up", "One tier up", Groups.Rate, Ks("Shift+UP"), (w, i) => w.StepTier(i, +1)),
+        Cmd("rate:down", "One tier down", Groups.Rate, Ks("Shift+DOWN"), (w, i) => w.StepTier(i, -1)),
+        Cmd("unrated", "Unrated only on / off (rating advances to the next)", Groups.Rate, Ks("U"), w => w.SetUnratedOnly(!w._unratedOnly), w => w._unratedOnly),
+        Cmd("skim", "Quick skim on / off", Groups.Rate, Ks("k"), w => w.SetSkim(!w._skim), w => w._skim),
+        Cmd("random", "Random mode on / off", Groups.Playback, Ks("r"), w => w.SetRandom(!w._random), w => w._random),
+        Cmd("repeat", "Repeat: off / all / group / one file", Groups.Playback, Ks("l"), w => w.CycleRepeat()),
+        Cmd("fullscreen", "Fullscreen on / off", Groups.View, Ks("f"), w => w.SetFullscreen(!w._fullscreen), w => w._fullscreen),
+        Cmd("exitfs", "Leave fullscreen", Groups.View, Ks("ESC"), w => w.SetFullscreen(false)),
+        ItemCmd("rate:clear", "Clear rating", Groups.Rate, Ks("0", "`"), (w, i) => w._library!.Rate(i, null)),
+        Cmd("moment", "Mark a favourite moment (again within 2 s of one: remove it)", Groups.Playback, Ks("c", "KP_MULTIPLY"), w => w.AddMoment()),
+        Cmd("moment:remove", "Remove the nearest favourite moment", Groups.Playback, Ks("C"), w => w.RemoveNearestMoment()),
+        ItemCmd("addtag", "Add a tag…", Groups.Tag, Ks("t"), (w, i) => w.PromptTag(i)),
+        Cmd("tagsearch", "Tag search (online database)…", Groups.Tag, Ks("e"), w => w.OpenTagSearch()),
+        Cmd("tierhistory", "Tier history of the file…", Groups.Rate, Ks("H"), (w, i) => w.ShowTierHistory(i)),
+        Cmd("undo", "Undo", Groups.Edit, Ks("u"), w => w.UndoStep(redo: false)),
+        Cmd("redo", "Redo", Groups.Edit, Ks("Ctrl+y"), w => w.UndoStep(redo: true)),
+        Cmd("tournament", "Tournament (pick the better of two)…", Groups.Enjoy, Ks("T"), w => w.StartTournament()),
+        Cmd("tournament:tags", "Tournament: tag vs tag…", Groups.Enjoy, Ks(), w => w.StartTournament(TournamentMode.Tags)),
+        Cmd("history", "Recent changes…", Groups.Edit, Ks("Ctrl+h"), w => w.ShowHistory()),
+        ItemCmd("remove", "Remove from the list (file stays)", Groups.Edit, Ks("DEL"), (w, i) => w.RemoveItem(i, trash: false)),
+        ItemCmd("trash", "Move the file to the Recycle Bin", Groups.Edit, Ks("Shift+DEL"), (w, i) => w.RemoveItem(i, trash: true)),
+        ItemCmd("hold", "Move to the hold folder", Groups.Organize, Ks(), (w, i) => w.RunOnMany(new[] { i }, "hold")),
+        ItemCmd("unhold", "Return from the hold folder", Groups.Organize, Ks(), (w, i) => w.RunOnMany(new[] { i }, "unhold")),
+        Cmd("view", "Switch list view (tiers / folders / tags)", Groups.View, Ks("v"), w => w.Playlist.CycleView()),
+        Cmd("search", "Search the list", Groups.Edit, Ks("/"), w => w.Playlist.FocusSearch()),
+        Cmd("selectall", "Select everything in the list", Groups.Edit, Ks("Ctrl+a"), w => w.Playlist.SelectAll()),
+        Cmd("filters", "Filters and clean-up menu", Groups.Organize, Ks("F"), w => w.Playlist.OpenFilterMenu()),
+        Cmd("home", "Insight home screen on / off", Groups.Enjoy, Ks("i"), w => w.ToggleHome()),
+        Cmd("collections", "Collections (saved filters)…", Groups.Organize, Ks("w"), w => w.ShowCollections()),
+        Cmd("trophy", "Trophy Room: Hall of Fame…", Groups.Enjoy, Ks("O"), w => w.ShowTrophyRoom(TrophyRoomWindow.HallOfFame)),
+        Cmd("trophy:tags", "Trophy Room: tags of the week / month…", Groups.Enjoy, Ks(), w => w.ShowTrophyRoom(TrophyRoomWindow.Tags)),
+        Cmd("trophy:moves", "Trophy Room: promotions and demotions…", Groups.Enjoy, Ks(), w => w.ShowTrophyRoom(TrophyRoomWindow.Moves)),
+        Cmd("dashboard", "Dashboard: tiers, favourite tags, clean-up candidates", Groups.Enjoy, Ks("D"), w => w.ShowDashboard()),
+        Cmd("tagpick", "Quick tag: the 9 most used tags, then 1-9", Groups.Tag, Ks("KP_DIVIDE"), w => w.StartTagPick()),
+        Cmd("import", "Folder names to tags", Groups.Tag, Ks("I"), w => w.ImportFolderTags()),
+        Cmd("reorganize", "Reorganize folders by tags…", Groups.Organize, Ks("R"), w => w.ReorganizeFolders()),
+        Cmd("openurl", "Open a YouTube / Dailymotion address…", Groups.File, Ks("Ctrl+l"), w => w.AskAddress()),
+        Cmd("paste", "Open the address on the clipboard", Groups.File, Ks("Ctrl+v"), w => w.PasteAddress()),
+        Cmd("streaming", "Streaming Center…", Groups.File, Ks("V"), w => w.OpenCenter()),
+        Cmd("reset", "Reset player settings", Groups.Playback, Ks("Ctrl+r"), w => w.ResetSettings()),
+        Cmd("prefs", "Preferences…", Groups.File, Ks("Ctrl+,"), w => w.OpenPreferences()),
+        Cmd("shortcuts", "Keyboard shortcuts…", Groups.Help, Ks("F1"), w => w.ShowShortcuts()),
+    };
+
+    static readonly Dictionary<string, Hotkeys.Command> CommandsById = CommandTable.ToDictionary(c => c.Id);
+
+    void TogglePause()
+    {
+        if (_current == null) PlayFirst(); else if (_stopped) ResumeAfterStop(); else TryCycle("pause");
+    }
+
+    void StepVolume(int delta)
+    {
+        VolumeSlider.Value = Math.Clamp(VolumeSlider.Value + delta, 0, VolumeSlider.Maximum);
+        Osd($"Volume {VolumeSlider.Value:0}");
+    }
+
+    void MpvCommand(string command) { try { _mpv?.Command(command); } catch { } }
+
+    void UndoStep(bool redo)
+    {
+        if ((redo ? _library?.Redo() : _library?.Undo()) is { } changed) Playlist.ShowCurrent(_current ?? changed);
+    }
+
+    void ShowTierHistory(MediaItem? item)
+    {
+        if (item == null) { Osd("Play or pick a file first"); return; }
+        new TierHistoryWindow(item) { Owner = this }.ShowDialog();
+    }
+
     // ---------------- commands ----------------
 
     /// <summary>Run a command on an item (default: the one playing).</summary>
@@ -36,107 +172,19 @@ public partial class MainWindow
         if (cmd.StartsWith("digit:")) return;
         // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
-        switch (cmd)
-        {
-            case "next": Step(+1); return;
-            case "prev": Step(-1); return;
-            case "random": SetRandom(!_random); return;
-            case "unrated": SetUnratedOnly(!_unratedOnly); return;
-            case "skim": SetSkim(!_skim); return;
-            case "repeat": CycleRepeat(); return;
-            case "view": Playlist.CycleView(); return;
-            case "undo":
-                if (_library?.Undo() is { } undone) Playlist.ShowCurrent(_current ?? undone);
-                return;
-            case "redo":
-                if (_library?.Redo() is { } redone) Playlist.ShowCurrent(_current ?? redone);
-                return;
-            case "history": ShowHistory(); return;
-            case "tagsearch": OpenTagSearch(); return;
-            case "moment": AddMoment(); return;
-            case "moment:remove": RemoveNearestMoment(); return;
-            case "tournament": StartTournament(); return;
-            case "tournament:tags": StartTournament(TournamentMode.Tags); return;
-            case "import": ImportFolderTags(); return;
-            case "reorganize": ReorganizeFolders(); return;
-            case "fullscreen": SetFullscreen(!_fullscreen); return;
-            case "exitfs": SetFullscreen(false); return;
-            case "search": Playlist.FocusSearch(); return;
-            case "selectall": Playlist.SelectAll(); return;
-            case "reset": ResetSettings(); return;
-            case "prefs": OpenPreferences(); return;
-            case "openurl": AskAddress(); return;
-            case "streaming": OpenCenter(); return;
-            case "paste": PasteAddress(); return;
-            case "shortcuts": ShowShortcuts(); return;
-            case "pause": if (_current == null) PlayFirst(); else if (_stopped) ResumeAfterStop(); else _mpv?.Command("cycle", "pause"); return;
-            case "stop": Stop(); return;
-            case "panic": Panic(); return;
-            case "mute": TryCycle("mute"); return;
-            case "speed:up": StepSpeed(+1); return;
-            case "speed:down": StepSpeed(-1); return;
-            case "speed:reset": TrySet("speed", "1"); Osd("Speed: 1\u00D7"); return;
-            case "frame:next": try { _mpv?.Command("frame-step"); } catch { } return;
-            case "frame:prev": try { _mpv?.Command("frame-back-step"); } catch { } return;
-            case "chapter:prev": StepChapter(-1); return;
-            case "chapter:next": StepChapter(+1); return;
-            case "audio:next": NextTrack("aid", "Audio"); return;
-            case "sub:next": NextTrack("sid", "Subtitles"); return;
-            case "sub:toggle": ToggleSubtitles(); return;
-            case "sub:bigger": StepSubtitleScale(1); return;
-            case "sub:smaller": StepSubtitleScale(-1); return;
-            case "loudnorm": ToggleLoudnorm(); return;
-            case "aspect": NextAspect(); return;
-            case "zoom:in": ZoomBy(+0.1); return;
-            case "zoom:out": ZoomBy(-0.1); return;
-            case "zoom:reset": ResetZoom(); return;
-            case "rotate": RotateBy(90); return;
-            case "contrast:down": StepPicture("contrast", -5); return;
-            case "contrast:up": StepPicture("contrast", +5); return;
-            case "brightness:down": StepPicture("brightness", -5); return;
-            case "brightness:up": StepPicture("brightness", +5); return;
-            case "picture:reset": TrySet("brightness", "0"); TrySet("contrast", "0"); Osd("Brightness and contrast: reset"); return;
-            case "seek:back": SeekBy(-Settings.Current.SeekStep); return;
-            case "seek:fwd": SeekBy(Settings.Current.SeekStep); return;
-            case "seek:back-long": SeekBy(-Settings.Current.SeekStepLong); return;
-            case "seek:fwd-long": SeekBy(Settings.Current.SeekStepLong); return;
-            case "seek:back-huge": SeekBy(-Settings.Current.SeekStepHuge); return;
-            case "seek:fwd-huge": SeekBy(Settings.Current.SeekStepHuge); return;
-            case "volume:up": VolumeSlider.Value = Math.Min(VolumeSlider.Maximum, VolumeSlider.Value + 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
-            case "volume:down": VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5); Osd($"Volume {VolumeSlider.Value:0}"); return;
-            case "filters": Playlist.OpenFilterMenu(); return;
-            case "collections": ShowCollections(); return;
-            case "home": ToggleHome(); return;
-            case "trophy": ShowTrophyRoom(TrophyRoomWindow.HallOfFame); return;
-            case "trophy:tags": ShowTrophyRoom(TrophyRoomWindow.Tags); return;
-            case "trophy:moves": ShowTrophyRoom(TrophyRoomWindow.Moves); return;
-            case "dashboard": ShowDashboard(); return;
-            case "tagpick": StartTagPick(); return;
-            case "group:first": JumpInGroup(first: true); return;
-            case "group:last": JumpInGroup(first: false); return;
-            case "rate:up": StepTier(item, +1); return;
-            case "rate:down": StepTier(item, -1); return;
-            case "tierhistory":
-                if (item == null) { Osd("Play or pick a file first"); return; }
-                new TierHistoryWindow(item) { Owner = this }.ShowDialog();
-                return;
-        }
+        var c = CommandsById.GetValueOrDefault(cmd);
+        if (c?.Run != null && !c.NeedsItem) { c.Run(this, item); return; }
         if (_library == null || item == null) { Osd("Play something first"); return; }
-
-        if (cmd == "rate:clear") _library.Rate(item, null);
-        else if (cmd.StartsWith("rate:")) _library.Rate(item, int.Parse(cmd[5..]));
-        if (cmd.StartsWith("rate:") && cmd != "rate:clear") AfterRating(item);
+        if (c?.Run != null) c.Run(this, item);
+        else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var stars)) { _library.Rate(item, stars); AfterRating(item); }
         else if (cmd.StartsWith("tag:")) _library.ToggleTag(item, cmd[4..]);
-        else if (cmd == "addtag") PromptTag(item);
-        else if (cmd == "remove") RemoveItem(item, trash: false);
-        else if (cmd == "trash") RemoveItem(item, trash: true);
     }
 
-    /// <summary>Commands only the list menu sends; they always go through <see cref="RunOnMany"/>.</summary>
+    /// <summary>List-menu commands that always go through <see cref="RunOnMany"/>, even for one file.</summary>
     static bool IsListOnlyCommand(string cmd) => cmd is "hold" or "unhold" || cmd.StartsWith("untag:");
 
     static bool IsItemCommand(string cmd) =>
-        cmd.StartsWith("rate:") || cmd.StartsWith("tag:") || cmd is "addtag" or "remove" or "trash";
+        cmd.StartsWith("rate:") || cmd.StartsWith("tag:") || cmd is "addtag" or "remove" or "trash" or "hold" or "unhold";
 
     /// <summary>A rating, tag or remove command on several selected files, undone as one step.</summary>
     void RunOnMany(IReadOnlyList<MediaItem> items, string cmd)

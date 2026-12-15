@@ -17,14 +17,6 @@ public partial class MainWindow
     // ---------------- menu and control bar ----------------
 
     void Exit_Click(object sender, RoutedEventArgs e) => Close();
-    void PlayPause_Click(object sender, RoutedEventArgs e) { if (_current == null) PlayFirst(); else if (_stopped) ResumeAfterStop(); else TryCycle("pause"); }
-    void Stop_Click(object sender, RoutedEventArgs e) => Stop();
-    void Next_Click(object sender, RoutedEventArgs e) => RunCommand("next");
-    void Prev_Click(object sender, RoutedEventArgs e) => RunCommand("prev");
-    void RandomMenu_Click(object sender, RoutedEventArgs e) => SetRandom(!_random);
-    void Fullscreen_Click(object sender, RoutedEventArgs e) => SetFullscreen(!_fullscreen);
-    void ImportTags_Click(object sender, RoutedEventArgs e) => RunCommand("import");
-    void CycleView_Click(object sender, RoutedEventArgs e) => RunCommand("view");
     /// <summary>Resume: keep where the current file was left (forget it if it was near the start or end).</summary>
     static readonly double[] Speeds = { 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4 };
 
@@ -38,11 +30,6 @@ public partial class MainWindow
         Osd("Speed: " + next.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7");
     }
 
-    void SpeedButton_Click(object sender, RoutedEventArgs e) => RunCommand("speed:reset");
-    void Slower_Click(object sender, RoutedEventArgs e) => RunCommand("speed:down");
-    void Faster_Click(object sender, RoutedEventArgs e) => RunCommand("speed:up");
-    void FramePrev_Click(object sender, RoutedEventArgs e) => RunCommand("frame:prev");
-    void FrameNext_Click(object sender, RoutedEventArgs e) => RunCommand("frame:next");
 
     void RememberPosition()
     {
@@ -71,9 +58,7 @@ public partial class MainWindow
         UpdateBadges();
     }
 
-    void Preferences_Click(object sender, RoutedEventArgs e) => RunCommand("prefs");
 
-    void ResetSettings_Click(object sender, RoutedEventArgs e) => RunCommand("reset");
     void Search_Click(object sender, RoutedEventArgs e) => RunCommand("search");
 
     void TryCycle(string property)
@@ -81,7 +66,6 @@ public partial class MainWindow
         try { _mpv?.Command("cycle", property); } catch (InvalidOperationException) { }
     }
 
-    void Shortcuts_Click(object sender, RoutedEventArgs e) => ShowShortcuts();
 
     /// <summary>Help → Keyboard shortcuts (F1): see and change every shortcut; changes apply at once.</summary>
     void ShowShortcuts()
@@ -108,7 +92,6 @@ public partial class MainWindow
         if (_current != null && (sender as Button)?.Tag is string tag) _library?.ToggleTag(_current, tag);
     }
 
-    void AddTag_Click(object sender, RoutedEventArgs e) => RunCommand("addtag");
 
 
     // ---------------- library actions ----------------

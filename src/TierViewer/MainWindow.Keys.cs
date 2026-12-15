@@ -20,10 +20,10 @@ public partial class MainWindow
     Dictionary<string, string> _keyMap = new();
     readonly HashSet<string> _boundKeys = new(StringComparer.Ordinal);
 
-    /// <summary>A menu entry tagged "key:&lt;command&gt;" with no handler of its own runs that command.</summary>
+    /// <summary>A menu entry or button tagged "key:&lt;command&gt;" runs that command.</summary>
     void Command_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { Tag: string tag } && tag.StartsWith("key:")) RunCommand(tag[4..]);
+        if (sender is FrameworkElement { Tag: string tag } && tag.StartsWith("key:")) RunCommand(tag[4..]);
     }
 
     /// <summary>Tiers menu: one entry per configured tier under Rate.</summary>

@@ -278,6 +278,7 @@ public sealed partial class Library
             var rec = Db.Volumes.GetValueOrDefault(item.Key);
             if (rec == null) Db.Volumes[item.Key] = rec = new VolumeRecord();
             if (rec.Pages != item.Pages || rec.Path != rel) { rec.Pages = item.Pages; rec.Path = rel; _metaDirty = true; }
+            item.CoverPage = rec.Cover;
         }
     }
 

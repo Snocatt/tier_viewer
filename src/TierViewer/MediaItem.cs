@@ -48,6 +48,8 @@ public sealed class MediaItem : INotifyPropertyChanged
     public MediaKind Kind { get; }
     public bool IsVolume => Kind == MediaKind.Volume;
     /// <summary>A single picture rated on its own (folder unit "images"): a one-page volume keyed like a file.</summary>
+    /// <summary>The page shown as the cover (0-based; .tags.json volumes cover), null = the first.</summary>
+    public int? CoverPage { get; set; }
     public bool IsPicture => IsVolume && !IsFolder && Volumes.IsImage(FullPath);
     /// <summary>A folder volume (FullPath is a folder, not a file).</summary>
     public bool IsFolder { get; }

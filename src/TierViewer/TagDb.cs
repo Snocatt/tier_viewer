@@ -220,6 +220,7 @@ public sealed class TagDb
                 {
                     Pages = o["pages"] is JsonValue pv && pv.TryGetValue<int>(out var pages) ? pages : null,
                     Fp = S("fp"), Path = S("path"),
+                    Cover = o["cover"] is JsonValue cv && cv.TryGetValue<int>(out var cover) ? cover : null,
                 };
             }
         if (obj["lists"] is JsonArray lists)
@@ -303,6 +304,7 @@ public sealed class TagDb
                 if (v.Pages is { } vp) j["pages"] = vp;
                 if (v.Fp != "") j["fp"] = v.Fp;
                 if (v.Path != "") j["path"] = v.Path;
+                if (v.Cover is { } vc) j["cover"] = vc;
                 volumes[key] = j;
             }
             root["volumes"] = volumes;

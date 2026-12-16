@@ -56,7 +56,7 @@ public static class VolumeThumbs
 
     /// <summary>The cover (first page) of a volume, for lists and cards. Locked archives with no password typed
     /// this run have none.</summary>
-    public static BitmapSource? Cover(MediaItem item, int box) => Get(Key(item, 0, box), box, () => FirstPage(item));
+    public static BitmapSource? Cover(MediaItem item, int box) => Get(Key(item, item.CoverPage ?? 0, box), box, () => FirstPage(item));
 
     static (byte[]?, string) FirstPage(MediaItem item)
     {
@@ -64,7 +64,8 @@ public static class VolumeThumbs
         {
             if (item.IsFolder)
             {
-                var first = Volumes.FolderPages(item.FullPath).FirstOrDefault();
+                var pages = Volumes.FolderPages(item.FullPath);
+                var first = pages.ElementAtOrDefault(item.CoverPage ?? 0) ?? pages.FirstOrDefault();
                 return first == null ? (null, "") : (File.ReadAllBytes(first.FullName), first.Name);
             }
             if (item.IsPicture) return (File.ReadAllBytes(item.FullPath), item.Name);
@@ -75,7 +76,8 @@ public static class VolumeThumbs
                 result = ArchiveBook.Open(item.FullPath, pw, out book);
             }
             if (result != ArchiveBook.Result.Ok || book == null) return (null, "");
-            using (book) return book.Pages.Count == 0 ? (null, "") : (book.Read(0), Path.GetFileName(book.Pages[0]));
+            int at = item.CoverPage is { } c && c < book.Pages.Count ? c : 0;
+            using (book) return book.Pages.Count == 0 ? (null, "") : (book.Read(at), Path.GetFileName(book.Pages[at]));
         }
         catch (Exception) { return (null, ""); }
     }

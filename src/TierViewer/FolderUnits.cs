@@ -78,3 +78,17 @@ public sealed partial class Library
         Save();
     }
 }
+
+public sealed partial class Library
+{
+    /// <summary>"This page as cover": the volume's cover becomes this page (0-based); null = the first page again.</summary>
+    public void SetCover(MediaItem item, int? page)
+    {
+        if (!item.IsVolume || item.IsPicture) return;
+        if (!Db.Volumes.TryGetValue(item.Key, out var rec)) Db.Volumes[item.Key] = rec = new VolumeRecord { Pages = item.Pages };
+        rec.Cover = page is > 0 ? page : null;
+        item.CoverPage = rec.Cover;
+        Save();
+        RaiseChanged();
+    }
+}

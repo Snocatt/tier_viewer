@@ -165,4 +165,6 @@ public sealed class VolumeRecord
     public int? Pages { get; set; }
     public string Fp { get; set; } = "";
     public string Path { get; set; } = "";
+    /// <summary>The page shown as the cover (0-based), when the user picked one ("this page as cover").</summary>
+    public int? Cover { get; set; }
 }

@@ -60,6 +60,7 @@ public partial class MainWindow
         System.Windows.Controls.Panel.SetZIndex(_reader, 0);
         if (_home != null) System.Windows.Controls.Panel.SetZIndex(_home, 1); // the home screen (i) shows over the page
         MainGrid.Children.Add(_reader);
+        _reader.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowReaderMenu(); };
         _reader.Turn += side =>
         {
             _beforeClick = (_page, _reader.VerticalOffset);

@@ -95,6 +95,19 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>A picture opened from Explorer: its folder opens as a volume at that page (OpenArgs sets it).</summary>
+    string? _openAtFile;
+
+    /// <summary>The folder volume of the picture being opened, when it is in the list.</summary>
+    MediaItem? OpenedPicture(Library? library)
+    {
+        if (_openAtFile == null || library == null) return null;
+        var dir = Path.GetDirectoryName(_openAtFile);
+        var item = library.Items.FirstOrDefault(i => i.IsFolder && string.Equals(i.FullPath, dir, StringComparison.OrdinalIgnoreCase));
+        if (item == null) _openAtFile = null;
+        return item;
+    }
+
     /// <summary>Open a volume in the reader (from Play: a list double-click, n/p, Insight).</summary>
     async void ShowVolume(MediaItem item)
     {
@@ -170,7 +183,10 @@ public partial class MainWindow
         _ = MeasureRest(generation);
 
         int start = 0;
+        int picked = _openAtFile != null && item.IsFolder ? _pages.FindIndex(p => string.Equals(p, _openAtFile, StringComparison.OrdinalIgnoreCase)) : -1;
+        _openAtFile = null;
         if (_openAtEnd) start = _pages.Count - 1;
+        else if (picked >= 0) start = picked;
         else if (Modes.Resume && CentralDb.Current.UsageOf(item)?.LastPage is { } last && last > 0 && last < _pages.Count - 1)
         {
             start = last;

@@ -51,8 +51,40 @@ public partial class MainWindow
                     try { _mpv.BindKey(name, "tv digit:" + n); _boundKeys.Add(name); } catch { }
     }
 
+    bool _loaded, _mpvFailed;
+
     void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
+        var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
+        _shellPaths.Clear();
+        var args = Modes.Paths(raw);
+        // Light start: launched with pictures or comic archives only, the reader shows first and the video
+        // engine starts a moment later (or at once when a video is played).
+        bool light = args.Length > 0 && args.All(a => File.Exists(a) && (Volumes.IsImage(a) || Volumes.IsArchive(a)));
+        if (light)
+        {
+            ApplyHotkeys(); // key maps; mpv's own bindings come with StartMpv
+            var later = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1.5) };
+            later.Tick += (_, _) => { later.Stop(); StartMpv(); };
+            later.Start();
+        }
+        else StartMpv();
+        _loaded = true;
+        _uiTimer.Start();
+
+        Modes.ClearJumpList();
+        if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
+        if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
+        else ReopenLast();
+        RestoreDetached();
+    }
+
+    /// <summary>Starts the video engine once (light starts call it later). False when it could not start.</summary>
+    bool StartMpv()
+    {
+        if (_mpv != null) return true;
+        if (_mpvFailed) return false;
         try
         {
             _mpv = new Mpv(VideoPanel.Handle);
@@ -89,27 +121,30 @@ public partial class MainWindow
             if (Settings.Current.Volume is { } vol) TrySet("volume", vol.ToString("0", CultureInfo.InvariantCulture));
             if (Settings.Current.Mute) TrySet("mute", "yes");
             TrySet("cursor-autohide", ((int)OverlayIdle.TotalMilliseconds).ToString()); // hide with the controls
+            return true;
         }
         catch (Exception ex)
         {
+            _mpv?.Dispose();
+            _mpv = null;
+            _mpvFailed = true;
             StatusText.Text = "Could not start mpv: " + ex.Message;
-            return;
+            return false;
         }
-
-        // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
-        Modes.ClearJumpList();
-        if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
-        var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
-        _shellPaths.Clear();
-        var args = Modes.Paths(raw);
-        if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
-        else ReopenLast();
-        RestoreDetached();
     }
 
-    /// <summary>Files and folders open as a library; web addresses are added as online videos.</summary>
+    /// <summary>Files and folders open as a library; web addresses are added as online videos.
+    /// A picture opens its folder as a volume, at that picture.</summary>
     void OpenArgs(string[] args, OpenChoice? choice = null)
     {
+        _openAtFile = null;
+        for (int i = 0; i < args.Length; i++)
+            if (File.Exists(args[i]) && Volumes.IsImage(args[i]))
+            {
+                _openAtFile ??= Path.GetFullPath(args[i]);
+                args[i] = Path.GetDirectoryName(Path.GetFullPath(args[i]))!;
+            }
+        args = args.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var paths = args.Where(a => !a.Contains("://")).ToArray();
         if (paths.Length > 0) OpenPaths(paths, choice: choice);
         foreach (var url in args.Where(a => a.Contains("://"))) OpenAddress(url);
@@ -130,7 +165,7 @@ public partial class MainWindow
         Activate();
         if (paths.Length == 0) return;
         _shellPaths.AddRange(paths); // switches too: --play or --add from the Explorer menu
-        if (_mpv == null) return; // OnLoaded opens them
+        if (!_loaded) return; // OnLoaded opens them
         _shellTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) =>
         {
             _shellTimer!.Stop();

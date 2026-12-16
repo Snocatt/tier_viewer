@@ -17,6 +17,9 @@ public static class ExplorerMenu
 
     static IEnumerable<(string Path, bool Subtitles)> Places =>
         Config.MediaExtensions.Select(e => ($@"Software\Classes\SystemFileAssociations\{e.ToLowerInvariant()}\shell\{Key}", !Audio.Contains(e)))
+            // Pictures (the folder opens as a volume at that page) and comic archives: no AI subtitles.
+            .Concat(Volumes.ImageExtensions.Concat(Volumes.ArchiveExtensions)
+                .Select(e => ($@"Software\Classes\SystemFileAssociations\{e.ToLowerInvariant()}\shell\{Key}", false)))
             .Append(($@"Software\Classes\Directory\shell\{Key}", true));
 
     static string Exe => AppInfo.ExePath;
@@ -72,6 +75,12 @@ public static class ExplorerMenu
         {
             var exe = RegisteredExe();
             if (exe == null || !File.Exists(exe)) Register();
+            else if (string.Equals(exe, Exe, StringComparison.OrdinalIgnoreCase))
+            {
+                // A menu made before pictures and comic archives had one gets them.
+                using var k = Registry.CurrentUser.OpenSubKey($@"Software\Classes\SystemFileAssociations\.cbz\shell\{Key}");
+                if (k == null) Register();
+            }
         }
         catch (Exception) { }
     }

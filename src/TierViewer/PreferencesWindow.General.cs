@@ -71,6 +71,15 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Ui.Muted("Default player", top: 10));
         page.Children.Add(Ui.Note($"Adds {AppInfo.Name} to \"Open with\" for videos and music. " +
             $"Windows then opens its Default apps page: pick {AppInfo.Name} there (Windows doesn't let apps set this themselves)."));
+        // Pictures and comic archives are chosen apart from videos (image viewer spec); plain .zip never.
+        var images = new CheckBox { Content = L.T("prefs.assocImages", "Also for pictures (jpg, png, webp, avif, …): the folder opens as a comic at that picture"),
+            IsChecked = Settings.Current.AssocImages, Margin = new Thickness(0, 6, 0, 0) };
+        var comics = new CheckBox { Content = L.T("prefs.assocComics", "Also for comic archives (.cbz, .cbr, .cb7)"),
+            IsChecked = Settings.Current.AssocComics, Margin = new Thickness(0, 4, 0, 4) };
+        images.Click += (_, _) => Settings.Current.AssocImages = images.IsChecked == true;
+        comics.Click += (_, _) => Settings.Current.AssocComics = comics.IsChecked == true;
+        page.Children.Add(images);
+        page.Children.Add(comics);
         var status = new TextBlock { Margin = new Thickness(0, 4, 0, 0), Foreground = Ui.MutedBrush };
         void ShowStatus() => status.Text = FileAssociations.IsRegistered ? "Registered with Windows." : "Not registered.";
         var set = Ui.Btn("Set as default player…", () =>

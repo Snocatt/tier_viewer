@@ -59,8 +59,9 @@ public partial class MainWindow
 
     void Play(MediaItem item)
     {
-        if (_mpv == null || _library == null) return;
+        if (_library == null) return;
         if (item.IsVolume) { ShowVolume(item); return; }
+        if (!StartMpv()) return; // a light start (pictures only) starts the video engine now
         if (ReaderOpen) CloseReader();
         if (!_stopped) RememberPosition(); // after Stop it was saved already
         if (_homeVisible) ShowHome(false);

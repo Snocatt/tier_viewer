@@ -151,6 +151,9 @@ public sealed class Settings
     public string OpenWhileLoaded { get; set; } = "ask";
     /// <summary>The "Tier Player" submenu in Explorer's right-click menu on media files and folders (ExplorerMenu.cs).</summary>
     public bool ExplorerMenu { get; set; } = true;
+    /// <summary>"Set as default player" also offers Tier Player for pictures / comic archives (.cbz .cbr .cb7).</summary>
+    public bool AssocImages { get; set; }
+    public bool AssocComics { get; set; }
     /// <summary>Insight cover cards play a short muted preview on mouse-over.</summary>
     /// <summary>Insight cards show pictures (thumbnails); off = file names only (and no hover preview).</summary>
     public bool InsightThumbnails { get; set; } = true;

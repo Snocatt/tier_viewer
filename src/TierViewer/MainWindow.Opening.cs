@@ -94,7 +94,7 @@ public partial class MainWindow
     /// <param name="choice">From the Explorer menu: New (Play) opens a new list and plays it, Add adds to the open list.</param>
     void OpenPaths(IReadOnlyList<string> paths, bool ask = true, OpenChoice? choice = null)
     {
-        if (_mpv == null) return;
+        if (!_loaded) return;
         // A list is already open: add to it or open as a new list (Preferences can remember the answer).
         if (ask && _library is { IsStreaming: false } open && open.Items.Count > 0)
         {
@@ -117,7 +117,7 @@ public partial class MainWindow
         if (!Modes.Private) Settings.Current.LastOpened = paths.ToList(); // a private session never becomes "the last folder"
         Settings.Current.AddRecent(paths);
         // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
-        var play = choice == OpenChoice.New || Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists);
+        var play = choice == OpenChoice.New || Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists) || _openAtFile != null;
         if (!play) Stop(); // the old video must not keep playing behind the new list
         UseLibrary(library, library.Root, play);
     }
@@ -126,12 +126,13 @@ public partial class MainWindow
     void AddPaths(Library library, IReadOnlyList<string> paths)
     {
         var added = library.AddFiles(paths);
-        if (added.Count == 0) { Osd("Nothing new to add: those videos are already in the list"); return; }
+        if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd("Nothing new to add: those videos are already in the list"); return; }
         if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Settings.Current.AddRecent(paths);
         Osd($"Added {added.Count} video{(added.Count == 1 ? "" : "s")} to the list");
         LoadDurations(library);
         LoadFingerprints(library);
+        if (OpenedPicture(library) is { } volume) Play(volume);
     }
 
     /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
@@ -164,7 +165,8 @@ public partial class MainWindow
         Activate();
 
         var order = Playlist.PlayOrder();
-        if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
+        if (play && OpenedPicture(_library) is { } picked) Play(picked);
+        else if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
         else if (order.Count == 0) Osd("No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)");
         AfterOpenInsight();
         LoadDurations(_library);

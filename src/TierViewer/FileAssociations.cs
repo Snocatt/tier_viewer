@@ -22,8 +22,20 @@ public static class FileAssociations
     static string Command => $"\"{AppInfo.ExePath}\" \"%1\"";
     static string Icon => $"\"{AppInfo.ExePath}\",0";
 
-    static IEnumerable<(string Ext, string ProgId)> Types =>
+    static string ImageProgId => AppInfo.Id + ".Image";
+    static string ComicProgId => AppInfo.Id + ".Comic";
+    /// <summary>Comic archives offered as a default app. Plain .zip/.rar/.7z never are (spec): they hold anything.</summary>
+    static readonly string[] Comics = [".cbz", ".cbr", ".cb7"];
+
+    static IEnumerable<(string Ext, string ProgId)> MediaTypes =>
         Config.MediaExtensions.Select(e => (e.ToLowerInvariant(), Audio.Contains(e, StringComparer.OrdinalIgnoreCase) ? AudioProgId : VideoProgId));
+    static IEnumerable<(string Ext, string ProgId)> ImageTypes => Volumes.ImageExtensions.Select(e => (e.ToLowerInvariant(), ImageProgId));
+    static IEnumerable<(string Ext, string ProgId)> ComicTypes => Comics.Select(e => (e, ComicProgId));
+
+    /// <summary>What Register offers: videos and music always; pictures and comic archives when chosen in Preferences.</summary>
+    static IEnumerable<(string Ext, string ProgId)> Types => MediaTypes
+        .Concat(Settings.Current.AssocImages ? ImageTypes : []).Concat(Settings.Current.AssocComics ? ComicTypes : []);
+    static IEnumerable<(string Ext, string ProgId)> AllTypes => MediaTypes.Concat(ImageTypes).Concat(ComicTypes);
 
     /// <summary>True when the registration points at this exe.</summary>
     public static bool IsRegistered
@@ -40,12 +52,18 @@ public static class FileAssociations
         var classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
         WriteProgId(classes, VideoProgId, "Video file");
         WriteProgId(classes, AudioProgId, "Audio file");
+        WriteProgId(classes, ImageProgId, "Picture");
+        WriteProgId(classes, ComicProgId, "Comic");
+        // A kind turned off since the last time loses its "Open with" entries.
+        foreach (var (ext, progId) in AllTypes.Except(Types))
+            using (var k = classes.OpenSubKey($@"{ext}\OpenWithProgids", writable: true)) k?.DeleteValue(progId, false);
 
         using (var app = classes.CreateSubKey($@"Applications\{ExeName}"))
         {
             app.SetValue("FriendlyAppName", AppInfo.Name);
             using (var c = app.CreateSubKey(@"shell\open\command")) c.SetValue("", Command);
             using (var i = app.CreateSubKey("DefaultIcon")) i.SetValue("", Icon);
+            app.DeleteSubKeyTree("SupportedTypes", false);
             using var supported = app.CreateSubKey("SupportedTypes");
             foreach (var (ext, _) in Types) supported.SetValue(ext, "");
         }
@@ -61,6 +79,7 @@ public static class FileAssociations
             cap.SetValue("ApplicationName", AppInfo.Name);
             cap.SetValue("ApplicationDescription", AppInfo.Description);
             cap.SetValue("ApplicationIcon", Icon);
+            cap.DeleteSubKeyTree("FileAssociations", false);
             using var fa = cap.CreateSubKey("FileAssociations");
             foreach (var (ext, progId) in Types) fa.SetValue(ext, progId);
         }
@@ -78,9 +97,11 @@ public static class FileAssociations
             {
                 classes.DeleteSubKeyTree(VideoProgId, false);
                 classes.DeleteSubKeyTree(AudioProgId, false);
+                classes.DeleteSubKeyTree(ImageProgId, false);
+                classes.DeleteSubKeyTree(ComicProgId, false);
                 classes.DeleteSubKeyTree($@"Applications\{ExeName}", false);
                 classes.DeleteSubKeyTree($@"Directory\shell\{AppInfo.Id}", false);
-                foreach (var (ext, progId) in Types)
+                foreach (var (ext, progId) in AllTypes)
                     using (var k = classes.OpenSubKey($@"{ext}\OpenWithProgids", writable: true))
                         k?.DeleteValue(progId, false);
             }

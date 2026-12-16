@@ -441,6 +441,17 @@ Done and verified in the app unless marked otherwise:
 - **Tools**: i Insight home · T tournament · F filters · D dashboard · R reorganize folders · I folder tags · v view ·
   / search · Ctrl+A select all in the list · F1 shortcuts · Ctrl+H history · Ctrl+R reset player · Ctrl+, preferences.
 
+## Image/comic viewer (spec: docs/image-viewer/index.html, slices 1-16)
+- **Slice 1, volumes (2026-12-16)**: `Volumes.cs` finds volumes (folder with 2+ images and no video directly in it;
+  archives .zip .cbz .rar .cbr .7z .cb7; "." folders and `__MACOSX` skipped). `MediaItem.Kind` Video/Volume, `IsFolder`,
+  `Pages` (Time column / Insight show "N p"; zip/cbz counted with System.IO.Compression, rar/7z wait for slice 3).
+  Folder key `dir:<name>|<total page bytes>`; archives keep `name|size`. Fingerprint `d1:` (page count, page sizes,
+  first 64 KB of 3 pages) cached in .tags.json `volumes` {pages, fp, path}; library.json follows it like videos.
+  `Library.NoteVolumes`: an old `dir:<name>` entry (mpv script) or the entry of the same path before pages were added
+  moves to the new key. Playing a volume (`MainWindow.Viewer.cs`, `ShowVolume`) only stops video and makes it current
+  (rating/tag keys work) with an OSD note; the reader is slice 2. Volumes are left out of AI subtitles and hover preview;
+  Del sends a folder volume to the Recycle Bin whole. Not yet: reorganizer moves of folder volumes (slice 11).
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

@@ -41,8 +41,8 @@ public sealed class SubtitleQueueWindow : Window
 
     public SubtitleQueueWindow(MediaItem? current, List<MediaItem> selected, List<MediaItem> shown, bool standalone = false)
     {
-        static bool Local(MediaItem i) => !i.IsOnline && File.Exists(i.FullPath);
-        _current = current is { IsOnline: false } ? new Pick(current.FullPath, current.Duration) : null;
+        static bool Local(MediaItem i) => !i.IsOnline && !i.IsVolume && File.Exists(i.FullPath);
+        _current = current is { IsOnline: false, IsVolume: false } ? new Pick(current.FullPath, current.Duration) : null;
         _selected = selected.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
         _shown = shown.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
         Title = "AI subtitle helper";

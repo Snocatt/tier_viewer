@@ -81,6 +81,8 @@ public sealed class TagDb
     public Dictionary<string, double> Meta { get; } = new(StringComparer.Ordinal);
     /// <summary>Online videos added to this library (key "yt:id" -> details). Older readers ignore it.</summary>
     public Dictionary<string, OnlineRecord> Online { get; } = new(StringComparer.Ordinal);
+    /// <summary>Comic volumes (key -> pages, folder fingerprint, place). Saved under "volumes"; older readers ignore it.</summary>
+    public Dictionary<string, VolumeRecord> Volumes { get; } = new(StringComparer.Ordinal);
     /// <summary>Streaming lists (id = account|url). Saved under "lists".</summary>
     public Dictionary<string, StreamList> Lists { get; } = new(StringComparer.Ordinal);
 
@@ -201,6 +203,17 @@ public sealed class TagDb
                         System.Globalization.DateTimeStyles.RoundtripKind, out var chk) ? chk : null,
                 };
             }
+        if (obj["volumes"] is JsonObject volumes)
+            foreach (var (key, node) in volumes)
+            {
+                if (node is not JsonObject o) continue;
+                string S(string n) => o[n] is JsonValue sv && sv.TryGetValue<string>(out var str) ? str : "";
+                db.Volumes[key] = new VolumeRecord
+                {
+                    Pages = o["pages"] is JsonValue pv && pv.TryGetValue<int>(out var pages) ? pages : null,
+                    Fp = S("fp"), Path = S("path"),
+                };
+            }
         if (obj["lists"] is JsonArray lists)
             foreach (var node in lists)
             {
@@ -266,6 +279,20 @@ public sealed class TagDb
                 online[key] = j;
             }
             root["online"] = online;
+        }
+
+        if (Volumes.Count > 0)
+        {
+            var volumes = new JsonObject();
+            foreach (var (key, v) in Volumes.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                var j = new JsonObject();
+                if (v.Pages is { } vp) j["pages"] = vp;
+                if (v.Fp != "") j["fp"] = v.Fp;
+                if (v.Path != "") j["path"] = v.Path;
+                volumes[key] = j;
+            }
+            root["volumes"] = volumes;
         }
 
         if (Lists.Count > 0)

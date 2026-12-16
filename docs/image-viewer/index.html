@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tier Player 이미지·만화 뷰어 설계서</title>
+<meta name="claude:search" content="Tier Player의 이미지·만화 뷰어 설계서. 권과 시리즈 데이터 모델, 기존 기능 연동, 단축키 표, 화면 목업, 구현 조각과 결정할 항목을 담은 한국어 문서. Comic and image viewer design spec with mockups.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one reading column (max 860px) with wide mockup figures; sticky section index on top */
+  --bg:#f4f5f7; --panel:#ffffff; --ink:#1c2028; --muted:#5d6675; --line:#d9dde4; --accent:#b4472e;
+  --good:#2f7d4f; --warn:#a86a00;
+  --display:"IBM Plex Sans KR","Malgun Gothic",sans-serif; --body:"IBM Plex Sans KR","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",Consolas,monospace;
+  /* app colours for mockups (fixed dark, like the real app) */
+  --m-bg:#14161a; --m-panel:#1d2026; --m-line:#2e333c; --m-ink:#e6e8ec; --m-dim:#8b93a1;
+  --S:#e5484d; --A:#f08c3a; --B:#e0b93a; --C:#4fae6a; --D:#4a90d9;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15171b; --panel:#1d2026; --ink:#e7e9ed; --muted:#9aa3b2; --line:#30353f; --accent:#f0866a; --good:#6cc48c; --warn:#e0b04a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15171b; --panel:#1d2026; --ink:#e7e9ed; --muted:#9aa3b2; --line:#30353f; --accent:#f0866a; --good:#6cc48c; --warn:#e0b04a; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--body)}
+main{max-width:900px;margin:0 auto;padding:28px 20px 80px;display:flex;flex-direction:column;gap:44px}
+header h1{font:700 30px/1.25 var(--display);margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 20px;display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;font-size:14px}
+nav a{color:var(--muted);text-decoration:none}nav a:hover,nav a:focus-visible{color:var(--accent);outline:none;text-decoration:underline}
+section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:60px}
+h2{font:700 22px/1.3 var(--display);margin:0;padding-bottom:6px;border-bottom:2px solid var(--ink);text-wrap:balance}
+h3{font:600 17px/1.4 var(--display);margin:10px 0 0}
+p{margin:0;max-width:68ch}
+ul,ol{margin:0;padding-left:1.25em;display:flex;flex-direction:column;gap:4px;max-width:70ch}
+code,kbd{font:500 13px var(--mono)}
+code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px}
+kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:var(--panel);white-space:nowrap}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+.note{border-left:4px solid var(--accent);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;max-width:70ch}
+.decide{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.decide b.q{color:var(--accent)}
+.rec{color:var(--good);font-weight:600}
+.pill{display:inline-block;font:600 11.5px var(--mono);padding:1px 7px;border-radius:99px;border:1px solid currentColor}
+.op{color:var(--accent)}.so{color:var(--good)}
+.muted{color:var(--muted)}
+figure{margin:0;display:flex;flex-direction:column;gap:8px}
+figcaption{font-size:14px;color:var(--muted);max-width:70ch}
+
+/* ---------- mockups ---------- */
+.mock{background:var(--m-bg);color:var(--m-ink);border:1px solid var(--m-line);border-radius:10px;overflow:hidden;font:12px/1.4 var(--body);min-width:0}
+.mscroll{overflow-x:auto}
+.mock .in{min-width:760px}
+.mbar{display:flex;gap:14px;padding:5px 10px;background:var(--m-panel);border-bottom:1px solid var(--m-line);color:var(--m-dim)}
+.mbar b{color:var(--m-ink);font-weight:500}
+.mrow{display:flex}
+.stage{flex:1;background:#0b0c0e;display:flex;align-items:center;justify-content:center;gap:2px;padding:14px;position:relative;min-height:330px}
+.page{width:170px;height:250px;background:#f3f1ec;position:relative;display:grid;gap:4px;padding:8px}
+.page i{border:2px solid #222;background:linear-gradient(135deg,#ddd 0 40%,#bbb 40% 60%,#e8e8e8 60%)}
+.page.l{grid-template:2fr 1fr/1fr 1fr}.page.l i:first-child{grid-column:1/3}
+.page.r{grid-template:1fr 1fr 1fr/1fr 1fr}.page.r i:nth-child(2){grid-row:1/3;grid-column:2}.page.r i:last-child{grid-column:1/3}
+.side{width:270px;background:var(--m-panel);border-left:1px solid var(--m-line);display:flex;flex-direction:column}
+.side .h{padding:6px 10px;border-bottom:1px solid var(--m-line);color:var(--m-dim);display:flex;justify-content:space-between}
+.g{padding:4px 10px;font-weight:600;display:flex;gap:6px;align-items:center;background:#22262d}
+.t{display:inline-block;width:16px;height:16px;border-radius:3px;color:#111;font:700 11px/16px var(--mono);text-align:center;flex:none}
+.tS{background:var(--S)}.tA{background:var(--A)}.tB{background:var(--B)}.tC{background:var(--C)}.tD{background:var(--D)}
+.t.soft{background:transparent;border:1px dashed var(--A);color:var(--A);line-height:14px}
+.r{padding:3px 10px;display:flex;gap:6px;align-items:center;border-bottom:1px solid #23272e}
+.r .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .p{color:var(--m-dim);font-family:var(--mono);font-size:11px}
+.r.sub{padding-left:26px}.r.now{background:#2b3140}
+.bar{height:3px;background:#333;width:34px;border-radius:2px;overflow:hidden;flex:none}.bar b{display:block;height:100%;background:var(--D)}
+.chip{display:inline-block;padding:0 7px;border-radius:99px;background:#2b3038;font-size:11px;white-space:nowrap}
+.chip.inh{background:transparent;border:1px dashed #555;color:var(--m-dim)}
+.ctl{background:var(--m-panel);border-top:1px solid var(--m-line);padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.seek{height:6px;background:#333;border-radius:3px;position:relative}
+.seek .rd{position:absolute;inset:0 62% 0 0;background:#55607a;border-radius:3px}
+.seek .kn{position:absolute;left:38%;top:-4px;width:4px;height:14px;background:#fff;border-radius:2px}
+.seek .fv{position:absolute;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--B)}
+.seek .ch{position:absolute;top:-2px;width:1px;height:10px;background:#888}
+.ctl .ln{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--m-dim)}
+.seg{display:flex;gap:2px}.seg span{padding:1px 8px;border-radius:3px;background:#2a2e36;color:var(--m-dim);font-family:var(--mono)}
+.seg .on{background:var(--A);color:#111;font-weight:700}
+.tip{position:absolute;bottom:10px;left:34%;background:#000c;border:1px solid #444;border-radius:6px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
+.tip .mini{width:44px;height:62px;background:#ddd}
+.card{background:#1f232bf2;border:1px solid #4a5160;border-radius:10px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;width:360px;box-shadow:0 8px 30px #000a}
+.card h4{margin:0;font:600 15px var(--display)}
+.keys{display:flex;gap:6px}.keys span{flex:1;text-align:center;padding:6px 0;border-radius:6px;font:700 14px var(--mono);color:#111}
+.keys small{display:block;font:400 10px var(--mono);opacity:.75}
+.mk{font:500 11px var(--mono);border:1px solid #555;border-radius:4px;padding:0 5px;color:var(--m-ink)}
+.home{padding:14px;display:flex;flex-direction:column;gap:12px}
+.home h5{margin:0;font:600 12px var(--display);letter-spacing:.06em;color:var(--m-dim)}
+.covers{display:flex;gap:10px;flex-wrap:wrap}
+.cv{width:92px;display:flex;flex-direction:column;gap:3px}
+.cv .im{height:128px;border-radius:5px;position:relative;overflow:hidden}
+.cv .im .t{position:absolute;left:4px;top:4px}
+.cv .im .pg{position:absolute;left:0;right:0;bottom:0;height:4px;background:#0008}.cv .im .pg b{display:block;height:100%;background:#fff}
+.cv .im .bd{position:absolute;right:4px;bottom:8px;background:#000a;border-radius:4px;padding:0 5px;font-size:10px}
+.cv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv small{color:var(--m-dim)}
+.c1{background:linear-gradient(160deg,#35507a,#16233a)}.c2{background:linear-gradient(160deg,#7a3545,#2b1118)}
+.c3{background:linear-gradient(160deg,#3d6b4c,#13261a)}.c4{background:linear-gradient(160deg,#7a6a35,#2a2410)}
+.c5{background:linear-gradient(160deg,#5a3d7a,#1e1430)}.c6{background:linear-gradient(160deg,#356f7a,#10272b)}
+.arena{display:flex;gap:10px;padding:14px;align-items:stretch}
+.arena .sd{flex:1;border:2px solid #333;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.arena .sd.on{border-color:#fff}.arena .sd.off{opacity:.5}
+.arena .big{width:150px;height:210px;border-radius:5px}
+.arena .th{display:flex;gap:4px}.arena .th i{width:30px;height:42px;background:#444;border-radius:2px}.arena .th i.cur{outline:2px solid #fff}
+.vs{align-self:center;font:700 18px var(--mono);color:var(--m-dim)}
+</style>
+</head>
+<body>
+<nav aria-label="목차">
+  <a href="#summary">요약</a><a href="#decide">결정된 것</a><a href="#units">단위와 데이터</a><a href="#viewer">뷰어 기본기</a>
+  <a href="#keys">단축키</a><a href="#screens">화면</a><a href="#integrate">기존 기능 연동</a><a href="#meta">태그 정보</a><a href="#slices">구현 순서</a>
+</nav>
+<main>
+<header>
+  <h1>Tier Player 이미지·만화 뷰어 설계서</h1>
+  <p>정식 1.0 전 마지막 기능입니다. 2026-12-15 브레인스토밍에서 합의한 내용을 기준으로, 데이터 저장 방식과 화면, 단축키, 구현 순서를 정리했습니다. 2026-12-15 승인된 확정본이며, 구현은 조각별로 새 스레드에서 진행합니다.</p>
+</header>
+
+<section id="summary">
+  <h2>요약</h2>
+  <ul>
+    <li><b>평가 단위는 권입니다.</b> 가장 하위 폴더 하나, 또는 압축 파일 하나가 한 권이고 영상 파일 하나와 똑같이 티어, 태그, Arena, Insight 기록을 가집니다.</li>
+    <li><b>상위 폴더는 시리즈(묶음)입니다.</b> 태그는 아래로 물려주고, 티어는 따로 줄 수 있으며 안 주면 권들의 평균을 흐리게 보여 줍니다.</li>
+    <li><b>페이지에는 티어가 없고 즐겨찾기만 있습니다.</b> 영상의 순간(c)과 같은 키, 같은 저장소를 씁니다.</li>
+    <li><b>뷰어는 영상 자리에 그립니다.</b> 목록, 조작 바, 정보 영역, 메뉴, 단축키 표를 그대로 쓰고, 영상 탐색 바가 페이지 슬라이더가 됩니다.</li>
+    <li><b>조작은 HoneyView 계열 키를 따릅니다.</b> 평가, 태그, 실행 취소 같은 Tier Player 키는 영상과 같습니다.</li>
+    <li><b>기존 데이터는 그대로 읽힙니다.</b> <code>.tags.json</code>에는 새 구역만 추가하고 기존 키 형식은 바꾸지 않습니다.</li>
+  </ul>
+</section>
+
+<section id="decide">
+  <h2>결정된 것</h2>
+  <p>2026-12-15에 Sean이 일곱 가지 모두 추천안대로 승인했습니다. 각 항목의 첫 줄이 확정된 내용이고, 흐린 글은 검토했던 대안입니다.</p>
+  <div class="decide"><b class="q">0. 앱 구조: 한 화면인가, 별도 창인가, 다른 앱인가</b>
+    <span><span class="rec">결정: 앱 하나, 창 하나.</span> Tier Player 창이 여는 내용에 따라 알아서 바뀝니다. 영상을 고르면 지금 그대로이고, 권이나 이미지를 고르면 영상 자리가 읽는 화면으로 바뀌며 조작 바와 메뉴, 단축키가 뷰어용으로 전환됩니다. 목록, 티어, 태그, Insight, Arena, 라이브러리 DB는 하나를 같이 씁니다. 이 설계서 전체가 이 안을 기준으로 쓰여 있습니다.</span>
+    <div class="tw"><table>
+      <tr><th>안</th><th>좋은 점</th><th>아쉬운 점</th></tr>
+      <tr><td><b>A. 한 창에서 자동 전환</b> (추천)</td><td>영상과 만화가 섞인 폴더도 한 목록에서 평가합니다. 배울 것이 하나이고, 기존 기능을 다시 만들 필요가 없습니다. 탐색기에서 이미지를 열면 이미 떠 있는 창이 받습니다.</td><td>메뉴와 키가 상황에 따라 바뀌므로 지금 어느 쪽인지 분명히 보여 줘야 합니다.</td></tr>
+      <tr><td><b>B. 같은 앱의 별도 뷰어 창</b></td><td>영상을 보면서 만화 창을 따로 둘 수 있습니다.</td><td>목록과 정보 영역이 창마다 필요해 화면이 둘로 갈립니다. 한 손 조작에서 창 전환이 번거롭습니다.</td></tr>
+      <tr><td><b>C. 다른 앱 (Tier Reader)</b></td><td>뷰어만 쓸 사람에게 가볍습니다.</td><td>같은 DB를 두 프로그램이 동시에 고치는 문제, 설치 파일과 번역, 설정이 두 벌이 됩니다. Insight와 Arena가 갈라집니다.</td></tr>
+    </table></div>
+    <span>A안에서 가볍게 느껴지도록 하는 장치: 이미지나 만화만 열 때는 영상 엔진(mpv)을 띄우지 않아 시작이 빠르고 메모리를 덜 씁니다. 탐색기에서 이미지 하나를 열면 목록 패널을 접은 채 그림만 크게 보여 주는 간결한 화면으로 시작합니다(HoneyView처럼). 프라이버시 모드 판단도 지금처럼 실행할 때 한 번만 합니다.</span>
+    <span class="muted">B안의 장점은 나중에 "읽는 화면을 별도 창으로 떼기"(지금 목록 창 떼기와 같은 방식)로 더할 수 있습니다. "Tier Reader" 바로 가기는 같은 exe에 <code>--reader</code>를 붙여 만화 홈으로 바로 여는 정도로 충분하고, 1.0 이후 원하시면 추가합니다.</span></div>
+  <div class="decide"><b class="q">1. 이미지 읽는 방법 (새 부품 추가)</b>
+    <span><span class="rec">결정:</span> JPG, PNG, GIF, BMP, TIFF는 Windows 기본 기능으로 읽고, WebP, AVIF, JPEG XL, HEIC는 Magick.NET(Apache 2.0, 설치 파일 약 25 MB 증가)으로 읽습니다.</span>
+    <span class="muted">대안: Windows 코덱만 사용. 가볍지만 사용자 PC에 코덱이 없으면 AVIF와 JXL이 안 열립니다. 정확한 크기와 속도는 첫 조각에서 실측해 보고드립니다.</span></div>
+  <div class="decide"><b class="q">2. 압축 파일 읽는 방법 (새 부품 추가)</b>
+    <span><span class="rec">결정:</span> ZIP과 CBZ는 .NET 기본 기능, RAR, 7Z, CBR, CB7은 SharpCompress(MIT)로 읽습니다. 둘 다 디스크에 풀지 않고 메모리에서 바로 읽습니다.</span></div>
+  <div class="decide"><b class="q">3. 숫자 패드 배치</b>
+    <span><span class="rec">결정:</span> <kbd>Num0</kbd> 다음 쪽, <kbd>Num.</kbd> 이전 쪽, <kbd>NumEnter</kbd> 다음 권, <kbd>Num+</kbd>/<kbd>Num-</kbd> 확대와 축소, <kbd>Num*</kbd> 즐겨찾기, <kbd>Num1</kbd>~<kbd>5</kbd> 평가.</span>
+    <span class="muted">영상에서는 <kbd>Num.</kbd>이 이전 영상인데, 만화에서는 쪽 넘김이 훨씬 잦아서 이전 쪽으로 돌렸습니다. 이전 권은 <kbd>p</kbd> 또는 <kbd>[</kbd>입니다.</span></div>
+  <div class="decide"><b class="q">4. 티어 보기에서 시리즈를 한 줄로 접기</b>
+    <span><span class="rec">결정:</span> 기본으로 접습니다. 권수가 많은 시리즈가 목록을 뒤덮지 않고, 펼치면 권이 보입니다. 보기 메뉴에서 끌 수 있습니다.</span></div>
+  <div class="decide"><b class="q">5. 일반 모드(프라이버시)에서 표지 캐시</b>
+    <span><span class="rec">결정:</span> 일반 모드에서는 표지와 썸네일을 디스크에 저장하지 않고 메모리에만 둡니다. 개인 모드에서만 <code>%LOCALAPPDATA%\TierPlayer\thumbs</code>에 저장합니다.</span></div>
+  <div class="decide"><b class="q">6. 1.0에 넣을 범위</b>
+    <span><span class="rec">결정:</span> 조각 1~11(뷰어, 압축 파일, 보기 모드, 시리즈, 평가 묻기, 이어 읽기, 폴더 이름과 ComicInfo 태그)과 16(번역)까지를 1.0으로 하고, 온라인 태그 검색, 만화 Arena, 표지 티어표는 1.0 직후에 붙입니다.</span>
+    <span class="muted">온라인 검색과 Arena까지 1.0에 넣는 것도 가능합니다. 그만큼 1.0이 늦어집니다.</span></div>
+</section>
+
+<section id="units">
+  <h2>단위와 데이터</h2>
+  <h3>폴더를 읽는 규칙</h3>
+  <div class="tw"><table>
+    <tr><th>폴더 안에 있는 것</th><th>취급</th></tr>
+    <tr><td>이미지만 2장 이상</td><td>한 권. 폴더가 하나의 항목입니다.</td></tr>
+    <tr><td>압축 파일(.zip .cbz .rar .cbr .7z .cb7)</td><td>파일 하나가 한 권. 압축 안의 폴더는 화(챕터) 표시가 됩니다.</td></tr>
+    <tr><td>하위 폴더나 압축 파일을 가진 폴더</td><td>묶음. 가장 위 묶음이 시리즈, 그 아래는 부나 시즌입니다. 단계 수 제한은 없습니다.</td></tr>
+    <tr><td>영상과 이미지가 섞임</td><td>영상만 항목으로 봅니다. 표지나 포스터 이미지가 권으로 잡히지 않게 하기 위해서이고, 폴더 우클릭으로 권으로 바꿀 수 있습니다.</td></tr>
+    <tr><td>이미지와 하위 폴더가 섞임</td><td>직접 든 이미지가 한 권, 하위 폴더는 각각 권입니다.</td></tr>
+  </table></div>
+  <h3>폴더별 평가 단위 바꾸기</h3>
+  <p>기본은 가장 하위 폴더가 한 권이지만, 폴더 우클릭 메뉴에서 두 방향으로 바꿀 수 있습니다.</p>
+  <ul>
+    <li><b>낱장 평가:</b> 사진집이나 일러스트 폴더용입니다. 이미지 한 장이 항목 하나가 되고, 영상 파일과 완전히 같은 방식(<code>이름|크기</code> 키, 기존 지문)으로 저장됩니다.</li>
+    <li><b>한 권으로 묶기:</b> 화 단위 폴더가 수백 개인 연재물용입니다. 하위 폴더들을 이어 붙여 한 권으로 읽고 평가하며, 화 경계는 페이지 슬라이더에 눈금으로 나옵니다. <span class="muted">(새로 추가한 제안)</span></li>
+  </ul>
+  <h3>.tags.json에 추가되는 것</h3>
+  <p>기존 <code>files</code>, <code>meta</code>, <code>online</code>, <code>lists</code>는 그대로 두고 구역 두 개를 더합니다. 온라인 영상을 넣을 때와 같은 방식이라 예전 데이터와 충돌하지 않습니다.</p>
+<pre>{ "version": 1,
+  "files": {
+    "starship 01.cbz|48211034":      { "tier": "1_S", "tags": ["space"] },   // 압축 파일: 기존 키 그대로
+    "dir:vol 02|51200417":           { "tier": "2_A", "tags": [] },          // 폴더 권: dir:이름|이미지 총 바이트
+    "dir:old comic":                 { "tier": "3_B", "tags": [] }           // mpv 스크립트 시절 키: 계속 읽음
+  },
+  "volumes": { "dir:vol 02|51200417": { "pages": 184, "fp": "d1:9c41…", "path": "Starship/Vol 02" } },
+  "series":  { "starship":            { "tier": "1_S", "tags": ["artist:kim", "sf"], "info": { "title": "Starship" } },
+               "starship/part 2":     { "tags": ["arc:return"] } },
+  "settings": { "units": { "photos/2024": "images", "weekly/serial x": "merged" } } }</pre>
+  <ul>
+    <li><b>폴더 권의 키</b>는 <code>dir:소문자 폴더 이름|이미지 총 크기</code>입니다. 서로 다른 시리즈의 "01권" 폴더가 겹치지 않고, 다른 폴더로 옮겨도 유지됩니다. 예전 형식 <code>dir:이름</code>은 그대로 읽고, 평가를 바꿀 때 새 형식으로 저장합니다.</li>
+    <li><b>폴더 권의 지문</b>(<code>d1:</code>)은 쪽수, 각 이미지 크기 목록, 앞 3장의 부분 해시로 만듭니다. 폴더 이름을 바꾸거나 옮겨도 <code>library.json</code>의 기록이 따라옵니다. 압축 파일은 기존 지문을 그대로 씁니다.</li>
+    <li><b>쪽이 추가된 폴더</b>는 키와 지문이 바뀝니다. 같은 경로에 있던 권이면 <code>volumes.path</code>로 알아보고 기록을 새 키로 옮깁니다.</li>
+    <li><b>시리즈 키</b>는 가장 위 묶음 폴더부터의 경로(소문자)입니다. 시리즈 폴더를 통째로 옮겨도 유지됩니다. 밖에서 이름을 바꾼 경우에는 소속 권들의 지문으로 알아보고 옮깁니다.</li>
+    <li>쪽수는 Time 열에 "184쪽"으로 나오고 <code>volumes.pages</code>에 저장됩니다.</li>
+  </ul>
+  <h3>library.json에 추가되는 것</h3>
+  <ul>
+    <li>권의 <code>Usage</code>에 <code>LastPage</code>(이어 읽기), <code>MaxPage</code>(가장 멀리 본 쪽), <code>Read</code>(본 쪽 범위, 예 "1-48,60-72"), <code>Added</code>(처음 본 날, 새 권 알림용)를 더합니다. <code>Seconds</code>는 읽은 시간이고 한 쪽에 2분 넘게 머물면 세지 않습니다. <code>Finished</code>는 마지막 쪽에 닿은 횟수입니다.</li>
+    <li>즐겨찾기 쪽은 기존 <code>Moments</code>에 쪽 번호와 파일 이름으로 저장하고, 미리보기 그림도 기존 <code>moments</code> 폴더를 씁니다.</li>
+    <li>시리즈도 <code>series:이름</code> ID로 기록을 가집니다. 티어 변경 이력, Arena 승패와 Elo, 명예의 전당이 그대로 동작합니다.</li>
+  </ul>
+  <h3>태그와 티어의 상속</h3>
+  <ul>
+    <li>권에 보이는 태그는 자기 태그와 위 묶음들의 태그를 합친 것입니다. 물려받은 태그는 점선 칩으로 구분하고, 시리즈에서만 지울 수 있습니다. 검색(<code>#태그</code>)과 태그 보기, 선택 재생은 합친 태그를 기준으로 합니다.</li>
+    <li>시리즈 티어는 직접 준 값이 우선입니다. 없으면 평가된 권들의 평균을 점선 배지로 보여 주고 "12권 중 5권 평가"를 곁들입니다. 평균은 참고용이라 티어 이력이나 선택 재생에는 쓰지 않습니다.</li>
+    <li>목록에서 시리즈 줄을 고르고 <kbd>1</kbd>~<kbd>5</kbd>를 누르면 시리즈를 평가합니다. 읽는 중에는 항상 그 권을 평가합니다.</li>
+  </ul>
+</section>
+
+<section id="viewer">
+  <h2>뷰어 기본기</h2>
+  <p>브레인스토밍에 없던 항목은 <span class="pill so">추가</span>로 표시했습니다.</p>
+  <div class="tw"><table>
+    <tr><th>영역</th><th>내용</th></tr>
+    <tr><td>형식</td><td>JPG, PNG, GIF, BMP, TIFF, WebP, AVIF, JPEG XL, HEIC. 움직이는 GIF, WebP, APNG, AVIF는 이미 있는 mpv로 반복 재생합니다. 새 코드가 거의 필요 없습니다.</td></tr>
+    <tr><td>압축 파일</td><td>디스크에 풀지 않고 필요한 쪽만 메모리로 읽습니다. 통째로 묶인(solid) RAR과 7Z는 뒤쪽을 바로 못 읽어서 뒤에서 앞쪽부터 미리 풀어 둡니다. 암호가 걸린 파일은 한 번 묻고 그 실행 동안만 기억합니다. <span class="pill so">추가</span></td></tr>
+    <tr><td>쪽 순서</td><td>자연 정렬(2가 10보다 앞). ComicInfo.xml에 순서가 있으면 따릅니다. Thumbs.db, __MACOSX 같은 잡파일은 건너뜁니다. 이름순, 날짜순, 압축 순서 중 선택. <span class="pill so">추가</span></td></tr>
+    <tr><td>미리 읽기</td><td>넘기는 방향으로 2쪽, 반대로 1쪽을 미리 풀어 둡니다. 메모리 상한(기본 1 GB)을 넘으면 먼 쪽부터 버립니다. 빠르게 넘길 때는 작은 그림을 먼저 보여 주고 선명한 그림으로 바꿉니다.</td></tr>
+    <tr><td>화질</td><td>화면 크기에 맞춰 고품질로 줄입니다. 스크린톤의 물결무늬(모아레)를 줄이는 것이 목적입니다. 색 프로필(ICC)이 있으면 sRGB로 변환합니다. 1만 픽셀이 넘는 큰 그림과 긴 웹툰은 나눠서 그립니다. <span class="pill so">추가</span></td></tr>
+    <tr><td>맞춤</td><td>전체 맞춤(기본), 너비 맞춤, 높이 맞춤, 원본 크기. 작은 그림은 키우지 않는 옵션.</td></tr>
+    <tr><td>펼침면</td><td>2쪽 보기. 가로로 긴 쪽은 이미 펼침면이므로 혼자 보여 줍니다. 표지는 혼자 두고, 짝이 어긋나면 한 쪽 밀기(<kbd>Shift+D</kbd>)로 맞춥니다.</td></tr>
+    <tr><td>넘김 방향</td><td>오른쪽에서 왼쪽(일본 만화)과 왼쪽에서 오른쪽. ComicInfo의 Manga 값이나 언어 태그로 처음 값을 정합니다.</td></tr>
+    <tr><td>웹툰</td><td>세로로 긴 쪽이 대부분이면 자동으로 이어 붙인 세로 스크롤로 엽니다. 너비 상한, 부드러운 스크롤, 자동 스크롤 속도.</td></tr>
+    <tr><td>보기 설정 기억</td><td>맞춤, 펼침, 방향, 밀기를 권에 기억하고, 권에 없으면 시리즈, 그다음 전체 기본값을 따릅니다. <span class="pill so">추가</span></td></tr>
+    <tr><td>확대</td><td>휠이나 키로 확대와 축소, 끌어서 이동, 쪽을 넘겨도 배율 유지 옵션, 누르고 있는 동안 돋보기(<kbd>Z</kbd>). <span class="pill so">추가</span></td></tr>
+    <tr><td>회전과 색</td><td>회전, 좌우 뒤집기, 밝기, 대비는 영상과 같은 키입니다. 파일은 건드리지 않고 화면에만 적용합니다. 배경색(검정, 회색, 흰색, 쪽 가장자리 색).</td></tr>
+    <tr><td>페이지 슬라이더</td><td>영상 탐색 바가 쪽 슬라이더가 됩니다. 올리면 쪽 그림, 화 눈금, 즐겨찾기 점, 읽은 구간 표시. <kbd>G</kbd>는 전체 쪽 격자입니다.</td></tr>
+    <tr><td>권 사이 이동</td><td>마지막 쪽에서 한 번 더 넘기면 평가 카드, 다시 넘기면 시리즈의 다음 권 첫 쪽입니다. 첫 쪽에서 뒤로 가면 이전 권 마지막 쪽입니다.</td></tr>
+    <tr><td>훑어보기</td><td>영상의 <kbd>K</kbd>처럼 권에서 고르게 뽑은 8쪽만 넘겨 봅니다. 밀린 평가를 빨리 할 때 씁니다. <span class="pill so">추가</span></td></tr>
+    <tr><td>슬라이드쇼</td><td><kbd>S</kbd>로 일정 간격 자동 넘김. 웹툰에서는 자동 스크롤. <span class="pill so">추가</span></td></tr>
+    <tr><td>파일 작업</td><td>그림 복사(<kbd>Ctrl+C</kbd>), 탐색기에서 보기, 이 쪽을 표지로, 목록에서 빼기와 휴지통(권 단위, 묻고 실행). <span class="pill so">추가</span></td></tr>
+    <tr><td>Windows 연동</td><td>탐색기 우클릭 Tier Player 메뉴가 이미지 파일과 만화 압축 파일에도 나옵니다. 이미지 하나를 열면 그 폴더를 권으로 열고 그 쪽부터 보여 줍니다. 기본 앱 등록은 이미지와 만화(.cbz .cbr .cb7)를 영상과 따로 고릅니다. .zip은 기본 앱으로 등록하지 않습니다.</td></tr>
+  </table></div>
+  <p class="note">나중을 위해 자리만 잡는 것: 번역 겹쳐 보기(<kbd>X</kbd>, 영상의 자막 키와 같은 자리), AI 확대(업스케일), 여백 자동 자르기, 누런 스캔 보정, 표지를 보고 태그 제안. 쪽 위에 겹쳐 그리는 층을 처음부터 두어서 번역 박스를 나중에 얹을 수 있게 합니다.</p>
+</section>
+
+<section id="keys">
+  <h2>단축키</h2>
+  <p>명령마다 "영상", "뷰어", "둘 다" 구분을 두고, 같은 키를 상황에 따라 다르게 씁니다. 단축키 창(F1)에 뷰어 탭이 생기고 모두 바꿀 수 있습니다. 뷰어에서 뜻이 없는 영상 키(음소거, 속도, 자막 트랙)를 뷰어 기능에 돌려썼습니다. HoneyView의 기본 키는 구현할 때 실제 프로그램과 한 번 더 대조합니다.</p>
+  <div class="tw"><table>
+    <tr><th>동작</th><th>뷰어 키</th><th>영상에서 같은 키는</th></tr>
+    <tr><td>다음 쪽 / 이전 쪽</td><td><kbd>→</kbd> <kbd>←</kbd> · <kbd>Space</kbd> <kbd>Shift+Space</kbd> · <kbd>PgDn</kbd> <kbd>PgUp</kbd> · 휠 · <kbd>Num0</kbd> <kbd>Num.</kbd></td><td>탐색, 재생/정지, 다음/이전 영상</td></tr>
+    <tr><td>첫 쪽 / 마지막 쪽</td><td><kbd>Home</kbd> <kbd>End</kbd></td><td>그룹의 처음/끝</td></tr>
+    <tr><td>10쪽 건너뛰기</td><td><kbd>Shift+→</kbd> <kbd>Shift+←</kbd></td><td>긴 탐색</td></tr>
+    <tr><td>다음 권 / 이전 권</td><td><kbd>n</kbd> <kbd>p</kbd> · <kbd>]</kbd> <kbd>[</kbd> · <kbd>NumEnter</kbd></td><td>n/p 같음, [ ]는 속도</td></tr>
+    <tr><td>위아래 이동 (확대 중, 웹툰)</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>음량</td></tr>
+    <tr><td>확대 / 축소 / 맞춤으로</td><td><kbd>+</kbd> <kbd>-</kbd> · <kbd>Ctrl+휠</kbd> · <kbd>Ctrl+0</kbd> · <kbd>Num+</kbd> <kbd>Num-</kbd></td><td>Ctrl 조합 같음, Num은 음량</td></tr>
+    <tr><td>맞춤 방식 바꾸기</td><td><kbd>a</kbd></td><td>A 화면 비율</td></tr>
+    <tr><td>1쪽 / 2쪽 보기</td><td><kbd>d</kbd> · 한 쪽 밀기 <kbd>Shift+D</kbd></td><td>(없음)</td></tr>
+    <tr><td>넘김 방향</td><td><kbd>y</kbd></td><td>오디오 트랙</td></tr>
+    <tr><td>쪽 격자 / 쪽 번호로 이동</td><td><kbd>g</kbd> · <kbd>Ctrl+G</kbd></td><td>(없음)</td></tr>
+    <tr><td>돋보기 (누르는 동안)</td><td><kbd>z</kbd></td><td>(없음)</td></tr>
+    <tr><td>슬라이드쇼 / 훑어보기</td><td><kbd>s</kbd> · <kbd>k</kbd></td><td>k 훑어보기 같음</td></tr>
+    <tr><td>회전 / 밝기와 대비</td><td><kbd>Ctrl+T</kbd> · <kbd>Ctrl+1</kbd>~<kbd>5</kbd></td><td>같음</td></tr>
+    <tr><td>전체 화면</td><td><kbd>f</kbd> · <kbd>Enter</kbd> · 더블클릭</td><td>f 같음</td></tr>
+    <tr><td>평가 / 지우기 / 한 단계</td><td><kbd>1</kbd>~<kbd>5</kbd> · <kbd>0</kbd> <kbd>`</kbd> · <kbd>Shift+↑</kbd> <kbd>Shift+↓</kbd></td><td>같음</td></tr>
+    <tr><td>즐겨찾기 쪽 / 해제</td><td><kbd>c</kbd> <kbd>Num*</kbd> · <kbd>C</kbd></td><td>순간 표시, 같음</td></tr>
+    <tr><td>태그 / 빠른 태그 / 태그 검색</td><td><kbd>t</kbd> · <kbd>Num/</kbd> · <kbd>e</kbd></td><td>같음</td></tr>
+    <tr><td>실행 취소 / 랜덤 / 평가 안 한 것만</td><td><kbd>u</kbd> · <kbd>r</kbd> · <kbd>U</kbd></td><td>같음</td></tr>
+    <tr><td>닫고 홈으로 / 보스 키 / Insight</td><td><kbd>q</kbd> · <kbd>b</kbd> · <kbd>i</kbd></td><td>같음</td></tr>
+    <tr><td>번역 겹쳐 보기 (나중)</td><td><kbd>x</kbd></td><td>자막 트랙</td></tr>
+  </table></div>
+  <p><b>마우스:</b> 화면 오른쪽 절반 클릭은 다음 쪽, 왼쪽 절반은 이전 쪽입니다(넘김 방향을 따름). 가운데 버튼은 맞춤 전환, 끌기는 이동, 앞/뒤 버튼은 다음/이전 권입니다. <span class="muted">방향키가 넘김 방향을 따를지(오른쪽에서 왼쪽 만화에서 ←가 다음 쪽)는 환경 설정 옵션으로 두고 기본은 끕니다.</span></p>
+</section>
+
+<section id="screens">
+  <h2>주요 화면</h2>
+  <figure>
+    <div class="mock mscroll"><div class="in">
+      <div class="mbar"><b>File</b><span>Edit</span><span>View</span><span>Tiers</span><span>Tags</span><span>Arena</span><span>Trophy Room</span><span>Tools</span><span>Help</span></div>
+      <div class="mrow">
+        <div class="stage">
+          <div class="page l"><i></i><i></i><i></i></div>
+          <div class="page r"><i></i><i></i><i></i><i></i></div>
+          <div class="tip"><div class="mini"></div>71 / 184 · 4화</div>
+        </div>
+        <div class="side">
+          <div class="h"><span>Playlist · tiers</span><span>48권</span></div>
+          <div class="g"><span class="t tS">S</span>S <span class="p" style="font-weight:400;color:var(--m-dim)">· 2</span></div>
+          <div class="r"><span>▾</span><span class="n">Starship</span><span class="p">12권</span></div>
+          <div class="r sub"><span class="t tS">S</span><span class="n">Vol 01</span><span class="bar"><b style="width:100%"></b></span><span class="p">192</span></div>
+          <div class="r sub now"><span class="t tA">A</span><span class="n">Vol 02</span><span class="bar"><b style="width:38%"></b></span><span class="p">184</span></div>
+          <div class="r sub"><span class="t" style="background:#333;color:#888">·</span><span class="n">Vol 03</span><span class="bar"><b style="width:0"></b></span><span class="p">176</span></div>
+          <div class="r"><span>▸</span><span class="n">[Circle (Kim)] One Shot</span><span class="p">28</span></div>
+          <div class="g"><span class="t soft">A</span>A <span class="p" style="font-weight:400;color:var(--m-dim)">· 3</span></div>
+          <div class="r"><span>▸</span><span class="n">Harbor Days</span><span class="p">5권 중 2권 평가</span></div>
+          <div class="h" style="border-top:1px solid var(--m-line);border-bottom:0;flex-wrap:wrap;gap:4px;justify-content:flex-start">
+            <span class="chip inh">artist:kim</span><span class="chip inh">sf</span><span class="chip">space</span><span class="chip">+ Tag</span>
+          </div>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="seek"><div class="rd"></div><div class="kn"></div>
+          <i class="ch" style="left:12%"></i><i class="ch" style="left:27%"></i><i class="ch" style="left:55%"></i><i class="ch" style="left:80%"></i>
+          <i class="fv" style="left:9%"></i><i class="fv" style="left:31%"></i></div>
+        <div class="ln"><span style="color:var(--m-ink)">70-71 / 184 · 38%</span><span>Starship › Vol 02</span>
+          <span class="seg"><span>S</span><span class="on">A</span><span>B</span><span>C</span><span>D</span><span>–</span></span>
+          <span><span class="mk">d</span> 2쪽</span><span><span class="mk">y</span> 오른쪽→왼쪽</span><span><span class="mk">a</span> 전체 맞춤</span></div>
+      </div>
+    </div></div>
+    <figcaption><b>읽는 화면.</b> 영상 자리에 펼침면이 나오고 탐색 바가 쪽 슬라이더가 됩니다. 흰 눈금은 화 경계, 노란 점은 즐겨찾기 쪽, 밝은 구간은 읽은 부분입니다. 목록에서 시리즈는 한 줄로 접히고 권마다 진행 막대가 있습니다. 점선 칩은 시리즈에서 물려받은 태그, 점선 배지는 평균으로 추정한 시리즈 티어입니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="mock mscroll"><div class="in">
+      <div class="stage" style="min-height:270px">
+        <div class="page l" style="opacity:.25"><i></i><i></i><i></i></div>
+        <div class="card" style="position:absolute">
+          <h4>Vol 02를 다 읽었습니다</h4>
+          <span style="color:var(--m-dim)">Starship · 184쪽 · 읽은 시간 14분 · 즐겨찾기 2쪽</span>
+          <div class="keys"><span class="tS" style="background:var(--S)">S<small>5</small></span><span style="background:var(--A)">A<small>4</small></span><span style="background:var(--B)">B<small>3</small></span><span style="background:var(--C)">C<small>2</small></span><span style="background:var(--D)">D<small>1</small></span></div>
+          <span style="color:var(--m-dim)"><span class="mk">→</span> 다음 권 Vol 03 &nbsp; <span class="mk">Tab</span> 시리즈 평가로 &nbsp; <span class="mk">t</span> 태그 &nbsp; <span class="mk">Esc</span> 닫기</span>
+        </div>
+      </div>
+    </div></div>
+    <figcaption><b>다 읽으면 평가 묻기.</b> 마지막 쪽에서 한 번 더 넘기면 뜹니다. 숫자 한 번으로 평가하고, 넘김 키를 한 번 더 누르면 다음 권으로 갑니다. 평가하지 않고 넘겨도 됩니다. 시리즈의 마지막 권이면 시리즈 평가가 먼저 선택돼 있습니다. 환경 설정에서 끌 수 있습니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="mock mscroll"><div class="in home">
+      <div class="ln" style="display:flex;gap:6px"><span class="chip" style="background:#3a4050">전체</span><span class="chip">영상</span><span class="chip" style="background:var(--A);color:#111">만화</span><span class="chip">이미지</span></div>
+      <h5>이어 읽기</h5>
+      <div class="covers">
+        <div class="cv"><div class="im c1"><span class="t tA">A</span><span class="bd">71 / 184</span><div class="pg"><b style="width:38%"></b></div></div><span>Starship Vol 02</span><small>어제</small></div>
+        <div class="cv"><div class="im c2"><span class="bd">다음 권</span><div class="pg"><b style="width:0"></b></div></div><span>Harbor Days 3</span><small>2권까지 읽음</small></div>
+        <div class="cv"><div class="im c3"><span class="bd">12 / 40</span><div class="pg"><b style="width:30%"></b></div></div><span>One Shot</span><small>3주 전</small></div>
+      </div>
+      <h5>시리즈 소식</h5>
+      <div class="covers">
+        <div class="cv"><div class="im c4"><span class="t tS">S</span><span class="bd">새 권 2</span></div><span>Starship</span><small>Vol 11, 12 추가됨</small></div>
+        <div class="cv"><div class="im c5"><span class="bd">빠진 권</span></div><span>Night Garden</span><small>4권 없음 (1~6)</small></div>
+        <div class="cv"><div class="im c6"><span class="t tS">S</span><span class="bd">잊힌 명작</span></div><span>Blue Signal</span><small>90일 동안 안 읽음</small></div>
+      </div>
+    </div></div>
+    <figcaption><b>Insight 홈.</b> 지금 홈 화면에 종류 전환(전체, 영상, 만화, 이미지)을 더하고 만화용 그룹을 넣습니다. 표지를 누르면 읽던 쪽에서 바로 이어집니다. 일반 모드에서는 지금처럼 표지 없이 글자 카드로 나옵니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="mock mscroll"><div class="in">
+      <div class="arena">
+        <div class="sd on"><div class="big c1"></div><b>Starship Vol 02</b><div class="th"><i></i><i class="cur"></i><i></i><i></i></div><span style="color:var(--m-dim)"><span class="mk">1</span> 선택 · <span class="mk">←</span> 보기</span></div>
+        <div class="vs">VS</div>
+        <div class="sd off"><div class="big c2"></div><b>Harbor Days 3</b><div class="th"><i></i><i></i><i></i><i></i></div><span style="color:var(--m-dim)"><span class="mk">2</span> 선택 · <span class="mk">→</span> 보기</span></div>
+      </div>
+    </div></div>
+    <figcaption><b>만화 Arena.</b> 표지 두 장을 붙이고, 보는 쪽에서 <kbd>←</kbd>/<kbd>→</kbd>를 다시 누르면 즐겨찾기 쪽(없으면 20, 40, 60, 80% 지점)을 넘겨 봅니다. 키는 영상 Arena와 같습니다. 참가 단위는 권 또는 시리즈 중에서 고르고, 영상과 만화는 섞지 않습니다. 기존 규칙대로 승패만 기록하고 티어는 바꾸지 않습니다.</figcaption>
+  </figure>
+</section>
+
+<section id="integrate">
+  <h2>기존 기능 연동</h2>
+  <div class="tw"><table>
+    <tr><th>기능</th><th>만화와 이미지에서</th></tr>
+    <tr><td>명령 표와 메뉴</td><td>뷰어 명령도 <code>CommandTable</code>에 넣고 상황(영상, 뷰어, 둘 다)을 붙입니다. 메뉴는 열릴 때 다시 만들어지므로 Playback과 Video 메뉴가 뷰어 중에는 Reading과 View 항목으로 바뀝니다. "명령 찾기"에도 그대로 나옵니다.</td></tr>
+    <tr><td>문자열</td><td>새 글자는 전부 <code>L.T("viewer.…", "English")</code>로 넣습니다. 키 구역은 <code>viewer.*</code>, <code>cmd.viewer.*</code>, <code>series.*</code>입니다. 한국어와 일본어는 1.0 직전 번역 때 채웁니다.</td></tr>
+    <tr><td>목록</td><td>열 이름 Time은 쪽수, 새 열 Read %(읽은 비율). 검색어 추가: <code>kind:comic</code>, <code>kind:image</code>, <code>pages&gt;100</code>, <code>read&lt;50</code>, <code>unread</code>, <code>reading</code>, <code>series:이름</code>. 선택 재생, 랜덤, 평가 안 한 것만, 컬렉션은 그대로 동작합니다.</td></tr>
+    <tr><td>Insight</td><td>새 그룹: 이어 읽기, 다음 권, 새로 추가된 권, 빠진 권(이름에서 읽은 권 번호의 빈자리), 읽다 만 시리즈. 기존 그룹(잊힌 명작, 본 적 없음, 떠오르는 별, 지는 별)은 재생 횟수 대신 읽은 횟수와 완독률로 계산합니다.</td></tr>
+    <tr><td>Trophy Room과 통계</td><td>ID가 같아서 명예의 전당, 승급과 강등, 티어 이력이 그대로 됩니다. 이번 주 태그는 읽은 시간을 더합니다. 티어표 이미지에는 표지가 들어갑니다.</td></tr>
+    <tr><td>Reorganize</td><td>권(폴더나 압축 파일)을 한 덩어리로 옮기고 쪽은 절대 따로 옮기지 않습니다. "시리즈는 함께 이동" 옵션을 켜면 시리즈 폴더가 한 덩어리가 됩니다. 작가, 시리즈 같은 태그 분류를 단계로 고르는 지금 방식 그대로 <code>작가 \ 시리즈 \ 권</code>을 만들 수 있습니다. 낱장 평가 폴더의 이미지는 파일처럼 옮깁니다.</td></tr>
+    <tr><td>프라이버시 모드</td><td>일반 모드에서는 이어 읽기 위치를 쓰지 않고, 표지와 창 제목의 이름을 숨기고, 썸네일을 디스크에 남기지 않습니다. 압축 파일은 어느 모드에서도 디스크에 풀지 않습니다. 보스 키(<kbd>b</kbd>)는 화면을 비웁니다.</td></tr>
+    <tr><td>중복 찾기</td><td>지문이 같은 권을 찾습니다. 같은 내용의 폴더와 압축 파일을 알아보는 것은 나중으로 둡니다.</td></tr>
+  </table></div>
+  <h3>코드 구조</h3>
+  <ul>
+    <li><code>MediaItem.Kind</code>: Video, Volume, Image. 권은 쪽수와 표지를 가집니다.</li>
+    <li><code>Library.Volumes.cs</code>: 폴더 규칙, 키와 지문, 시리즈 트리, 상속 계산.</li>
+    <li><code>PageSource</code>(폴더, Zip, 그 밖의 압축), <code>PageCache</code>(미리 읽기와 메모리 상한), <code>PageView</code>(1쪽, 2쪽, 세로 이어 보기 배치와 겹쳐 그리는 층).</li>
+    <li><code>MainWindow.Viewer.cs</code>: 영상 자리에 뷰어를 띄우고 mpv 화면을 숨깁니다. 홈 화면이 이미 같은 방식으로 동작합니다.</li>
+    <li><code>ComicName.cs</code>(이름 해석), <code>ComicInfo.cs</code>, 태그 검색용 <code>ITagProvider</code> 구현들.</li>
+  </ul>
+</section>
+
+<section id="meta">
+  <h2>태그 정보 가져오기</h2>
+  <p><kbd>e</kbd> 하나로 아래 순서대로 시도하고, 정확히 맞은 결과는 지금 영상처럼 묻지 않고 붙입니다.</p>
+  <ol>
+    <li><b>폴더와 파일 이름.</b> <code>(행사) [서클 (작가)] 제목 (원작) [언어] [번역]</code> 형식과 <code>[작가] 제목 v01</code>, <code>제목 第01巻</code>, <code>제목 - c012</code>를 읽습니다. 작가, 서클, 원작(Series), 언어, 행사 분류로 태그를 만들고 권과 화 번호는 정렬과 빠진 권 찾기에 씁니다. 라이브러리를 열 때 지금의 "폴더 이름 → 태그" 제안처럼 미리보기와 함께 한 번 제안합니다. 시리즈 폴더 이름에서 읽은 태그는 시리즈에 붙습니다.</li>
+    <li><b>권 안의 정보 파일.</b> ComicInfo.xml, 다운로더가 남기는 info.json과 info.txt. 인터넷 없이 읽습니다.</li>
+    <li><b>E-Hentai.</b> 이름이나 정보 파일에 갤러리 번호가 있으면 정확히 찾고, 없으면 제목으로 찾습니다.</li>
+    <li><b>AniList, MangaDex.</b> 일반 만화의 장르, 작가, 권수.</li>
+    <li><b>낱장 이미지.</b> 파일 이름이 해시면 기존 Rule34 검색, 그 밖에 Danbooru와 SauceNAO.</li>
+  </ol>
+  <p class="note">3~5번 사이트의 사용 조건과 호출 방식은 구현 직전에 다시 확인합니다. 기존 원칙대로 프로그램 이름을 밝힌 정직한 요청만 보내고, 막히면 쉬었다가 다시 시도합니다. 이름을 추측하지 않는다는 기존 결정(글자 인식, 작가 추측 금지)도 그대로 지킵니다.</p>
+</section>
+
+<section id="slices">
+  <h2>구현 순서</h2>
+  <p>각 조각은 빌드되고 실제로 돌아가는 것을 확인한 뒤 다음으로 넘어갑니다. <span class="pill op">Opus</span>는 구조를 정하거나 까다로운 조각, <span class="pill so">Sonnet</span>은 정해진 틀을 따라 만들 수 있는 조각입니다.</p>
+  <div class="tw"><table>
+    <tr><th>#</th><th>조각</th><th>끝났을 때 되는 것</th><th>모델</th></tr>
+    <tr><td>1</td><td>권 인식</td><td>폴더를 열면 권이 목록에 쪽수와 함께 나오고 평가와 태그가 저장됩니다. 키, 지문, 예전 <code>dir:</code> 키 읽기.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>2</td><td>뷰어 뼈대</td><td>권을 열어 한 쪽씩 넘깁니다. 미리 읽기, 쪽 슬라이더, 상황별 단축키, 읽은 기록과 이어 읽기. 부품 1번 실측 포함.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>3</td><td>압축 파일</td><td>ZIP과 CBZ, 이어서 RAR과 7Z, 암호 묻기.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>4</td><td>보기 모드</td><td>2쪽, 넘김 방향, 표지 처리와 밀기, 웹툰 세로 보기, 맞춤 방식, 권별 기억.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>5</td><td>확대와 그림 조정</td><td>확대, 이동, 돋보기, 회전, 뒤집기, 밝기와 대비, 배경색, 고품질 축소.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>6</td><td>썸네일</td><td>슬라이더 미리보기, 쪽 격자(G), 목록과 홈의 표지, 모드별 캐시 규칙.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>7</td><td>시리즈</td><td>묶음 트리, 태그 상속, 시리즈 티어, 접힌 시리즈 줄, 낱장 평가와 한 권으로 묶기.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>8</td><td>즐겨찾기와 평가 묻기</td><td>즐겨찾기 쪽(c), 다 읽으면 평가 카드, 다음 권으로 이어 가기.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>9</td><td>Insight</td><td>이어 읽기, 다음 권, 새 권, 빠진 권, 홈의 종류 전환, 새 검색어와 열.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>10</td><td>이름과 정보 파일 태그</td><td>폴더 이름 해석, ComicInfo.xml, 정보 파일. e 키와 열 때 제안.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>11</td><td>Windows 연동과 정리</td><td>탐색기 메뉴, 기본 앱 등록, Reorganize의 권 단위 이동, 움직이는 이미지, 훑어보기와 슬라이드쇼.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>12</td><td>온라인 태그</td><td>E-Hentai, AniList, MangaDex, 낱장용 Danbooru와 SauceNAO.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>13</td><td>만화 Arena</td><td>권끼리, 시리즈끼리. 표지와 하이라이트 쪽.</td><td><span class="pill op">Opus</span></td></tr>
+    <tr><td>14</td><td>표지 활용</td><td>티어표 이미지에 표지, Trophy Room과 통계의 읽기 기록, 중복 찾기.</td><td><span class="pill so">Sonnet</span></td></tr>
+    <tr><td>15</td><td>나중</td><td>번역 겹쳐 보기, AI 확대, 여백 자르기, 스캔 보정, 표지 태그 제안.</td><td>따로 설계</td></tr>
+    <tr><td>16</td><td>번역과 설명서</td><td>ko.json, ja.json 채우기와 사용 설명서의 만화 장. 1.0 직전 전체 번역과 함께 합니다.</td><td><span class="pill so">Sonnet</span></td></tr>
+  </table></div>
+  <p>1, 2, 4, 7번이 뼈대이고 나머지는 그 위에 독립적으로 얹힙니다. 3, 5, 6번은 2번 뒤에, 8~10번은 7번 뒤에 순서를 바꿔도 됩니다.</p>
+  <h3>확인하지 못한 것</h3>
+  <ul>
+    <li>Magick.NET과 SharpCompress의 실제 크기, 속도, 현재 버전의 형식 지원 범위. 조각 2와 3에서 실측합니다.</li>
+    <li>4K 화면에서 큰 쪽을 넘길 때의 체감 속도. 조각 2의 합격 기준으로 삼습니다.</li>
+    <li>온라인 사이트들의 현재 조건. 조각 12 직전에 확인합니다.</li>
+    <li>HoneyView 기본 키와의 세부 일치 여부.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

@@ -334,9 +334,14 @@ public partial class MainWindow
                 {
                     try
                     {
-                        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.FullPath,
-                            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                        if (item.IsFolder) // a folder volume goes as a whole
+                            Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(item.FullPath,
+                                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                        else
+                            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.FullPath,
+                                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                         fail = null;
                         break;
                     }

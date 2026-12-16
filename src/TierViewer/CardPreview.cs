@@ -37,7 +37,7 @@ public sealed class CardPreview
     /// <param name="click">What a click on the playing preview does (the video window takes the mouse from the card).</param>
     public void Enter(FrameworkElement card, Grid cover, MediaItem item, Action click)
     {
-        if (!Enabled || _failed || item.IsOnline || card == _card) return;
+        if (!Enabled || _failed || item.IsOnline || item.IsVolume || card == _card) return;
         _pending = card; _pendingCover = cover; _pendingItem = item; _pendingClick = click;
         _wait.Stop();
         _wait.Start();

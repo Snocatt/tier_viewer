@@ -53,6 +53,7 @@ public partial class MainWindow
     void Play(MediaItem item)
     {
         if (_mpv == null || _library == null) return;
+        if (item.IsVolume) { ShowVolume(item); return; }
         if (!_stopped) RememberPosition(); // after Stop it was saved already
         if (_homeVisible) ShowHome(false);
         _stopped = false;

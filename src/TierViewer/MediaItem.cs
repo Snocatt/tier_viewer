@@ -5,7 +5,10 @@ using System.Text.RegularExpressions;
 
 namespace TierViewer;
 
-/// <summary>One playable item in the library (a video or audio file).</summary>
+/// <summary>What an item is: a video (or audio) file, or a comic volume (a folder of images or an archive).</summary>
+public enum MediaKind { Video, Volume }
+
+/// <summary>One playable item in the library (a video or audio file, or a comic volume).</summary>
 public sealed class MediaItem : INotifyPropertyChanged
 {
     public MediaItem(int number, string path)
@@ -15,7 +18,44 @@ public sealed class MediaItem : INotifyPropertyChanged
         Size = info.Length;
         Modified = info.LastWriteTime;
         Created = info.CreationTime;
+        if (Volumes.IsArchive(path)) Kind = MediaKind.Volume;
         SetPath(path);
+    }
+
+    /// <summary>A folder of images read as one volume. Size is the total of its pages.</summary>
+    MediaItem(int number, string dir, List<FileInfo> pages)
+    {
+        Number = number;
+        Kind = MediaKind.Volume;
+        IsFolder = true;
+        var info = new DirectoryInfo(dir);
+        Size = pages.Sum(p => p.Length);
+        Modified = info.LastWriteTime;
+        Created = info.CreationTime;
+        _pages = pages.Count;
+        SetPath(dir);
+    }
+
+    public static MediaItem ForFolder(int number, string dir)
+    {
+        if (dir.Length > 3) dir = dir.TrimEnd('\\', '/');
+        return new(number, dir, Volumes.FolderPages(dir));
+    }
+
+    /// <summary>A file or a folder volume, by what <paramref name="path"/> is.</summary>
+    public static MediaItem For(int number, string path) => Directory.Exists(path) ? ForFolder(number, path) : new(number, path);
+
+    public MediaKind Kind { get; }
+    public bool IsVolume => Kind == MediaKind.Volume;
+    /// <summary>A folder volume (FullPath is a folder, not a file).</summary>
+    public bool IsFolder { get; }
+
+    int? _pages;
+    /// <summary>Volumes: number of pages, once known (RAR / 7z archives: not yet).</summary>
+    public int? Pages
+    {
+        get => _pages;
+        set { _pages = value; OnChanged(); OnChanged(nameof(DurationText)); }
     }
 
     /// <summary>An online video (YouTube / Dailymotion): FullPath is its address, Key is "yt:id".</summary>
@@ -69,7 +109,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         if (IsOnline) return;
         FullPath = path;
         Name = Path.GetFileName(path);
-        Key = TagDb.AsciiLower(Name) + "|" + Size;
+        Key = IsFolder ? Volumes.FolderKey(path, Size) : TagDb.AsciiLower(Name) + "|" + Size;
         NameSortKey = NaturalKey(Name);
         OnChanged(nameof(FullPath));
         OnChanged(nameof(Name));
@@ -118,7 +158,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         set { _duration = value; OnChanged(); OnChanged(nameof(DurationText)); }
     }
 
-    public string DurationText => _duration is not { } d ? "" :
+    public string DurationText => IsVolume ? (_pages is { } p ? L.F("viewer.pages", "{0} p", p) : "") : _duration is not { } d ? "" :
         d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss") : d.ToString(@"m\:ss");
 
     bool _isPlaying;

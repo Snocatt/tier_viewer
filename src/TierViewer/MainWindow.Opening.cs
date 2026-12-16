@@ -191,6 +191,12 @@ public partial class MainWindow
         foreach (var item in library.Items)
         {
             if (item.Fingerprint != null || item.IsOnline) continue;
+            if (item.IsFolder) // folder volumes: kept in .tags.json "volumes", else read like a file (Size 0 marks them)
+            {
+                if (library.Db.Volumes.GetValueOrDefault(item.Key) is { Fp.Length: > 0 } vol) known.Add((item, vol.Fp));
+                else missing.Add((item, item.FullPath, 0, default));
+                continue;
+            }
             var info = new FileInfo(item.FullPath);
             if (!info.Exists) continue;
             if (central.CachedFingerprint(item.FullPath, info.Length, info.LastWriteTimeUtc) is { } fp) known.Add((item, fp));
@@ -205,12 +211,14 @@ public partial class MainWindow
             foreach (var (item, path, size, modified) in missing)
             {
                 if (cts.IsCancellationRequested) return;
-                if (Fingerprint.Compute(path) is { } fp) computed.Add((item, path, size, modified, fp));
+                if ((item.IsFolder ? Volumes.FolderFingerprint(path) : Fingerprint.Compute(path)) is { } fp) computed.Add((item, path, size, modified, fp));
             }
             Dispatcher.BeginInvoke(() =>
             {
                 if (cts.IsCancellationRequested) return;
-                foreach (var c in computed) central.RememberFingerprint(c.Path, c.Size, c.Modified, c.Fp);
+                foreach (var c in computed)
+                    if (c.Item.IsFolder) library.NoteVolumeFingerprint(c.Item, c.Fp);
+                    else central.RememberFingerprint(c.Path, c.Size, c.Modified, c.Fp);
                 library.ApplyFingerprints(known.Concat(computed.Select(c => (c.Item, c.Fp))));
             });
         });
@@ -226,6 +234,7 @@ public partial class MainWindow
         var missing = new List<(MediaItem Item, bool Time, bool Picture)>();
         foreach (var item in library.Items)
         {
+            if (item.IsVolume) continue; // pages, not a play time (counted when the library opens)
             bool time = false;
             if (library.CachedSeconds(item) is { } secs) item.Duration = TimeSpan.FromSeconds(secs);
             else time = true;

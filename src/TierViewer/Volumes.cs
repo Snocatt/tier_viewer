@@ -1,0 +1,130 @@
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+
+namespace TierViewer;
+
+/// <summary>
+/// Comic volumes: a leaf folder of images or an archive (.zip .cbz .rar .cbr .7z .cb7) is one item, like a video file.
+/// Folder rules (docs/image-viewer): a folder with 2+ images directly in it is a volume; a folder that also holds
+/// videos counts only its videos (cover or poster images don't become volumes); images next to subfolders are one
+/// volume and each subfolder is looked at on its own.
+/// </summary>
+public static class Volumes
+{
+    public static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".avif", ".jxl", ".heic", ".heif" };
+
+    public static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".zip", ".cbz", ".rar", ".cbr", ".7z", ".cb7" };
+
+    public static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path));
+    public static bool IsArchive(string path) => ArchiveExtensions.Contains(Path.GetExtension(path));
+
+    /// <summary>Folders and names that never hold pages (macOS archive leftovers).</summary>
+    static bool Junk(string name) => name.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || name.StartsWith("._");
+
+    static readonly EnumerationOptions Flat = new() { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
+
+    /// <summary>The pages of a folder volume: images directly in it, in natural order.</summary>
+    public static List<FileInfo> FolderPages(string dir)
+    {
+        try
+        {
+            return new DirectoryInfo(dir).EnumerateFiles("*", Flat)
+                .Where(f => IsImage(f.Name) && !Junk(f.Name))
+                .OrderBy(f => MediaItem.NaturalKey(f.Name), StringComparer.Ordinal).ToList();
+        }
+        catch (Exception) { return new(); }
+    }
+
+    /// <summary>Folder volumes in and under <paramref name="root"/> (the root itself included).
+    /// Folders whose name starts with "." are skipped, like for videos.</summary>
+    public static List<string> FindFolders(string root)
+    {
+        var found = new List<string>();
+        var stack = new Stack<string>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var dir = stack.Pop();
+            int images = 0;
+            bool video = false;
+            try
+            {
+                foreach (var f in Directory.EnumerateFiles(dir, "*", Flat))
+                {
+                    var name = Path.GetFileName(f);
+                    if (Library.IsMedia(f)) { video = true; break; }
+                    if (IsImage(name) && !Junk(name)) images++;
+                }
+                foreach (var sub in Directory.EnumerateDirectories(dir, "*", Flat))
+                {
+                    var name = Path.GetFileName(sub);
+                    if (!name.StartsWith('.') && !Junk(name)) stack.Push(sub);
+                }
+            }
+            catch (Exception) { continue; }
+            if (!video && images >= 2) found.Add(dir);
+        }
+        return found;
+    }
+
+    /// <summary>Database key of a folder volume: "dir:lowercased folder name|total bytes of its pages".
+    /// Folders named alike in different series don't collide, and a moved folder keeps its key.</summary>
+    public static string FolderKey(string dir, long bytes) =>
+        "dir:" + TagDb.AsciiLower(Path.GetFileName(dir.TrimEnd('\\', '/'))) + "|" + bytes;
+
+    /// <summary>The key comics had in the mpv script: "dir:lowercased folder name". Still read.</summary>
+    public static string LegacyKey(string dir) => TagDb.DirKey(dir);
+
+    /// <summary>Pages in an archive, or null when it can't be counted yet (RAR and 7z come with the archive reader).</summary>
+    public static int? ArchivePages(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (!ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".cbz", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            using var zip = ZipFile.OpenRead(path);
+            return zip.Entries.Count(e => e.Length > 0 && IsImage(e.Name) && !Junk(e.Name) && !e.FullName.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception) { return null; }
+    }
+
+    const int Chunk = 64 * 1024;
+
+    /// <summary>
+    /// Content fingerprint of a folder volume ("d1:"): page count, every page's size and the first 64 KB of the
+    /// first three pages. Survives renaming or moving the folder; adding pages makes a new one.
+    /// </summary>
+    public static string? FolderFingerprint(string dir)
+    {
+        var pages = FolderPages(dir);
+        if (pages.Count == 0) return null;
+        try
+        {
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            sha.AppendData(BitConverter.GetBytes(pages.Count));
+            foreach (var p in pages) sha.AppendData(BitConverter.GetBytes(p.Length));
+            var buffer = new byte[Chunk];
+            foreach (var p in pages.Take(3))
+            {
+                using var fs = new FileStream(p.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, Chunk);
+                int read = 0, n;
+                while (read < Chunk && (n = fs.Read(buffer, read, Chunk - read)) > 0) read += n;
+                sha.AppendData(buffer, 0, read);
+            }
+            return "d1:" + Convert.ToHexString(sha.GetHashAndReset(), 0, 16).ToLowerInvariant();
+        }
+        catch (Exception) { return null; } // unreadable right now; tried again next time
+    }
+}
+
+/// <summary>What .tags.json keeps about a volume (section "volumes"): pages, folder fingerprint and the path
+/// relative to the library root, so a folder that gained pages (new key) is found again by its place.</summary>
+public sealed class VolumeRecord
+{
+    public int? Pages { get; set; }
+    public string Fp { get; set; } = "";
+    public string Path { get; set; } = "";
+}

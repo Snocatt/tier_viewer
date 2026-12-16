@@ -36,7 +36,8 @@ public sealed partial class Library
         Items = items;
         foreach (var (key, rec) in Db.Online)
             if (VideoRef.FromKey(key, rec.Url) is { } v) Items.Add(new MediaItem(Items.Count + 1, v, rec, Db.Meta.TryGetValue(key, out var s) ? s : null) { Fingerprint = key });
-        foreach (var item in Items) if (!item.IsOnline) item.Video = VideoRef.FromFile(item.FullPath, deep: false);
+        foreach (var item in Items) if (!item.IsOnline && !item.IsVolume) item.Video = VideoRef.FromFile(item.FullPath, deep: false);
+        NoteVolumes(Items);
         SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
         _saveTimer.Tick += (_, _) => Flush();
@@ -211,11 +212,12 @@ public sealed partial class Library
 
         var first = Path.GetFullPath(paths[0]);
         var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
-        var items = files.Select((f, i) => new MediaItem(i + 1, Path.GetFullPath(f))).ToList();
+        var items = files.Select((f, i) => MediaItem.For(i + 1, Path.GetFullPath(f))).ToList();
         return new Library(FindRoot(start), items);
     }
 
-    /// <summary>The media files in these folders (recursive, natural order) and files.</summary>
+    /// <summary>The media files and comic volumes (archives, folders of images) in these folders (recursive,
+    /// natural order) and files.</summary>
     static List<string> MediaFiles(IReadOnlyList<string> paths)
     {
         var files = new List<string>();
@@ -223,12 +225,51 @@ public sealed partial class Library
         {
             if (Directory.Exists(path))
                 files.AddRange(Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
-                    .Where(f => IsMedia(f) && !IsInHiddenFolder(f, path))
+                    .Where(f => (IsMedia(f) || Volumes.IsArchive(f)) && !IsInHiddenFolder(f, path))
+                    .Concat(Volumes.FindFolders(path))
                     .OrderBy(f => MediaItem.NaturalKey(f), StringComparer.Ordinal));
-            else if (File.Exists(path) && IsMedia(path))
+            else if (File.Exists(path) && (IsMedia(path) || Volumes.IsArchive(path)))
                 files.Add(path);
         }
         return files;
+    }
+
+    /// <summary>
+    /// Volumes: pages and place go to .tags.json ("volumes"). A folder volume rated under the mpv script's key
+    /// ("dir:name") or under the key it had before pages were added (same place) takes that rating over.
+    /// </summary>
+    void NoteVolumes(IEnumerable<MediaItem> items)
+    {
+        var keys = Items.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in items.Where(i => i.IsVolume).ToList())
+        {
+            if (!item.IsFolder && item.Pages == null)
+                item.Pages = Db.Volumes.GetValueOrDefault(item.Key)?.Pages ?? Volumes.ArchivePages(item.FullPath);
+            var rel = Path.GetRelativePath(Root, item.FullPath).Replace('\\', '/');
+            if (item.IsFolder && Db.Get(item.Key) is not { IsEmpty: false })
+            {
+                var legacy = Volumes.LegacyKey(item.FullPath);
+                string? from = Db.Get(legacy) is { IsEmpty: false } ? legacy
+                    : Db.Volumes.FirstOrDefault(kv => kv.Key != item.Key && !keys.Contains(kv.Key) && kv.Value.Path == rel
+                        && Db.Get(kv.Key) is { IsEmpty: false }).Key;
+                if (from != null)
+                {
+                    Db.Set(item.Key, Db.Get(from)!.Clone());
+                    Db.Files.Remove(from);
+                    Db.Volumes.Remove(from);
+                    _metaDirty = true;
+                }
+            }
+            var rec = Db.Volumes.GetValueOrDefault(item.Key);
+            if (rec == null) Db.Volumes[item.Key] = rec = new VolumeRecord();
+            if (rec.Pages != item.Pages || rec.Path != rel) { rec.Pages = item.Pages; rec.Path = rel; _metaDirty = true; }
+        }
+    }
+
+    /// <summary>A folder volume's fingerprint was read: kept with its pages so it isn't read again.</summary>
+    public void NoteVolumeFingerprint(MediaItem item, string fp)
+    {
+        if (Db.Volumes.GetValueOrDefault(item.Key) is { } rec && rec.Fp != fp) { rec.Fp = fp; _metaDirty = true; }
     }
 
     /// <summary>Add the media in these folders and files to this open list; files already in it are skipped.
@@ -240,8 +281,10 @@ public sealed partial class Library
         foreach (var f in MediaFiles(paths).Select(Path.GetFullPath))
         {
             if (!have.Add(f)) continue;
-            var item = new MediaItem(Items.Count + 1, f) { Video = VideoRef.FromFile(f, deep: false) };
+            var item = MediaItem.For(Items.Count + 1, f);
+            if (!item.IsVolume) item.Video = VideoRef.FromFile(f, deep: false);
             Items.Add(item);
+            NoteVolumes([item]);
             Refresh(item);
             added.Add(item);
         }
@@ -1164,7 +1207,7 @@ public sealed partial class Library
             }
             if (central.Get(fp) is not { } rec || (rec.Tier == null && rec.Tags.Count == 0)) continue;
             // The rated file still exists where it was: this is an identical copy, not the same file.
-            if (rec.Path != null && !Same(rec.Path, item.FullPath) && File.Exists(rec.Path)) continue;
+            if (rec.Path != null && !Same(rec.Path, item.FullPath) && (File.Exists(rec.Path) || item.IsFolder && Directory.Exists(rec.Path))) continue;
             // Several unrated identical copies here: no way to tell which one was renamed, so don't guess.
             if (Items.Count(i => i.Fingerprint == fp && Db.Get(i.Key) is not { IsEmpty: false }) > 1) continue;
 
@@ -1173,6 +1216,7 @@ public sealed partial class Library
             if (rec.Key is { } oldKey && oldKey != item.Key && !Items.Any(i => i.Key == oldKey))
             {
                 Db.Files.Remove(oldKey);
+                Db.Volumes.Remove(oldKey);
                 if (Db.Meta.Remove(oldKey, out var secs)) Db.Meta.TryAdd(item.Key, secs);
             }
             central.Put(fp, Db.Get(item.Key), item.Key, item.FullPath);

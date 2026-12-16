@@ -114,7 +114,7 @@ public partial class MainWindow
         if (!WhisperReady()) return;
         var langs = Settings.Current.SubtitleLanguages.ToList();
         var files = langs.Prepend("ja").ToList();
-        var local = items.Where(i => !i.IsOnline && File.Exists(i.FullPath)).ToList();
+        var local = items.Where(i => !i.IsOnline && !i.IsVolume && File.Exists(i.FullPath)).ToList();
         var todo = local.Where(i => !files.All(l => File.Exists(Srt.PathFor(i.FullPath, l)))).ToList();
         // Some have them already: offer to make those again (Sean: otherwise the only way was deleting files by hand).
         var made = local.Except(todo).ToList();

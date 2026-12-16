@@ -36,7 +36,7 @@ public partial class MainWindow
         if (on && _library == null) return;
         _homeVisible = on;
         _home.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        VideoHost.Visibility = on ? Visibility.Hidden : Visibility.Visible;
+        VideoHost.Visibility = on || ReaderOpen ? Visibility.Hidden : Visibility.Visible;
         if (on) RefreshInsight();
     }
 
@@ -51,6 +51,7 @@ public partial class MainWindow
             ShowHome(true);
             return;
         }
+        if (ReaderOpen) { ShowHome(false); return; } // back to the page
         if (_current == null || _stopped) return; // nothing to go back to
         ShowHome(false);
         if (_pausedForHome) TrySet("pause", "no");

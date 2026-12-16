@@ -21,6 +21,13 @@ public partial class MainWindow
 
     void Stop()
     {
+        if (ReaderOpen) // q while reading: close the volume, back to the home screen
+        {
+            CloseReader();
+            StatusText.Text = "";
+            ShowHome(true);
+            return;
+        }
         if (_mpv == null || _current == null || _stopped) return;
         RememberPosition();
         FlushWatch();
@@ -54,6 +61,7 @@ public partial class MainWindow
     {
         if (_mpv == null || _library == null) return;
         if (item.IsVolume) { ShowVolume(item); return; }
+        if (ReaderOpen) CloseReader();
         if (!_stopped) RememberPosition(); // after Stop it was saved already
         if (_homeVisible) ShowHome(false);
         _stopped = false;

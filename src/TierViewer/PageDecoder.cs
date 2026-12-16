@@ -1,0 +1,86 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ImageMagick;
+
+namespace TierViewer;
+
+/// <summary>
+/// Decodes one comic page to a frozen bitmap no larger than the screen area it is shown in (high-quality reduce
+/// at decode time keeps memory low and screentone moiré down). JPG, PNG, GIF, BMP and TIFF go through Windows
+/// (WIC), and WebP too when Windows has its codec; AVIF, JPEG XL and HEIC, and anything Windows fails on, go
+/// through Magick.NET.
+/// Safe to call from any thread.
+/// </summary>
+public static class PageDecoder
+{
+    static readonly HashSet<string> WicExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp" }; // WebP: Windows 10/11 ship a codec; Magick.NET if not
+
+    /// <summary>Timing lines go here when the TIERP_READER_LOG environment variable names a file (size and speed checks).</summary>
+    static readonly string? LogPath = Environment.GetEnvironmentVariable("TIERP_READER_LOG");
+
+    /// <summary>The page in <paramref name="bytes"/>, reduced to fit <paramref name="maxW"/> x <paramref name="maxH"/>
+    /// device pixels (never enlarged). Null when no decoder can read it.</summary>
+    public static BitmapSource? Decode(byte[] bytes, string name, int maxW, int maxH)
+    {
+        var clock = Stopwatch.StartNew();
+        string how = "wic";
+        BitmapSource? result = null;
+        if (WicExtensions.Contains(Path.GetExtension(name)))
+        {
+            try { result = Wic(bytes, maxW, maxH); }
+            catch (Exception) { result = null; }
+        }
+        if (result == null)
+        {
+            how = "magick";
+            try { result = Magick(bytes, maxW, maxH); }
+            catch (Exception) { result = null; }
+        }
+        if (LogPath != null)
+        {
+            try
+            {
+                File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss.fff}\t{how}\t{clock.ElapsedMilliseconds} ms\t{bytes.Length / 1024} KB\t" +
+                    $"{result?.PixelWidth}x{result?.PixelHeight}\t{name}\n");
+            }
+            catch (IOException) { }
+        }
+        return result;
+    }
+
+    static double Scale(int w, int h, int maxW, int maxH) =>
+        w <= 0 || h <= 0 || maxW <= 0 || maxH <= 0 ? 1 : Math.Min(1, Math.Min((double)maxW / w, (double)maxH / h));
+
+    static BitmapSource Wic(byte[] bytes, int maxW, int maxH)
+    {
+        var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+        double s = Scale(frame.PixelWidth, frame.PixelHeight, maxW, maxH);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.StreamSource = new MemoryStream(bytes);
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        // Decode straight to the shown size (WIC's reducing scaler); keeps the aspect ratio when only the width is set.
+        if (s < 1) image.DecodePixelWidth = Math.Max(1, (int)Math.Round(frame.PixelWidth * s));
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    static BitmapSource Magick(byte[] bytes, int maxW, int maxH)
+    {
+        using var image = new MagickImage(bytes);
+        image.AutoOrient();
+        double s = Scale((int)image.Width, (int)image.Height, maxW, maxH);
+        if (s < 1)
+            image.Resize(new MagickGeometry((uint)Math.Max(1, Math.Round(image.Width * s)), (uint)Math.Max(1, Math.Round(image.Height * s)))
+            { IgnoreAspectRatio = true });
+        int w = (int)image.Width, h = (int)image.Height;
+        var pixels = image.ToByteArray(MagickFormat.Bgra);
+        var bitmap = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+}

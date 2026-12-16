@@ -37,7 +37,7 @@ public sealed class ShortcutsWindow : Window
         (MainWindow.Groups.File, "파일 열기"), (MainWindow.Groups.Edit, "편집"), (MainWindow.Groups.Playback, "재생"),
         (MainWindow.Groups.Audio, "소리 오디오"), (MainWindow.Groups.Video, "화면 비디오"), (MainWindow.Groups.Subtitles, "자막"),
         (MainWindow.Groups.View, "보기"), (MainWindow.Groups.Rate, "평가 티어"), (MainWindow.Groups.Tag, "태그"),
-        (MainWindow.Groups.Organize, "정리"), (MainWindow.Groups.Enjoy, "즐기기"), (MainWindow.Groups.Help, "도움말"),
+        (MainWindow.Groups.Organize, "정리"), (MainWindow.Groups.Enjoy, "즐기기"), (MainWindow.Groups.Viewer, "뷰어 만화 이미지"), (MainWindow.Groups.Help, "도움말"),
     };
 
     /// <summary>The colour of a group's stage on the keyboard map: watch (the player menus), rate, tag, organize, enjoy.</summary>
@@ -229,7 +229,7 @@ public sealed class ShortcutsWindow : Window
         var caps = capturing
             ? new TextBlock { Text = keys.Count == 0 || _fresh ? "Press a key…" : string.Join("  ", keys.Select(Hotkeys.Display)) + "  + …",
                               Foreground = Res("AccentBrush"), VerticalAlignment = VerticalAlignment.Center }
-            : Caps(keys.Select(Hotkeys.Display), k => clashes.TryGetValue(keys.First(x => Hotkeys.Display(x) == k), out var other)
+            : Caps(keys.Select(Hotkeys.Display), k => clashes.TryGetValue(Layer(c.Id) + keys.First(x => Hotkeys.Display(x) == k), out var other)
                 ? "Also used by: " + string.Join(", ", other.Where(o => o != c.Id).Select(NameOf)) : null);
 
         var keyBox = new Border
@@ -289,7 +289,7 @@ public sealed class ShortcutsWindow : Window
     void BuildMap()
     {
         var byKey = new Dictionary<string, Hotkeys.Command>(StringComparer.Ordinal);
-        foreach (var c in Hotkeys.All())
+        foreach (var c in Hotkeys.All().Where(c => c.Group != MainWindow.Groups.Viewer)) // the map shows the video layer
             foreach (var k in _keys[c.Id]) byKey.TryAdd(k, c);
         var plain = string.Concat(MapRows);
 
@@ -392,10 +392,14 @@ public sealed class ShortcutsWindow : Window
     static string NameOf(string id) => Hotkeys.All().FirstOrDefault(c => c.Id == id)?.Name ?? id;
 
     /// <summary>Key → the commands that use it, for keys used more than once.</summary>
+    /// <summary>Keys bound to more than one command, keyed "layer|key": comic reader keys (view:) are a layer of their own,
+    /// so a reader key that is also a video key is not a clash.</summary>
     Dictionary<string, List<string>> Clashes() => _keys
-        .SelectMany(kv => kv.Value.Select(k => (Key: k, Id: kv.Key)))
+        .SelectMany(kv => kv.Value.Select(k => (Key: Layer(kv.Key) + k, Id: kv.Key)))
         .GroupBy(x => x.Key).Where(g => g.Count() > 1)
         .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
+
+    static string Layer(string id) => id.StartsWith("view:") ? "view|" : "";
 
     // ---------------- recording keys ----------------
 

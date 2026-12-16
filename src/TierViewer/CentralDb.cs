@@ -44,6 +44,11 @@ public sealed class CentralDb
         public double? Elo { get; set; }
         /// <summary>Subtitle tracks inside the file, seen when it last played; null = not known.</summary>
         public int? Subs { get; set; }
+        /// <summary>Comic volumes: the page to open at next time (0-based; written only in personal mode), the furthest
+        /// page seen, and the pages seen as 1-based ranges ("1-48,60-72").</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public int? LastPage { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public int? MaxPage { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public string? Read { get; set; }
         [System.Text.Json.Serialization.JsonIgnore] public double Rating => Elo ?? 1500;
         /// <summary>Share of opens watched to the end (90 %), or null before the first open.</summary>
         [System.Text.Json.Serialization.JsonIgnore] public double? FinishRate => Opens > 0 ? 100.0 * Finished / Opens : null;
@@ -124,6 +129,35 @@ public sealed class CentralDb
         _dirty = true;
     }
 
+
+    /// <summary>A comic page (0-based) was shown: note it in the pages read, the furthest page and, with
+    /// <paramref name="remember"/>, the page to open at next time.</summary>
+    public void ReadPage(MediaItem item, int page, bool remember)
+    {
+        var u = GetOrAdd(item);
+        if (remember && u.LastPage != page) { u.LastPage = page; _dirty = true; }
+        if (u.MaxPage is not { } max || page > max) { u.MaxPage = page; _dirty = true; }
+        var read = AddToRanges(u.Read, page + 1);
+        if (read != u.Read) { u.Read = read; _dirty = true; }
+    }
+
+    /// <summary>Add a page number to a range list such as "1-48,60-72" (kept sorted and merged).</summary>
+    public static string AddToRanges(string? ranges, int n)
+    {
+        var list = new List<(int A, int B)>();
+        foreach (var part in (ranges ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var ab = part.Split('-');
+            if (int.TryParse(ab[0], out var a)) list.Add((a, ab.Length > 1 && int.TryParse(ab[1], out var b) ? b : a));
+        }
+        list.Add((n, n));
+        list.Sort();
+        var merged = new List<(int A, int B)>();
+        foreach (var r in list)
+            if (merged.Count > 0 && r.A <= merged[^1].B + 1) merged[^1] = (merged[^1].A, Math.Max(merged[^1].B, r.B));
+            else merged.Add(r);
+        return string.Join(",", merged.Select(r => r.A == r.B ? r.A.ToString() : $"{r.A}-{r.B}"));
+    }
     public void AddWatch(MediaItem item, double seconds, bool countsAsPlay)
     {
         var id = StatsId(item);

@@ -20,7 +20,8 @@ public partial class MainWindow
     public static class Groups
     {
         public const string File = "File", Edit = "Edit", Playback = "Playback", Audio = "Audio", Video = "Video",
-            Subtitles = "Subtitles", View = "View", Rate = "Rate", Tag = "Tag", Organize = "Organize", Enjoy = "Enjoy", Help = "Help";
+            Subtitles = "Subtitles", View = "View", Rate = "Rate", Tag = "Tag", Organize = "Organize", Enjoy = "Enjoy", Help = "Help",
+            Viewer = "Viewer";
     }
 
     static string[] Ks(params string[] keys) => keys;
@@ -80,6 +81,16 @@ public partial class MainWindow
         Cmd("prev", "Previous item", Groups.Playback, Ks("p", "<", "PGUP", "KP_DEC"), w => w.Step(-1)),
         Cmd("group:first", "First file of this group", Groups.Playback, Ks("HOME"), w => w.JumpInGroup(first: true)),
         Cmd("group:last", "Last file of this group", Groups.Playback, Ks("END"), w => w.JumpInGroup(first: false)),
+        // Comic reader (group Viewer): these keys win while a volume is open; elsewhere they do nothing.
+        Cmd("view:next", "Next page", Groups.Viewer, Ks("RIGHT", "SPACE", "PGDWN", "KP0"), w => w.TurnPage(+1)),
+        Cmd("view:prev", "Previous page", Groups.Viewer, Ks("LEFT", "Shift+SPACE", "PGUP", "KP_DEC"), w => w.TurnPage(-1)),
+        Cmd("view:first", "First page", Groups.Viewer, Ks("HOME"), w => w.PageTo(0)),
+        Cmd("view:last", "Last page", Groups.Viewer, Ks("END"), w => w.PageTo(-1)),
+        Cmd("view:fwd10", "10 pages forward", Groups.Viewer, Ks("Shift+RIGHT"), w => w.PageJump(+10)),
+        Cmd("view:back10", "10 pages back", Groups.Viewer, Ks("Shift+LEFT"), w => w.PageJump(-10)),
+        Cmd("view:nextvol", "Next volume", Groups.Viewer, Ks("]", "KP_ENTER"), w => w.Step(+1)),
+        Cmd("view:prevvol", "Previous volume", Groups.Viewer, Ks("["), w => w.Step(-1)),
+        Cmd("view:fullscreen", "Fullscreen on / off (reader)", Groups.Viewer, Ks("ENTER"), w => w.SetFullscreen(!w._fullscreen)),
         Cmd("rate:up", "One tier up", Groups.Rate, Ks("Shift+UP"), (w, i) => w.StepTier(i, +1)),
         Cmd("rate:down", "One tier down", Groups.Rate, Ks("Shift+DOWN"), (w, i) => w.StepTier(i, -1)),
         Cmd("unrated", "Unrated only on / off (rating advances to the next)", Groups.Rate, Ks("U"), w => w.SetUnratedOnly(!w._unratedOnly), w => w._unratedOnly),
@@ -201,6 +212,8 @@ public partial class MainWindow
             _tagPick = null;
         }
         if (cmd.StartsWith("digit:")) return;
+        if (cmd.StartsWith("view:") && !ReaderOpen) return; // reader keys mean nothing elsewhere
+        if (ReaderOpen && !_homeVisible && VideoOnly(cmd)) return;
         // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
         var c = CommandsById.GetValueOrDefault(cmd);

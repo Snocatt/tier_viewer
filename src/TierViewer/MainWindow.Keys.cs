@@ -17,7 +17,7 @@ public partial class MainWindow
     // ---------------- keys ----------------
 
     /// <summary>Key -> command. The same keys work in the video (via mpv) and in the playlist.</summary>
-    Dictionary<string, string> _keyMap = new();
+    Dictionary<string, string> _keyMap = new(), _viewerKeyMap = new();
     readonly HashSet<string> _boundKeys = new(StringComparer.Ordinal);
 
     /// <summary>A menu entry or button tagged "key:&lt;command&gt;" runs that command.</summary>
@@ -30,6 +30,7 @@ public partial class MainWindow
     void ApplyHotkeys()
     {
         _keyMap = Hotkeys.Map();
+        _viewerKeyMap = Hotkeys.Map(viewer: true);
         if (_mpv == null) return;
         foreach (var old in _boundKeys.Where(k => !_keyMap.ContainsKey(k)).ToList())
         {
@@ -146,6 +147,7 @@ public partial class MainWindow
     {
         _durationScan?.Cancel();
         _fingerprintScan?.Cancel();
+        EndReading();
         RememberPosition();
         FlushWatch();
         _mpv?.Dispose();
@@ -164,13 +166,18 @@ public partial class MainWindow
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
         // Play / pause and the file-jump keys win over a focused list or button.
         var cmd = Lookup(e);
-        if (cmd is not ("pause" or "next" or "prev" or "group:first" or "group:last")) return;
+        // While reading, page keys win too (a focused list would take arrows, Space, Home and End).
+        if (cmd is not ("pause" or "next" or "prev" or "group:first" or "group:last") && !(ReaderOpen && cmd?.StartsWith("view:") == true)) return;
         RunCommand(cmd); // before a focused list or button takes the key
         e.Handled = true;
     }
 
     string? Lookup(KeyEventArgs e)
     {
+        // The comic reader's keys come first while it is open (and not hidden behind the home screen).
+        if (ReaderOpen && !_homeVisible)
+            foreach (var name in Hotkeys.Names(e))
+                if (_viewerKeyMap.TryGetValue(name, out var vcmd)) return vcmd;
         foreach (var name in Hotkeys.Names(e))
             if (_keyMap.TryGetValue(name, out var cmd)) return cmd;
         return null;

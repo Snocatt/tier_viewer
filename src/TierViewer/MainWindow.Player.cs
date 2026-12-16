@@ -80,6 +80,7 @@ public partial class MainWindow
     void UpdateTime()
     {
         if (_seeking && Mouse.LeftButton == MouseButtonState.Released) EndSeek(); // missed button-up
+        if (ReaderOpen) { UpdatePageSlider(); return; }
         double duration = _duration, pos = _timePos;
         if (!_seeking)
         {
@@ -108,6 +109,7 @@ public partial class MainWindow
     void Seek(double seconds, bool exact)
     {
         if (_current == null) return;
+        if (ReaderOpen) { int p = (int)Math.Round(seconds); if (p != _page) ShowPage(p); return; } // the page slider
         try { _mpv?.Command("seek", seconds.ToString("0.###", CultureInfo.InvariantCulture), exact ? "absolute+exact" : "absolute"); }
         catch (InvalidOperationException) { } // nothing loaded yet
     }

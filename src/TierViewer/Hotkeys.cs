@@ -37,10 +37,12 @@ public static class Hotkeys
         All().FirstOrDefault(c => c.Id == id) is { } c && KeysFor(c).FirstOrDefault() is { } k ? Display(k) : "";
 
     /// <summary>Key -> command id, from the defaults and the user's changes.</summary>
-    public static Dictionary<string, string> Map()
+    /// <remarks>Viewer commands are left out: their keys are a second layer, used while the comic reader is open
+    /// (<see cref="Map(bool)"/> with viewer true), so they may reuse video keys.</remarks>
+    public static Dictionary<string, string> Map(bool viewer = false)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var c in All())
+        foreach (var c in All().Where(c => (c.Group == MainWindow.Groups.Viewer) == viewer))
             foreach (var k in KeysFor(c))
                 map.TryAdd(k, c.Id);
         return map;

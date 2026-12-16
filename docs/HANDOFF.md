@@ -451,13 +451,29 @@ Done and verified in the app unless marked otherwise:
   moves to the new key. Playing a volume (`MainWindow.Viewer.cs`, `ShowVolume`) only stops video and makes it current
   (rating/tag keys work) with an OSD note; the reader is slice 2. Volumes are left out of AI subtitles and hover preview;
   Del sends a folder volume to the Recycle Bin whole. Not yet: reorganizer moves of folder volumes (slice 11).
+- **Slice 2, reader skeleton (2026-12-16)**: `ReaderView.cs` (picture area: fit to window, page number, click right/left
+  half = next/previous page, wheel, double-click fullscreen, mouse back/forward = previous/next item, `Overlay` canvas kept
+  for later) sits over the video area; mpv is untouched while reading (VideoHost hidden, `_stopped` true). `MainWindow.Viewer.cs`:
+  `ShowVolume` opens a folder volume (`Volumes.FolderPages`), `ShowPage` decodes in the background to the area's device-pixel
+  size (`PageDecoder.cs`: WIC for jpg/png/gif/bmp/tif/webp, Magick.NET-Q8-x64 15.1.2 for AVIF/JXL/HEIC and as fallback), keeps
+  2 pages ahead in the reading direction and 1 behind, re-decodes after a resize. The seek bar is the page slider (`UpdateTime`/
+  `Seek` branch on `ReaderOpen`). Past the last page = next item, before page 1 = previous item on its last page. q closes to
+  home; i shows home over the page and back. Viewer commands are group `Viewer` (ids `view:*`) in the command table: a second
+  key layer (`Hotkeys.Map(viewer: true)`, `_viewerKeyMap`, checked first in `Lookup` while reading; the shortcuts window counts
+  clashes per layer). Video-only commands (seek, speed, audio, subtitles, picture, moments, skim) do nothing while reading
+  (`VideoOnly`). Reading record in library.json `Usage`: `LastPage` (personal mode + Resume only; opens there next time),
+  `MaxPage`, `Read` ranges ("1-11,14-15"), Seconds (max 2 min per page), Plays after 30 s, Opens, Finished = reached last page.
+  Measured (window 520x736 / fullscreen 1016x1439 target): JPEG 2400x3400 8-20 ms, PNG 12-16 ms, WebP (WIC) 36-93 ms,
+  JXL (Magick) ~165 ms, AVIF (Magick) ~350 ms per page; prefetch hides these at reading pace. Magick adds ~27.5 MB to the
+  app folder (native dll 25 MB). Env var `TIERP_READER_LOG=<file>` logs each decode. Archives show a "later update" note (slice 3).
+  Not yet: lazy mpv start for image-only launches (comes with opening images from Explorer, slice 11).
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comics (image folders) are not started;
+- Comic reader: slice 2 only (folders); archives, view modes, zoom and the rest of docs/image-viewer are not built yet;
   the plan is a separate thread.
 
 ## Backlog / ideas

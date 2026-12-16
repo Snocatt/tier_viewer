@@ -16,7 +16,7 @@ public partial class MainWindow
     {
         var elapsed = _watchClock.Elapsed.TotalSeconds;
         _watchClock.Restart();
-        if (_current == null) return;
+        if (_current == null || _current.IsVolume) return; // reading time is counted by the reader
         if (_watchItem != _current) { FlushWatch(); _watchItem = _current; }
         bool moving = Math.Abs(_timePos - _lastTickPos) > 0.001;
         _lastTickPos = _timePos;

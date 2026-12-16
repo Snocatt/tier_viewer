@@ -30,7 +30,7 @@ public partial class MainWindow
         ("_Audio", false, new[] { "@audiotracks", "audio:next", "loudnorm=Even out loudness", "mute=Mute", "volume:up", "volume:down" }),
         ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
         ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),
-        ("_View", false, new[] { "panel=Playlist panel", "detach=Playlist in its own window", "@panelshows", "-", "@groupby",
+        ("_View", false, new[] { "panel=Playlist panel", "detach=Playlist in its own window", "@panelshows", "-", "@groupby", "Saved views>", "@views", "<",
             "Columns>", "@columns", "<", "@sort", "Hidden groups>", "@hidden", "<", "-", "fullscreen=Fullscreen" }),
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
             "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
@@ -143,7 +143,11 @@ public partial class MainWindow
             case "quality": AddQualityItems(items); return;
             case "groupby":
                 items.Add(Item("Switch list view (tiers / folders / tags)", () => RunCommand("view"), key: "view"));
+                var groupBy = new MenuItem { Header = L.T("menu.Group by", "Group by") };
+                Playlist.AddGroupingItems(groupBy.Items);
+                items.Add(groupBy);
                 return;
+            case "views": Playlist.AddViewItems(items); return;
             case "panelshows":
                 var shows = new MenuItem { Header = "Panel shows" };
                 shows.Items.Add(Item("Playlist", () => Playlist.ShowInsight(false), !Playlist.InsightShown));

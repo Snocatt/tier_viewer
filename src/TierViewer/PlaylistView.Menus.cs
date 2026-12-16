@@ -147,16 +147,13 @@ public partial class PlaylistView
         menu.Items.Add(new Separator());
 
         var view = Sub("View", Glyph.List);
-        foreach (var tab in Tabs.Children.OfType<RadioButton>())
-        {
-            var t = tab;
-            var mi = MenuItem(t.Content?.ToString() ?? "", () => t.IsChecked = true);
-            mi.IsChecked = t.IsChecked == true;
-            view.Items.Add(mi);
-        }
+        AddGroupingItems(view.Items);
         view.Items.Add(new Separator());
         view.Items.Add(MenuItem("Next view", CycleView, null, KeyOf("view")));
         menu.Items.Add(view);
+        var saved = Sub(L.T("views.menu", "Saved views"), Glyph.List);
+        AddViewItems(saved.Items);
+        menu.Items.Add(saved);
 
         menu.Items.Add(SortMenu());
 

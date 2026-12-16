@@ -101,6 +101,7 @@
                                 <TextBlock VerticalAlignment="Center" FontSize="15" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold" />
                                     <Run Text="{Binding Count, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
+                                    <Run Text="{Binding Summary, Mode=OneWay}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                                 </TextBlock>
                             </DockPanel>
                         </Border>
@@ -175,13 +176,16 @@
                         Visibility="Collapsed" ToolTip="Show hidden groups again" Click="HiddenButton_Click" />
                 <TextBlock x:Name="HeaderText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="6,0" />
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" ToolTip="Group the list by tier, folder or tag (V)">
+                <StackPanel x:Name="Tabs" Orientation="Horizontal" ToolTip="Group the list by tier, folder, tag or any other column (V)">
                     <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tiers" Tag="tiers" IsChecked="True"
                                  Checked="Tab_Checked" />
                     <RadioButton x:Name="FoldersTab" Style="{StaticResource TabButton}" GroupName="View" Content="Folders" Tag="folders"
                                  Checked="Tab_Checked" />
                     <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tags" Tag="tags"
                                  Checked="Tab_Checked" />
+                    <!-- Any other groupable column (PlaylistView.Groups.cs): a click opens the list; the tab shows the chosen one. -->
+                    <RadioButton x:Name="MoreTab" Style="{StaticResource TabButton}" GroupName="View" Content="More ▾" Tag=""
+                                 Checked="Tab_Checked" PreviewMouseLeftButtonDown="MoreTab_PreviewMouseDown" />
                 </StackPanel>
             </DockPanel>
             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,-1,6,0" />

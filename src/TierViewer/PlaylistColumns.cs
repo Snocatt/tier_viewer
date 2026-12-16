@@ -70,6 +70,9 @@ public static class PlaylistColumns
         ["added"] = ("added", i => CentralDb.Current.AddedOf(i) is { } t ? (DateTime.Now - t).TotalDays : null, "days ago"),
         ["bitrate"] = ("mbps", i => Mbps(i), "Mbps"),
         ["resolution"] = ("res", i => Picture(i)?.Lines, "lines"),
+        ["eloedge"] = ("edge", i => EloEdge(i), null),
+        ["value"] = ("value", i => WatchPerGb(i), "h/GB"),
+        ["trend"] = ("trend", i => TrendMinutes(i) ?? 0, "min"),
     };
 
     static ColumnDef[] WithRules(ColumnDef[] cols) =>
@@ -118,7 +121,118 @@ public static class PlaylistColumns
         new("matches", "Matches", "arena", 58, false, i => Matches(i), i => Matches(i) is var n && n > 0 ? n.ToString() : "", true),
         new("tagcount", "Tag count", "tags", 64, false, i => i.Tags.Count, i => i.Tags.Count > 0 ? i.Tags.Count.ToString() : "", true),
         new("channel", "Channel", "online", 120, false, i => i.IsOnline ? i.Channel : null, i => i.Channel),
+
+        // Computed (slice 14): hidden by default.
+        new("eloedge", "Elo vs tier", "arena", 74, false, i => EloEdge(i), i => EloEdge(i) is { } d ? d.ToString("+0;-0;0") : "", true,
+            Tip: i => EloEdge(i) is { } d ? L.F("list.eloEdgeTip", "Elo {0:0}, its tier averages {1:0}. Above 0: better than its tier.",
+                                                U(i)!.Rating, U(i)!.Rating - d) : ""),
+        new("value", "Watch / GB", "watching", 76, false, i => WatchPerGb(i),
+            i => WatchPerGb(i) is { } v ? (v < 10 ? v.ToString("0.00") : v.ToString("0")) : "", true,
+            Tip: i => WatchPerGb(i) is { } v ? L.F("list.valueTip", "{0:0.##} hours watched per GB on disk", v) : ""),
+        new("trend", "Trend", "watching", 70, false, i => TrendMinutes(i), TrendText, true,
+            Tip: i => TrendMinutes(i) is { } m ? L.F("list.trendTip", "Last 30 days: {0:0} min · the 30 days before: {1:0} min", m, PrevMinutes(i)) : ""),
     });
+
+    // ---------------- computed columns (slice 14) ----------------
+    // Tier averages and the 60-day watch sums are made once per list rebuild (ResetComputed), not per cell.
+
+    static Dictionary<int, double>? _tierElo;
+    static (Dictionary<string, double> Last, Dictionary<string, double> Prev)? _trend;
+
+    /// <summary>Forget the cached tier averages and watch sums; the playlist calls this when it rebuilds.</summary>
+    public static void ResetComputed() { _tierElo = null; _trend = null; }
+
+    static Dictionary<int, double> TierElo() => _tierElo ??=
+        (Library?.Items ?? Enumerable.Empty<MediaItem>()).Select(i => (Item: i, Elo: U(i)?.Elo)).Where(x => x.Elo != null)
+            .GroupBy(x => x.Item.Stars ?? int.MinValue).ToDictionary(g => g.Key, g => g.Average(x => x.Elo!.Value));
+
+    /// <summary>The file's Elo minus its tier's average Elo; needs 3+ matches.</summary>
+    public static double? EloEdge(MediaItem i) =>
+        Matches(i) >= 3 && U(i)?.Elo is { } e && TierElo().TryGetValue(i.Stars ?? int.MinValue, out var avg) ? e - avg : null;
+
+    /// <summary>Hours watched per GB on disk (files only).</summary>
+    public static double? WatchPerGb(MediaItem i) =>
+        i.IsOnline || i.Size <= 0 ? null : (U(i)?.Seconds ?? 0) / 3600 / (i.Size / 1073741824.0);
+
+    static (Dictionary<string, double> Last, Dictionary<string, double> Prev) Trend()
+    {
+        if (_trend is { } t) return t;
+        var today = DateTime.Today;
+        var last = CentralDb.Current.WatchedSince(today.AddDays(-29));
+        var prev = CentralDb.Current.WatchedSince(today.AddDays(-59));
+        foreach (var (id, s) in last) prev[id] = prev.GetValueOrDefault(id) - s;
+        _trend = (last, prev);
+        return _trend.Value;
+    }
+
+    /// <summary>Minutes watched in the last 30 days; null = not watched in the last 60.</summary>
+    public static double? TrendMinutes(MediaItem i)
+    {
+        var (last, prev) = Trend();
+        var id = CentralDb.StatsId(i);
+        return last.TryGetValue(id, out var s) ? s / 60 : prev.ContainsKey(id) ? 0 : null;
+    }
+
+    static double PrevMinutes(MediaItem i) => Trend().Prev.GetValueOrDefault(CentralDb.StatsId(i)) / 60;
+
+    static string TrendText(MediaItem i)
+    {
+        if (TrendMinutes(i) is not { } now) return "";
+        double before = PrevMinutes(i);
+        string arrow = Math.Abs(now - before) < 1 ? "–" : now > before ? "↑" : "↓";
+        return $"{arrow} {now:0}m";
+    }
+
+    // ---------------- grouping by a column (slice 12) ----------------
+
+    /// <summary>One group an item falls in: value (made into the stable id), label shown, order (ordinal; "" none sorts last).</summary>
+    public readonly record struct GroupKey(string Value, string Label, string Order);
+
+    static GroupKey[] One(string value, string label, string order) => new[] { new GroupKey(value, label, order) };
+
+    static GroupKey[] Month(DateTime? local) => local is { } t
+        ? One(t.ToString("yyyy-MM"), t.ToString("MMMM yyyy", CultureInfo.InvariantCulture), (999999 - (t.Year * 100 + t.Month)).ToString("D6"))
+        : Array.Empty<GroupKey>();
+
+    /// <summary>Columns the list can be grouped by, besides tier / folder / tags (the three tabs). Tag category
+    /// columns group too (<see cref="Grouping"/>). Items with no value go to a "(none)" group.</summary>
+    static readonly Dictionary<string, Func<MediaItem, GroupKey[]>> GroupBy = new()
+    {
+        ["resolution"] = i => Picture(i)?.Lines is not { } l ? Array.Empty<GroupKey>()
+            : l >= 2000 ? One("4k", "4K", "1") : l >= 1400 ? One("1440", "1440p", "2") : l >= 1000 ? One("1080", "1080p", "3")
+            : l >= 700 ? One("720", "720p", "4") : One("lower", L.T("group.lower", "Lower"), "5"),
+        ["ext"] = i => Ext(i) is { Length: > 0 } e ? One(e, e.ToUpperInvariant(), e) : Array.Empty<GroupKey>(),
+        ["channel"] = i => i.IsOnline && i.Channel.Length > 0 ? One(i.Channel, i.Channel, i.Channel.ToLowerInvariant()) : Array.Empty<GroupKey>(),
+        ["added"] = i => Month(CentralDb.Current.AddedOf(i)),
+        ["created"] = i => i.IsOnline ? Array.Empty<GroupKey>() : Month(i.Created),
+        ["modified"] = i => Month(i.Modified),
+        ["tiersince"] = i => Month(LastChange(i)?.At.ToLocalTime()),
+        ["lastplayed"] = i => (U(i)?.LastPlayed is { } t ? (DateTime.Now - t).TotalDays : -1) switch
+        {
+            < 0 => One("never", L.T("group.never", "Never played"), "5"),
+            < 7 => One("week", L.T("group.week", "This week"), "1"),
+            < 30 => One("month", L.T("group.month", "This month"), "2"),
+            < 91 => One("3months", L.T("group.3months", "Last 3 months"), "3"),
+            _ => One("older", L.T("group.older", "Older"), "4"),
+        },
+    };
+
+    /// <summary>How to group by this column id; null = not groupable this way (tier, folder, tags are the tabs).</summary>
+    public static Func<MediaItem, GroupKey[]>? Grouping(string id)
+    {
+        if (GroupBy.TryGetValue(id, out var f)) return f;
+        if (!id.StartsWith(CategoryPrefix, StringComparison.Ordinal) || Get(id) is not { } col) return null;
+        string name = col.En;
+        return i => i.Tags.Where(t => string.Equals(TagStyle.CategoryOf(t)?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+                          .Select(t => new GroupKey(t, t, t.ToLowerInvariant())).ToArray();
+    }
+
+    /// <summary>The tab view a column stands for ("tiers", "folders", "tags"), else the column id when it can group.</summary>
+    public static string? GroupView(string id) => id switch
+    {
+        "tier" => "tiers", "folder" => "folders", "tags" => "tags",
+        _ => Grouping(id) != null ? id : null,
+    };
 
     // ---------------- values shared with the search words ----------------
 

@@ -139,7 +139,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   `BatchUndo`), tag ops, folder→tag candidates, old tier folders as a fallback tier (`FolderStars`). `Library.Folders.cs`: folder reorganizer (`PlanFolders`, `RunFolders`,
   `UndoFolders`, move logs). `FolderReorganizeWindow.cs`: its dialog.
 - `TagDb.cs`: .tags.json. `CentralDb.cs`: library.json. `Fingerprint.cs`. `Settings.cs`. `Config.cs` (tiers).
-- `PlaylistView.Selection.cs` (2026-12-16): Explorer-style drag box (Canvas `BoxLayer` over the list; plain / Ctrl / Shift drag, edge auto-scroll, Esc restores), rows found by index + measured heights; "N selected · min · size" in the header text. Column sort: header click (`SortBy`; numbers/dates start largest first), ▲▼ via `ColumnSort.Glyph` in the App.xaml header template. Plan for the rest: `docs/playlist-overhaul/SPEC.md` (slices 2-15).
+- `PlaylistView.Selection.cs` (2026-12-16): Explorer-style drag box (Canvas `BoxLayer` over the list; plain / Ctrl / Shift drag, edge auto-scroll, Esc restores), rows found by index + measured heights; "N selected · min · size" in the header text. Column sort: header click (`SortBy`; numbers/dates start largest first), ▲▼ via `ColumnSort.Glyph` in the App.xaml header template. Plan: `docs/playlist-overhaul/SPEC.md` (slices 0-15 done).
 - `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language
   (`WordMatches`: `a|b`, `-x`, `?`, `untagged`, `held`, `#tag`, rules such as
   `plays>=3 win<40 elo<1450 …`). Number rule words come from the column registry (`ColumnDef.Rule/Number/Unit`, table `RuleOf` in
@@ -148,6 +148,15 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   (✕ removes one, Clear, Save as collection); header right-click → "Filter by <col>…" (number popup or tick list, written back as
   words); "?" cheat sheet built from the registry; `#` suggests tags. Column chooser menu = one submenu per section with shown/all
   counts, ticks stay open. Sort key `o` (`PlaylistView.SortKey.cs`, command `sort`): numbered visible columns, same digit reverses.
+- Grouping, totals, computed columns, saved views (2026-12-16, slices 12-15, `PlaylistView.Groups.cs`): a fourth tab "More ▾" groups by any
+  column with `PlaylistColumns.Grouping` (resolution, type, channel, added/created/modified/tier-since month, last played bucket, each tag
+  category); ids `<colId>:<value>`, changing it drops scope/hidden ids of the old one; v still cycles the three tabs; header right-click
+  "Group by this column". Group headers show total time · size · avg Elo · avg finish % of the rows shown (`Row.Summary`); HeaderText tooltip
+  = totals of the filtered list. Computed columns (hidden by default): Elo vs tier (`edge`, 3+ matches), Watch / GB (`value`), Trend
+  (`trend` = last-30-day minutes, arrow vs the 30 before); tier averages and Daily sums cached per rebuild (`ResetComputed`). Rule numbers
+  may be negative now (`edge<-50`). Saved views = `Settings.Views` (columns, widths, sort, grouping, filter), listed under the collections
+  in w (numbers continue), View › Saved views, "+" menu "Save this view…"; `Settings.DefaultView` = layout before the first view
+  ("Back to my default view"); starter views Clean-up / Arena / Catalogue offered once (`StarterViewsOffered`).
 - Windows:
   - Tournaments and stats: `TournamentWindow` / `Tournament` (setup + bracket), `StatsWindow`, `DashboardWindow`.
   - Tags: `TagManagerWindow`, `TagBox` (autocomplete + `TagStyle`), `FolderTagsWindow`.

@@ -19,6 +19,12 @@ public sealed class Settings
     public double SeekStepHuge { get; set; } = 300;
     /// <summary>Filters saved from the Filters menu: name and search text.</summary>
     public List<SavedFilter> Filters { get; set; } = new();
+    /// <summary>Saved views (whole list layouts: columns, sort, grouping, filter). Collections (Filters) stay filter-only.</summary>
+    public List<SavedView> Views { get; set; } = new();
+    /// <summary>The layout from before the first view was applied ("Back to my default view"); null = none applied.</summary>
+    public SavedView? DefaultView { get; set; }
+    /// <summary>The three starter views were added or declined.</summary>
+    public bool StarterViewsOffered { get; set; }
     /// <summary>Tag colours (lowercase tag -> #RRGGBB) and categories (lowercase tag -> category).</summary>
     public Dictionary<string, string> TagColors { get; set; } = new();
     public Dictionary<string, string> TagCategories { get; set; } = new();
@@ -177,6 +183,17 @@ public sealed class Settings
     public sealed record WindowBounds(int Left, int Top, int Width, int Height, bool Maximized);
     public sealed record Position(string Key, double Seconds);
     public sealed record SavedFilter(string Name, string Query);
+    public sealed class SavedView
+    {
+        public string Name { get; set; } = "";
+        public List<string> Columns { get; set; } = new();
+        public Dictionary<string, double> Widths { get; set; } = new();
+        public string SortKey { get; set; } = "number";
+        public bool SortDescending { get; set; }
+        /// <summary>"tiers", "folders", "tags" or a groupable column id.</summary>
+        public string Group { get; set; } = "tiers";
+        public string Filter { get; set; } = "";
+    }
     /// <summary>An added tier: its folder on disk ("6_E", fixed once made) and its display name.</summary>
     public sealed record ExtraTier(string Folder, string Name);
 

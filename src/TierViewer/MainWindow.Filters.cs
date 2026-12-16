@@ -156,6 +156,10 @@ public partial class MainWindow
         var all = new MenuItem { Header = "_0 All files (no collection)", IsEnabled = current != "" };
         all.Click += (_, _) => Playlist.FilterText = "";
         menu.Items.Add(all);
+        // Saved views (whole layouts) in a second section; their numbers go on after the collections (slice 15).
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = L.T("views.heading", "Views"), IsEnabled = false });
+        Playlist.AddViewItems(menu.Items, n + 1);
         menu.IsOpen = true;
     }
 

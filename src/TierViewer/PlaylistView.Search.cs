@@ -24,7 +24,7 @@ public partial class PlaylistView
     /// <summary>word, operator, number. Longest words first so "win" is not read as "w".</summary>
     public static readonly System.Text.RegularExpressions.Regex RuleRx =
         new("^(" + string.Join("|", Rules.Keys.OrderByDescending(k => k.Length).Select(System.Text.RegularExpressions.Regex.Escape))
-            + @")(<=|>=|<|>|=)(\d+(?:\.\d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            + @")(<=|>=|<|>|=)(-?\d+(?:\.\d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static bool WordMatches(MediaItem item, string word)
     {

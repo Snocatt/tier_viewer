@@ -129,6 +129,8 @@ public partial class PlaylistView
             if (CanFilter(clickedDef))
                 items.Add(Menus.Item(L.F("list.filterByMenu", "Filter by {0}…", clickedDef.Header),
                     () => FilterByColumn(clickedDef, anchor ?? List)));
+            if (PlaylistColumns.GroupView(clickedId) is { } groupView)
+                items.Add(Menus.Item(L.T("list.groupByColumn", "Group by this column"), () => GroupByColumn(clickedId), groupView == _view));
             if (clickedId != "name")
                 items.Add(Menus.Item(L.F("list.hideColumn", "Hide {0}", clickedDef.Header), () => ToggleColumn(clickedId)));
             items.Add(new Separator());
@@ -160,6 +162,8 @@ public partial class PlaylistView
         items.Add(Menus.Item(L.T("list.sizeAllColumns", "Size all columns to fit"), () => { foreach (var c in Grid.Columns) SizeToFit(c); }));
         items.Add(Menus.Item(L.T("list.resetColumns", "Reset columns"), ResetColumns));
         items.Add(Menus.Item(L.T("list.moreColumns", "More columns…"), MoreColumns));
+        items.Add(new Separator());
+        items.Add(Menus.Item(L.T("views.save", "Save this view…"), SaveViewAs));
     }
 
 
@@ -211,8 +215,9 @@ public partial class PlaylistView
     /// <summary>View, sort, folded groups and columns as they were at the last close.</summary>
     public void LoadState(Settings.PlaylistState s)
     {
-        if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
-        PlaylistColumns.Migrate(s);
+        PlaylistColumns.Migrate(s); // also reads the tag categories, which "More" groupings may name
+        if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => t != MoreTab && (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
+        else GroupByColumn(s.View);
         EnsureColumns();
         _sortKey = s.SortKey;
         _sortDescending = s.SortDescending;

@@ -17,6 +17,8 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public string? GroupId { get; init; }
     public string Label { get; init; } = "";
     public string Count { get; init; } = "";
+    /// <summary>Totals after the count on a group header: " · 31 h · 212 GB · Elo 1584 · finish 71 %".</summary>
+    public string Summary { get; init; } = "";
     public bool Folded { get; init; }
     public bool Scoped { get; init; }
     public bool Dim { get; init; }
@@ -76,6 +78,7 @@ public partial class PlaylistView : UserControl
     {
         InitializeComponent();
         BuildColumns();
+        MoreTab.Content = L.T("list.tabMore", "More") + " ▾";
         ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items, (ColumnMenu.PlacementTarget as GridViewColumnHeader)?.Column, ColumnMenu.PlacementTarget); };
     }
 
@@ -106,7 +109,8 @@ public partial class PlaylistView : UserControl
 
     public void CycleView()
     {
-        var tabs = Tabs.Children.OfType<RadioButton>().ToList();
+        // v cycles the three tabs only; from a "More" grouping it goes back to Tiers.
+        var tabs = Tabs.Children.OfType<RadioButton>().Where(t => t != MoreTab).ToList();
         int i = tabs.FindIndex(t => t.IsChecked == true);
         tabs[(i + 1) % tabs.Count].IsChecked = true;
     }
@@ -162,6 +166,7 @@ public partial class PlaylistView : UserControl
 
     List<Group> MakeGroups()
     {
+        PlaylistColumns.ResetComputed();
         var items = SortedItems().ToList();
         var groups = new List<Group>();
         if (_library == null) return groups;
@@ -192,6 +197,7 @@ public partial class PlaylistView : UserControl
                 break;
 
             default:
+                if (Generic is { } by) { groups.AddRange(GenericGroups(items, by)); break; }
                 foreach (var tier in Config.Tiers)
                 {
                     var list = items.Where(i => i.Stars == tier.Stars).ToList();
@@ -203,6 +209,33 @@ public partial class PlaylistView : UserControl
                 break;
         }
         return groups;
+    }
+
+    /// <summary>The "More" grouping (a column such as resolution or a tag category); null in the three tab views.</summary>
+    Func<MediaItem, PlaylistColumns.GroupKey[]>? Generic =>
+        _view is "tiers" or "folders" or "tags" ? null : PlaylistColumns.Grouping(_view);
+
+    /// <summary>Group ids of the "More" grouping: <c>&lt;column id&gt;:&lt;value&gt;</c>; "" value = no value.</summary>
+    IEnumerable<string> GenericIds(MediaItem item, Func<MediaItem, PlaylistColumns.GroupKey[]> by) =>
+        by(item) is { Length: > 0 } keys ? keys.Select(k => _view + ":" + TagDb.AsciiLower(k.Value)).Distinct() : new[] { _view + ":" };
+
+    List<Group> GenericGroups(List<MediaItem> items, Func<MediaItem, PlaylistColumns.GroupKey[]> by)
+    {
+        var map = new Dictionary<string, (Group G, string Order)>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            var keys = by(item);
+            if (keys.Length == 0)
+                keys = new[] { new PlaylistColumns.GroupKey("", L.T("list.groupNone", "(none)"), "\uffff") };
+            foreach (var k in keys)
+            {
+                var id = _view + ":" + TagDb.AsciiLower(k.Value);
+                if (!map.TryGetValue(id, out var g)) map[id] = g = (new Group(id, k.Label, new()), k.Order);
+                if (g.G.Items.Count == 0 || g.G.Items[^1] != item) g.G.Items.Add(item);
+            }
+        }
+        return map.Values.OrderBy(x => x.Order, StringComparer.Ordinal).ThenBy(x => x.G.Label, StringComparer.CurrentCultureIgnoreCase)
+                  .Select(x => x.G).ToList();
     }
 
     /// <summary>Group id and label of a tier group (null = unrated), e.g. ("tier:5", "S-Tier").</summary>
@@ -220,6 +253,7 @@ public partial class PlaylistView : UserControl
         if (_library != null) yield return FolderId(_library.RelativeFolder(item));
         if (item.Tags.Count == 0) yield return "tag:";
         foreach (var t in item.Tags) yield return TagId(t);
+        if (Generic is { } by) foreach (var id in GenericIds(item, by)) yield return id;
     }
 
     bool IsHidden(MediaItem item)
@@ -227,6 +261,7 @@ public partial class PlaylistView : UserControl
         if (Hidden.Count == 0) return false;
         if (Hidden.ContainsKey(item.Stars is { } s ? $"tier:{s}" : "tier:?")) return true;
         if (_library != null && Hidden.ContainsKey(FolderId(_library.RelativeFolder(item)))) return true;
+        if (Generic is { } by && GenericIds(item, by).All(Hidden.ContainsKey)) return true;
         if (item.Tags.Count == 0) return Hidden.ContainsKey("tag:");
         return item.Tags.All(t => Hidden.ContainsKey(TagId(t)));
     }
@@ -288,6 +323,7 @@ public partial class PlaylistView : UserControl
             if (shown.Count == 0) continue; // the search leaves nothing in this group
             bool folded = _folded.Contains(g.Id);
             rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = $"({shown.Count} {(shown.Count == 1 ? "video" : "videos")})",
+                               Summary = Summary(shown, " · "),
                                Folded = folded, Scoped = Scope.ContainsKey(g.Id), IsTier = g.IsTier, Stars = g.Stars });
             if (folded) continue;
             foreach (var item in shown)
@@ -312,6 +348,8 @@ public partial class PlaylistView : UserControl
         int matching = _filter.Length == 0 ? count : Shown.Count(Matches);
         _countText = count == 0 ? "" : _filter.Length == 0 ? L.F("list.count", "{0} items", count) : L.F("list.matching", "{0} of {1}", matching, count);
         UpdateHeaderText();
+        HeaderText.ToolTip = Summary(Shown.Where(Matches).ToList(), "") is { Length: > 0 } total
+            ? L.F("list.totalsTip", "Shown: {0}", total) : null;
         HiddenButton.Content = $"Hidden ({Hidden.Count})";
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildTierChips();
@@ -391,7 +429,7 @@ public partial class PlaylistView : UserControl
         for (int i = 0; i < a.Count; i++)
         {
             Row x = a[i], y = b[i];
-            if (x.Item != y.Item || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Folded != y.Folded
+            if (x.Item != y.Item || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Summary != y.Summary || x.Folded != y.Folded
                 || x.Scoped != y.Scoped || x.Dim != y.Dim || x.IsTier != y.IsTier || x.Stars != y.Stars) return false;
         }
         return true;
@@ -681,11 +719,7 @@ public partial class PlaylistView : UserControl
         InsightModeChanged?.Invoke(on);
     }
 
-    void Tab_Checked(object sender, RoutedEventArgs e)
-    {
-        _view = (sender as RadioButton)?.Tag as string ?? "tiers";
-        if (IsLoaded) Rebuild();
-    }
+    void Tab_Checked(object sender, RoutedEventArgs e) => SetView((sender as RadioButton)?.Tag as string is { Length: > 0 } v ? v : "tiers");
 
     void DetachButton_Click(object sender, RoutedEventArgs e) => DetachToggleRequested?.Invoke();
 }

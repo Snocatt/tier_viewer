@@ -61,7 +61,12 @@ public partial class PlaylistView
 
     void ColumnsButton_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = ColumnsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        // The menu inherits font from its placement target; the "+" button uses the icon font, so take the list's text font.
+        var menu = new ContextMenu
+        {
+            PlacementTarget = ColumnsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            FontFamily = List.FontFamily, FontSize = List.FontSize,
+        };
         AddColumnItems(menu.Items);
         menu.IsOpen = true;
     }

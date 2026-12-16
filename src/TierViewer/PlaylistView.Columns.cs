@@ -119,20 +119,40 @@ public partial class PlaylistView
     /// Ticks per section (Name is always shown), then sizing, reset and More columns. Used by the header right-click,
     /// the "+" button and View › Columns. <paramref name="clicked"/>: the header that was right-clicked, if any.
     /// </summary>
-    public void AddColumnItems(ItemCollection items, GridViewColumn? clicked = null)
+    public void AddColumnItems(ItemCollection items, GridViewColumn? clicked = null, UIElement? anchor = null)
     {
         SyncCategoryColumns();
         var visible = VisibleColumns;
+        // Right-clicked header: filter by it, hide it.
+        if (clicked != null && IdOf(clicked) is { } clickedId && PlaylistColumns.Get(clickedId) is { } clickedDef)
+        {
+            if (CanFilter(clickedDef))
+                items.Add(Menus.Item(L.F("list.filterByMenu", "Filter by {0}…", clickedDef.Header),
+                    () => FilterByColumn(clickedDef, anchor ?? List)));
+            if (clickedId != "name")
+                items.Add(Menus.Item(L.F("list.hideColumn", "Hide {0}", clickedDef.Header), () => ToggleColumn(clickedId)));
+            items.Add(new Separator());
+        }
+        // One submenu per section (with "shown / all") keeps the menu short however many columns exist (2026-12-16).
+        // Ticks stay open on click so several columns can be switched in one go.
         foreach (var (group, en) in PlaylistColumns.Groups)
         {
             var defs = PlaylistColumns.All.Where(d => d.Group == group).ToList();
             if (defs.Count == 0) continue;
-            items.Add(SectionTitle(L.T("colgroup." + group, en)));
+            string title = L.T("colgroup." + group, en);
+            var sub = new MenuItem();
+            void Count() => sub.Header = $"{title}   ({defs.Count(d => VisibleColumns.Contains(d.Id))}/{defs.Count})";
+            Count();
             foreach (var def in defs)
             {
                 var id = def.Id;
-                items.Add(Menus.Item(def.Header, () => ToggleColumn(id), visible.Contains(id), enabled: id != "name"));
+                MenuItem mi = null!;
+                mi = Menus.Item(def.Header, () => { ToggleColumn(id); mi.IsChecked = VisibleColumns.Contains(id); Count(); },
+                    visible.Contains(id), enabled: id != "name");
+                mi.StaysOpenOnClick = true;
+                sub.Items.Add(mi);
             }
+            items.Add(sub);
         }
         items.Add(new Separator());
         if (clicked != null && IdOf(clicked) != null)
@@ -142,11 +162,6 @@ public partial class PlaylistView
         items.Add(Menus.Item(L.T("list.moreColumns", "More columns…"), MoreColumns));
     }
 
-    static MenuItem SectionTitle(string text) => new()
-    {
-        Header = new TextBlock { Text = text.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Ui.MutedBrush },
-        IsHitTestVisible = false, Focusable = false,
-    };
 
     void ToggleColumn(string id)
     {

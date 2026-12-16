@@ -10,9 +10,21 @@ namespace TierViewer;
 public partial class PlaylistView
 {
 
-    static readonly System.Text.RegularExpressions.Regex RuleRx =
-        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size|up|down|tierdays|opens|matches|tags|created|added|mbps|res)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// <summary>Number rule words: one per registry column that has a <see cref="ColumnDef.Rule"/>, plus up/down
+    /// (days since the last promotion / demotion), which have no column of their own.</summary>
+    public static readonly IReadOnlyDictionary<string, Func<MediaItem, double?>> Rules =
+        PlaylistColumns.All.Where(c => c.Rule != null && c.Number != null)
+            .ToDictionary(c => c.Rule!, c => c.Number!, StringComparer.OrdinalIgnoreCase)
+            .Concat(new Dictionary<string, Func<MediaItem, double?>>
+            {
+                ["up"] = i => TierDays(i, "up"),
+                ["down"] = i => TierDays(i, "down"),
+            }).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>word, operator, number. Longest words first so "win" is not read as "w".</summary>
+    public static readonly System.Text.RegularExpressions.Regex RuleRx =
+        new("^(" + string.Join("|", Rules.Keys.OrderByDescending(k => k.Length).Select(System.Text.RegularExpressions.Regex.Escape))
+            + @")(<=|>=|<|>|=)(\d+(?:\.\d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static bool WordMatches(MediaItem item, string word)
     {
@@ -39,7 +51,7 @@ public partial class PlaylistView
         if (RuleRx.Match(word) is { Success: true } m)
         {
             double value = double.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture);
-            if (RuleValue(item, m.Groups[1].Value.ToLowerInvariant()) is not { } v) return false;
+            if (Rules[m.Groups[1].Value](item) is not { } v) return false;
             return m.Groups[2].Value switch
             {
                 "<" => v < value, ">" => v > value, "<=" => v <= value, ">=" => v >= value, _ => Math.Abs(v - value) < 0.5,
@@ -52,39 +64,9 @@ public partial class PlaylistView
         return TextHit(item, word);
     }
 
-    /// <summary>A number for a rule word; null when it doesn't apply (win rate without matches, finish without opens).</summary>
-    static double? RuleValue(MediaItem item, string what)
-    {
-        var u = CentralDb.Current.UsageOf(item);
-        return what switch
-        {
-            "plays" => u?.Plays ?? 0,
-            "watched" => (u?.Seconds ?? 0) / 60,
-            "marks" => CentralDb.Current.MomentsOf(item).Count,
-            "w" => u?.Wins ?? 0,
-            "l" => u?.Losses ?? 0,
-            "win" => WinRate(item),
-            "elo" => u?.Rating ?? 1500,
-            "skips" => u?.Skips ?? 0,
-            "finish" => u?.FinishRate,
-            "days" => u?.LastPlayed is { } last ? (DateTime.Now - last).TotalDays : 100000,
-            "len" => item.Duration?.TotalMinutes,
-            "size" => item.Size / 1048576.0,
-            "up" or "down" or "tierdays" => TierDays(item, what),
-            "opens" => u?.Opens ?? 0,
-            "matches" => PlaylistColumns.Matches(item),
-            "tags" => item.Tags.Count,
-            "created" => item.IsOnline ? null : (DateTime.Now - item.Created).TotalDays,
-            "added" => CentralDb.Current.AddedOf(item) is { } t ? (DateTime.Now - t).TotalDays : null,
-            "mbps" => PlaylistColumns.Mbps(item),
-            "res" => PlaylistColumns.Picture(item)?.Lines,
-            _ => null,
-        };
-    }
-
     /// <summary>Days since the last promotion (up), demotion (down) or since the file got its current tier (tierdays);
     /// null when the tier history has no such change.</summary>
-    static double? TierDays(MediaItem item, string what)
+    internal static double? TierDays(MediaItem item, string what)
     {
         static int Rank(string? folder) => Config.StarsOf(folder) ?? int.MinValue;
         var list = CentralDb.Current.TierHistoryOf(item);

@@ -142,7 +142,12 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
 - `PlaylistView.Selection.cs` (2026-12-16): Explorer-style drag box (Canvas `BoxLayer` over the list; plain / Ctrl / Shift drag, edge auto-scroll, Esc restores), rows found by index + measured heights; "N selected · min · size" in the header text. Column sort: header click (`SortBy`; numbers/dates start largest first), ▲▼ via `ColumnSort.Glyph` in the App.xaml header template. Plan for the rest: `docs/playlist-overhaul/SPEC.md` (slices 2-15).
 - `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language
   (`WordMatches`: `a|b`, `-x`, `?`, `untagged`, `held`, `#tag`, rules such as
-  `plays>=3 win<40 elo<1450 skips>=2 finish<30 days>30 len/size/marks/w/l`).
+  `plays>=3 win<40 elo<1450 …`). Number rule words come from the column registry (`ColumnDef.Rule/Number/Unit`, table `RuleOf` in
+  `PlaylistColumns.cs`; `up`/`down` added in `PlaylistView.Rules`): a new number column gets its word there.
+- Filters UI (2026-12-16, `PlaylistView.Filters.cs`, `PlaylistView.FilterPopups.cs`): chips under the search box mirror its words
+  (✕ removes one, Clear, Save as collection); header right-click → "Filter by <col>…" (number popup or tick list, written back as
+  words); "?" cheat sheet built from the registry; `#` suggests tags. Column chooser menu = one submenu per section with shown/all
+  counts, ticks stay open. Sort key `o` (`PlaylistView.SortKey.cs`, command `sort`): numbered visible columns, same digit reverses.
 - Windows:
   - Tournaments and stats: `TournamentWindow` / `Tournament` (setup + bracket), `StatsWindow`, `DashboardWindow`.
   - Tags: `TagManagerWindow`, `TagBox` (autocomplete + `TagStyle`), `FolderTagsWindow`.

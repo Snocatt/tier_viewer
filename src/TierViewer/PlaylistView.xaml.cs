@@ -76,7 +76,7 @@ public partial class PlaylistView : UserControl
     {
         InitializeComponent();
         BuildColumns();
-        ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items, (ColumnMenu.PlacementTarget as GridViewColumnHeader)?.Column); };
+        ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items, (ColumnMenu.PlacementTarget as GridViewColumnHeader)?.Column, ColumnMenu.PlacementTarget); };
     }
 
     public bool IsDetached
@@ -642,12 +642,15 @@ public partial class PlaylistView : UserControl
     {
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         _filter = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        BuildFilterChips();
+        UpdateTagSuggestions();
         Rebuild();
         SelectionRulesChanged?.Invoke();
     }
 
     void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (TagSuggestionKey(e.Key)) { e.Handled = true; return; }
         if (e.Key == Key.Escape) SearchBox.Clear();
         if (e.Key is Key.Escape or Key.Enter or Key.Down)
         {

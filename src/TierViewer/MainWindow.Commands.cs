@@ -104,6 +104,7 @@ public partial class MainWindow
         ItemCmd("hold", "Move to the hold folder", Groups.Organize, Ks(), (w, i) => w.RunOnMany(new[] { i }, "hold")),
         ItemCmd("unhold", "Return from the hold folder", Groups.Organize, Ks(), (w, i) => w.RunOnMany(new[] { i }, "unhold")),
         Cmd("view", "Switch list view (tiers / folders / tags)", Groups.View, Ks("v"), w => w.Playlist.CycleView()),
+        Cmd("sort", "Sort the list by a column…", Groups.View, Ks("o"), w => w.Playlist.ShowSortMenu()),
         Cmd("search", "Search the list", Groups.Edit, Ks("/"), w => w.Playlist.FocusSearch()),
         Cmd("selectall", "Select everything in the list", Groups.Edit, Ks("Ctrl+a"), w => w.Playlist.SelectAll()),
         Cmd("filters", "Filters and clean-up…", Groups.Organize, Ks("F"), w => w.Playlist.OpenFilterMenu()),

@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;
+        Playlist.SaveFilterRequested += SaveCollection;
         Playlist.OpenMenuRequested += AddOpenItems;
         Playlist.ItemCommand += (items, cmd) =>
         {

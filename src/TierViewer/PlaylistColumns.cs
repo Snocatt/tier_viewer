@@ -27,6 +27,13 @@ public sealed record ColumnDef(
     string? Template = null,
     Func<MediaItem, string>? Tip = null)
 {
+    /// <summary>Search word for number rules such as <c>plays&gt;=3</c>; null = not filterable by a rule.</summary>
+    public string? Rule { get; init; }
+    /// <summary>The value a rule compares; null = the rule doesn't apply to this item.</summary>
+    public Func<MediaItem, double?>? Number { get; init; }
+    /// <summary>Unit of the rule value for the help text ("min", "MB", "days ago"…), English.</summary>
+    public string? Unit { get; init; }
+
     /// <summary>Header text, through the string system (tag category columns show the category as the user wrote it).</summary>
     public string Header => Id.StartsWith(PlaylistColumns.CategoryPrefix, StringComparison.Ordinal) ? En : L.T("col." + Id, En);
 }
@@ -40,7 +47,35 @@ public static class PlaylistColumns
     /// <summary>The open library (for the Folder column and the folder: search word); set by the playlist.</summary>
     public static Library? Library { get; set; }
 
-    static readonly ColumnDef[] Fixed =
+    /// <summary>Number rule words per column id: word, value, unit. Every number/date column gets one here.</summary>
+    static readonly Dictionary<string, (string Word, Func<MediaItem, double?> Value, string? Unit)> RuleOf = new()
+    {
+        ["plays"] = ("plays", i => U(i)?.Plays ?? 0, null),
+        ["watched"] = ("watched", i => (U(i)?.Seconds ?? 0) / 60, "min"),
+        ["marks"] = ("marks", i => CentralDb.Current.MomentsOf(i).Count, null),
+        ["wins"] = ("w", i => U(i)?.Wins ?? 0, null),
+        ["losses"] = ("l", i => U(i)?.Losses ?? 0, null),
+        ["winrate"] = ("win", i => PlaylistView.WinRate(i), "%"),
+        ["elo"] = ("elo", i => U(i)?.Rating ?? 1500, null),
+        ["skips"] = ("skips", i => U(i)?.Skips ?? 0, null),
+        ["finish"] = ("finish", i => U(i)?.FinishRate, "%"),
+        ["lastplayed"] = ("days", i => U(i)?.LastPlayed is { } last ? (DateTime.Now - last).TotalDays : 100000, "days ago"),
+        ["time"] = ("len", i => i.Duration?.TotalMinutes, "min"),
+        ["size"] = ("size", i => i.Size / 1048576.0, "MB"),
+        ["tiersince"] = ("tierdays", i => PlaylistView.TierDays(i, "tierdays"), "days"),
+        ["opens"] = ("opens", i => U(i)?.Opens ?? 0, null),
+        ["matches"] = ("matches", i => Matches(i), null),
+        ["tagcount"] = ("tags", i => i.Tags.Count, null),
+        ["created"] = ("created", i => i.IsOnline ? null : (DateTime.Now - i.Created).TotalDays, "days ago"),
+        ["added"] = ("added", i => CentralDb.Current.AddedOf(i) is { } t ? (DateTime.Now - t).TotalDays : null, "days ago"),
+        ["bitrate"] = ("mbps", i => Mbps(i), "Mbps"),
+        ["resolution"] = ("res", i => Picture(i)?.Lines, "lines"),
+    };
+
+    static ColumnDef[] WithRules(ColumnDef[] cols) =>
+        cols.Select(c => RuleOf.TryGetValue(c.Id, out var r) ? c with { Rule = r.Word, Number = r.Value, Unit = r.Unit } : c).ToArray();
+
+    static readonly ColumnDef[] Fixed = WithRules(new ColumnDef[]
     {
         new("number", "#", "file", 52, true, i => i.Number, i => i.Number.ToString("00"), Template: "NumberCell"),
         new("tier", "Rating", "rating", 64, true, i => -(i.Stars ?? Config.UnratedRank), i => i.RatingText, Template: "TierCell"),
@@ -83,7 +118,7 @@ public static class PlaylistColumns
         new("matches", "Matches", "arena", 58, false, i => Matches(i), i => Matches(i) is var n && n > 0 ? n.ToString() : "", true),
         new("tagcount", "Tag count", "tags", 64, false, i => i.Tags.Count, i => i.Tags.Count > 0 ? i.Tags.Count.ToString() : "", true),
         new("channel", "Channel", "online", 120, false, i => i.IsOnline ? i.Channel : null, i => i.Channel),
-    };
+    });
 
     // ---------------- values shared with the search words ----------------
 

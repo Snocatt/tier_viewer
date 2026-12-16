@@ -420,6 +420,22 @@ public sealed class CentralDb
     }
 
 
+    // ---------------- comic reader views ----------------
+
+    /// <summary>Comic reader view settings (<see cref="ReaderPrefs"/> text): by volume (same id as <see cref="Stats"/>)
+    /// and by series ("series:" + the series folder's full path, lowercase).</summary>
+    public Dictionary<string, string> ReaderViews { get; set; } = new(StringComparer.Ordinal);
+
+    public string? ReaderViewOf(MediaItem item) => ReaderViews.GetValueOrDefault(StatsId(item));
+    public string? SeriesViewOf(string folder) => ReaderViews.GetValueOrDefault("series:" + folder.ToLowerInvariant());
+
+    public void SetReaderView(MediaItem item, string? series, ReaderPrefs volume, ReaderPrefs forSeries)
+    {
+        ReaderViews[StatsId(item)] = volume.ToString();
+        if (series != null) ReaderViews["series:" + series.ToLowerInvariant()] = forSeries.ToString();
+        _dirty = true;
+    }
+
     // ---------------- date added, picture size ----------------
 
     /// <summary>When a file first appeared in any library (UTC), by the same id as <see cref="Stats"/>.

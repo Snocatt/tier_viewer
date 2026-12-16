@@ -481,6 +481,22 @@ Done and verified in the app unless marked otherwise:
   7z with encrypted headers, ZipCrypto zip, wrong password, password reuse. RAR: only opening/listing was tested (no RAR
   with images on the PC and no way to make one; WinRAR isn't installed). Test archives were made with Bandizip's `bz.exe`.
 
+- **Slice 4, view modes (2026-12-16)**: `ReaderModes.cs` (`ReaderLayout` Single/Spread/Strip, `ReaderFit` Whole/Width/Height/
+  Original, `ReaderPrefs` text "layout=spread;fit=width;dir=rtl;shift=1", `ReaderLayouts.Spreads`), `ReaderView.cs` now a hidden-bar
+  ScrollViewer with 1-2 Images (paged) or one Image per page (vertical scroll, pictures only near the screen), smooth scrolling.
+  Keys (viewer layer): d 1 page → 2 pages → vertical scroll, Shift+D move pairs by one (cover pairs; after a wide page the next
+  page stands alone), y direction, a / A fit (vertical scroll: limited width ↔ window width), ↑↓ scroll then turn, Space/Num0 and
+  Shift+Space/Num. one screen then turn, → ← PgDn PgUp whole page (vertical scroll: top of next/this page). Clicks follow the reading
+  direction; arrows don't. Spreads: cover alone, wide pages (w > h) alone; page sizes are read from headers (`PageDecoder.Measure`,
+  `ArchiveBook.ReadHead` 256 KB) for the first 6 pages before showing, the rest in the background. Opens in vertical scroll when most
+  measured pages are ≥ 2:1 tall. RTL from ComicInfo.xml `Manga=YesAndRightToLeft` (folder file or archive entry; not solid 7z) or
+  tags japanese / language:japanese. Memory: volume (CentralDb `ReaderViews` by stats id) → series = parent folder unless it is
+  the library root ("series:<path>") → detected → global `Settings.ReaderView` (last book choice; vertical scroll changes never
+  touch it) → 1 page, fit page, LTR. Settings `ReaderEnlarge` (View › Comic reader › Enlarge small pages, no key) and
+  `ReaderStripWidth` (800 DIP, no UI yet). Mode line shows bottom-left for 2.5 s. Note: viewer keys a, d, D, y shadow quick tags
+  a/d, Dashboard and audio while reading (spec). Not yet: zoom/pan (slice 5), auto-scroll (slideshow, slice 11), series view in a
+  real series tree (slice 7 may change the series key), split drawing of >16k px strips.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

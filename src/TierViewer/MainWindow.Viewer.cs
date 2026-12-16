@@ -1,15 +1,18 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace TierViewer;
 
 /// <summary>
-/// The comic reader in the main window (docs/image-viewer, slice 2): a volume opens in place of the video, one page
-/// at a time. Pages are decoded in the background to the screen size, 2 ahead in the reading direction and 1 behind.
-/// The seek bar becomes the page slider. Viewer keys (group Viewer) win while the reader is open; video-only keys
-/// do nothing there. Reading time, pages read and the last page go to library.json like watch time.
+/// The comic reader in the main window (docs/image-viewer, slices 2 and 4): a volume opens in place of the video.
+/// Pages show one at a time, two side by side (spreads: the cover and wide pages stand alone, Shift+D moves the
+/// pairs by one), or joined top to bottom (vertical scroll, chosen by itself when most pages are tall strips).
+/// Reading direction (right to left flips spreads and clicks), fit mode and layout are kept per volume, then per
+/// series (parent folder), then as the global default. Pages are decoded in the background to the size they are
+/// shown at. The seek bar becomes the page slider. Viewer keys (group Viewer) win while the reader is open.
 /// </summary>
 public partial class MainWindow
 {
@@ -17,17 +20,31 @@ public partial class MainWindow
     MediaItem? _readItem;
     List<string> _pages = new();             // file paths (folder) or entry names (archive)
     ArchiveBook? _book;                       // the open archive, while reading one
-    int _page, _readDir = +1;
+    int _page, _readDir = +1;                 // _page: the first page shown (spreads: the spread's first page)
     bool _openAtEnd;                          // the previous volume opens on its last page (going back from page 1)
     readonly Dictionary<int, Task<BitmapSource?>> _pageCache = new();
-    (int W, int H) _decodeSize;
+    (int W, int H) _decodeBox;
+    (int W, int H)[] _sizes = Array.Empty<(int, int)>(); // page sizes in pixels, (0, 0) until known
+    int _readGeneration;                      // which volume a background job belongs to
+    ReaderPrefs _view = new(), _volumeView = new();
+    string? _series;                          // the series folder of the open volume (null: none)
+    (int First, int Count) _shownSpread = (-1, 0);
+    readonly HashSet<int> _stripLoaded = new();
     // Reading time: counted per page, at most 2 minutes on one page (left open, walked away).
     DateTime _pageSince;
     double _readSeconds;
     bool _readPlayCounted, _readReachedEnd;
     DispatcherTimer? _resizeTimer;
+    (int Page, double Y)? _beforeClick;
 
     bool ReaderOpen => _readItem != null;
+    bool _viewReady;                          // the open volume's view settings are known (its first pages measured)
+    bool ReaderReady => ReaderOpen && _viewReady;
+    ReaderLayout Layout => _view.Layout ?? ReaderLayout.Single;
+    ReaderFit Fit => _view.Fit ?? ReaderFit.Whole;
+    bool Rtl => _view.RightToLeft == true;
+    bool Strip => Layout == ReaderLayout.Strip;
+    const int Big = 1 << 16;
 
     void InitReader()
     {
@@ -37,28 +54,40 @@ public partial class MainWindow
         System.Windows.Controls.Panel.SetZIndex(_reader, 0);
         if (_home != null) System.Windows.Controls.Panel.SetZIndex(_home, 1); // the home screen (i) shows over the page
         MainGrid.Children.Add(_reader);
-        _reader.Turn += d => TurnPage(d);
-        _reader.Wheel += d => TurnPage(d);
-        _reader.DoubleClicked += () => { TurnPage(-_lastClickTurn); RunCommand("fullscreen"); };
+        _reader.Turn += side =>
+        {
+            _beforeClick = (_page, _reader.VerticalOffset);
+            ScreenStep(Rtl ? -side : side); // right to left: the left half goes on
+        };
+        _reader.Wheel += d => ScreenStep(d, Strip || _reader.CanScroll(d) ? 0.25 : 1);
+        _reader.DoubleClicked += () =>
+        {
+            // The first click of a double-click turned the page: take it back.
+            if (_beforeClick is { } back)
+            {
+                if (Strip) _reader.ScrollToY(back.Y);
+                else if (back.Page != _page) ShowPage(back.Page);
+            }
+            RunCommand("fullscreen");
+        };
         _reader.VolumeButton += d => Step(d);
+        _reader.Scrolled += StripScrolled;
         _reader.SizeChanged += (_, _) =>
         {
             if (!ReaderOpen) return;
-            // Decode again for the new size once resizing stops (fullscreen, window drag).
+            // Lay out and decode again for the new size once resizing stops (fullscreen, window drag).
             _resizeTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) =>
             {
                 _resizeTimer!.Stop();
-                if (ReaderOpen && _reader!.DeviceSize() != _decodeSize) { _pageCache.Clear(); ShowPage(_page); }
+                if (ReaderReady) Relayout();
             }, Dispatcher);
             _resizeTimer.Stop();
             _resizeTimer.Start();
         };
     }
 
-    int _lastClickTurn;
-
     /// <summary>Open a volume in the reader (from Play: a list double-click, n/p, Insight).</summary>
-    void ShowVolume(MediaItem item)
+    async void ShowVolume(MediaItem item)
     {
         if (_reader == null) InitReader();
         if (!ReaderOpen) Stop(); // a playing video stops (saves its position and watch time)
@@ -66,19 +95,26 @@ public partial class MainWindow
         _current = item;
         _stopped = true;
         _readItem = item;
-        string? note = null;
+        int generation = ++_readGeneration;
+        _viewReady = false;
+        string? note = null, comicInfo = null;
         if (item.IsFolder)
         {
             _pages = Volumes.FolderPages(item.FullPath).Select(f => f.FullName).ToList();
             if (_pages.Count == 0) note = L.T("viewer.noPages", "No pages found in this folder.");
+            else comicInfo = ReaderLayouts.FolderComicInfo(item.FullPath);
         }
         else
         {
             _book = OpenArchive(item, out note);
             _pages = _book?.Pages.ToList() ?? new();
             if (_book != null && _pages.Count == 0) note = L.T("viewer.noArchivePages", "No pictures found in this archive.");
+            comicInfo = _book?.ComicInfo;
         }
         _pageCache.Clear();
+        _stripLoaded.Clear();
+        _shownSpread = (-1, 0);
+        _sizes = new (int, int)[_pages.Count];
         _readSeconds = 0;
         _readPlayCounted = _readReachedEnd = false;
         _pageSince = DateTime.Now;
@@ -86,6 +122,7 @@ public partial class MainWindow
         if (_homeVisible) ShowHome(false);
         VideoHost.Visibility = Visibility.Hidden;
         _reader!.Visibility = Visibility.Visible;
+        _reader.Clear();
         Playlist.ShowCurrent(item);
         Title = PlayingTitle(item);
         UpdateInfo();
@@ -93,10 +130,30 @@ public partial class MainWindow
 
         if (_pages.Count == 0)
         {
-            _reader.Show(null, "", note);
+            _reader.ShowText("", note);
             UpdateTime();
             return;
         }
+
+        // The first pages' sizes tell a webtoon (tall strips) from a book; the rest are measured in the background.
+        var sample = await MeasurePages(Enumerable.Range(0, Math.Min(6, _pages.Count)).ToList(), generation);
+        if (generation != _readGeneration) return;
+        _series = SeriesOf(item);
+        _volumeView = ReaderPrefs.Parse(CentralDb.Current.ReaderViewOf(item));
+        var detected = new ReaderPrefs
+        {
+            Layout = ReaderLayouts.LooksLikeStrip(sample) ? ReaderLayout.Strip : null,
+            RightToLeft = ReaderLayouts.ComicInfoRightToLeft(comicInfo) || ReaderLayouts.JapaneseTags(item.Tags) ? true : null,
+        };
+        var global = ReaderPrefs.Parse(Settings.Current.ReaderView);
+        global.Layout = global.Layout == ReaderLayout.Strip ? null : global.Layout; // only a webtoon opens in vertical scroll by itself
+        _view = _volumeView
+            .Or(_series != null ? ReaderPrefs.Parse(CentralDb.Current.SeriesViewOf(_series)) : null)
+            .Or(detected).Or(global)
+            .Or(new ReaderPrefs { Layout = ReaderLayout.Single, Fit = ReaderFit.Whole, RightToLeft = false, Shift = false });
+        _viewReady = true;
+        _ = MeasureRest(generation);
+
         int start = 0;
         if (_openAtEnd) start = _pages.Count - 1;
         else if (Modes.Resume && CentralDb.Current.UsageOf(item)?.LastPage is { } last && last > 0 && last < _pages.Count - 1)
@@ -106,53 +163,219 @@ public partial class MainWindow
         }
         _readDir = _openAtEnd ? -1 : +1;
         _page = start;
+        bool atEnd = _openAtEnd;
         _openAtEnd = false;
-        ShowPage(start);
+        if (Strip) { BuildStrip(); ShowPage(start, from: atEnd ? +1 : -1); }
+        else ShowPage(start, from: atEnd ? +1 : -1);
+        _reader.ShowMode(ModeText());
     }
 
-    /// <summary>Show page <paramref name="index"/> (0-based): from the cache, or decoded now while the old page stays up.</summary>
-    void ShowPage(int index)
+    /// <summary>The series folder of a volume: its parent folder, unless that is the library root.</summary>
+    string? SeriesOf(MediaItem item)
     {
-        if (!ReaderOpen || _pages.Count == 0 || _reader == null) return;
+        var parent = Path.GetDirectoryName(item.FullPath.TrimEnd('\\', '/'));
+        if (parent == null || _library == null) return null;
+        return string.Equals(Path.GetFullPath(parent).TrimEnd('\\'), Path.GetFullPath(_library.Root).TrimEnd('\\'),
+            StringComparison.OrdinalIgnoreCase) ? null : parent;
+    }
+
+    // ---------------- page sizes ----------------
+
+    (int W, int H) MeasurePage(int index, ArchiveBook? book, string path)
+    {
+        const int head = 256 * 1024; // enough for the header of nearly every picture (JPEG with a big preview inside too)
+        try
+        {
+            byte[]? bytes;
+            if (book != null) bytes = book.ReadHead(index, head);
+            else
+            {
+                using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var buffer = new byte[Math.Min(head, f.Length)];
+                int n = 0, got;
+                while (n < buffer.Length && (got = f.Read(buffer, n, buffer.Length - n)) > 0) n += got;
+                bytes = buffer;
+            }
+            return bytes == null ? (0, 0) : PageDecoder.Measure(bytes, Path.GetFileName(path));
+        }
+        catch (Exception) { return (0, 0); }
+    }
+
+    /// <summary>Measure some pages in the background (waits at most 3 s) and note their sizes.</summary>
+    async Task<List<(int W, int H)>> MeasurePages(List<int> pages, int generation)
+    {
+        var book = _book;
+        var paths = pages.Select(i => _pages[i]).ToList();
+        var work = Task.Run(() => pages.Select((p, k) => MeasurePage(p, book, paths[k])).ToList());
+        if (await Task.WhenAny(work, Task.Delay(3000)) != work || generation != _readGeneration) return new();
+        var sizes = work.Result;
+        for (int k = 0; k < pages.Count; k++) NoteSize(pages[k], sizes[k]);
+        return sizes;
+    }
+
+    /// <summary>The other pages' sizes, a few at a time (spreads need to know wide pages; the vertical scroll
+    /// needs heights to place pages before they are decoded).</summary>
+    async Task MeasureRest(int generation)
+    {
+        for (int from = 0; from < _sizes.Length; from += 24)
+        {
+            var batch = Enumerable.Range(from, Math.Min(24, _sizes.Length - from)).Where(i => _sizes[i].W == 0).ToList();
+            if (batch.Count == 0) continue;
+            await MeasurePages(batch, generation);
+            if (generation != _readGeneration) return;
+            AfterSizes();
+        }
+    }
+
+    void NoteSize(int index, (int W, int H) size)
+    {
+        if (index < _sizes.Length && size.W > 0 && size.H > 0 && _sizes[index].W == 0) _sizes[index] = size;
+    }
+
+    /// <summary>New sizes are known: the spread on screen may pair differently now; vertical scroll slots get their heights.</summary>
+    void AfterSizes()
+    {
+        if (!ReaderOpen || _reader == null) return;
+        if (Strip)
+        {
+            double width = StripWidth();
+            for (int i = 0; i < _sizes.Length; i++)
+                if (!_stripLoaded.Contains(i)) _reader.SetStripPage(i, null, SlotHeight(i, width));
+        }
+        else if (Layout == ReaderLayout.Spread && SpreadOf(_page) != _shownSpread) ShowPage(_page);
+    }
+
+    // ---------------- layout ----------------
+
+    List<(int First, int Count)> Spreads() =>
+        ReaderLayouts.Spreads(_pages.Count, i => _sizes[i].W > _sizes[i].H, _view.Shift == true);
+
+    (int First, int Count) SpreadOf(int index)
+    {
+        if (Layout != ReaderLayout.Spread) return (index, 1);
+        foreach (var s in Spreads())
+            if (index < s.First + s.Count) return s;
+        return (index, 1);
+    }
+
+    /// <summary>What pages are decoded to, in device pixels, for the layout and fit mode.</summary>
+    (int W, int H) DecodeBox()
+    {
+        var (w, h) = _reader!.DeviceSize();
+        if (Strip) return ((int)Math.Ceiling(StripWidth() * VisualTreeHelper.GetDpi(_reader).DpiScaleX), Big);
+        return Fit switch
+        {
+            ReaderFit.Width => (w, Big),
+            ReaderFit.Height => (Big, h),
+            ReaderFit.Original => (Big, Big),
+            _ => (w, h),
+        };
+    }
+
+    /// <summary>Vertical scroll: the page width in DIPs (fit width: the window; else capped).</summary>
+    double StripWidth()
+    {
+        double area = Math.Max(_reader!.ActualWidth, 1);
+        return Fit == ReaderFit.Width ? area : Math.Min(area, Math.Max(200, Settings.Current.ReaderStripWidth));
+    }
+
+    double SlotHeight(int index, double width)
+    {
+        var (w, h) = _sizes[index];
+        if (w > 0) return width * h / w;
+        var known = _sizes.Where(s => s.W > 0).ToList(); // not measured yet: as tall as the average page
+        return width * (known.Count > 0 ? known.Average(s => (double)s.H / s.W) : 1.5);
+    }
+
+    void BuildStrip()
+    {
+        double width = StripWidth();
+        _stripLoaded.Clear();
+        _reader!.ShowStrip(_pages.Count, width, i => SlotHeight(i, width));
+    }
+
+    /// <summary>Lay out again after a resize or a mode change, staying on the same page.</summary>
+    void Relayout()
+    {
+        if (_pages.Count == 0) return;
+        _pageCache.Clear();
+        _shownSpread = (-1, 0);
+        if (Strip) BuildStrip();
+        ShowPage(_page);
+    }
+
+    // ---------------- showing pages ----------------
+
+    /// <summary>Show page <paramref name="index"/> (0-based) and the page it pairs with: from the cache, or decoded
+    /// now while the old picture stays up. Vertical scroll: scroll to the page. <paramref name="from"/> -1 starts at
+    /// the top of a page taller than the window, +1 at its bottom.</summary>
+    void ShowPage(int index, int from = -1)
+    {
+        if (!ReaderReady || _pages.Count == 0 || _reader == null) return;
         index = Math.Clamp(index, 0, _pages.Count - 1);
-        if (index != _page) _readDir = index > _page ? +1 : -1;
+        if (Strip)
+        {
+            _reader.ScrollToPage(index, smooth: false);
+            SetCurrentPage(index);
+            StripLoad();
+            return;
+        }
+        var spread = SpreadOf(index);
+        if (spread.First != _page) _readDir = spread.First > _page ? +1 : -1;
+        SetCurrentPage(spread.First);
+        var indexes = Enumerable.Range(spread.First, spread.Count).ToList();
+        var tasks = indexes.Select(PageTask).ToList();
+        var item = _readItem;
+        var all = Task.WhenAll(tasks);
+        if (all.IsCompletedSuccessfully) ShowDecoded(spread, tasks.Select(t => t.Result).ToList(), from);
+        else
+            all.ContinueWith(_ => Dispatcher.BeginInvoke(() =>
+            {
+                if (_readItem == item && _page == spread.First && !Strip)
+                    ShowDecoded(spread, tasks.Select(t => t.IsCompletedSuccessfully ? t.Result : null).ToList(), from);
+            }));
+        Prefetch(spread);
+    }
+
+    /// <summary>The page now being read changed: note it, move the slider and the page number.</summary>
+    void SetCurrentPage(int page)
+    {
         CountPageTime();
-        _page = index;
+        _page = page;
         RecordPage();
         UpdateTime();
-        string text = L.F("viewer.pageOf", "{0} / {1}", index + 1, _pages.Count);
-        var task = PageTask(index);
-        if (task.IsCompletedSuccessfully) ShowDecoded(index, task.Result, text);
-        else
-        {
-            _reader.Show(_shownPage, text); // keep the old picture until the new one is ready
-            var item = _readItem;
-            task.ContinueWith(t => Dispatcher.BeginInvoke(() =>
-            {
-                if (_readItem == item && _page == index) ShowDecoded(index, t.IsCompletedSuccessfully ? t.Result : null, text);
-            }));
-        }
-        Prefetch();
+        _reader!.ShowText(PageLabel());
     }
 
-    BitmapSource? _shownPage;
-
-    void ShowDecoded(int index, BitmapSource? bitmap, string text)
+    string PageLabel()
     {
-        _shownPage = bitmap;
-        _reader!.Show(bitmap, text, bitmap == null
-            ? L.F("viewer.cantRead", "Can't show this page: {0}", Path.GetFileName(_pages[index]))
-            : null);
+        var s = SpreadOf(_page);
+        return s.Count == 2
+            ? L.F("viewer.pagesOf", "{0}-{1} / {2}", s.First + 1, s.First + 2, _pages.Count)
+            : L.F("viewer.pageOf", "{0} / {1}", _page + 1, _pages.Count);
+    }
+
+    void ShowDecoded((int First, int Count) spread, List<BitmapSource?> pics, int from)
+    {
+        for (int k = 0; k < pics.Count; k++)
+            if (pics[k] is { } p) NoteSize(spread.First + k, (p.PixelWidth, p.PixelHeight));
+        // A page decoded just now may turn out wide: then it stands alone and the pairs change.
+        if (Layout == ReaderLayout.Spread && SpreadOf(spread.First) != spread) { ShowPage(spread.First, from); return; }
+        _shownSpread = spread;
+        var order = Rtl ? Enumerable.Reverse(pics).ToList() : pics;
+        _reader!.ShowPaged(order, Fit, Settings.Current.ReaderEnlarge, Rtl, from);
+        var failed = pics.Select((p, k) => (p, k)).Where(x => x.p == null).Select(x => Path.GetFileName(_pages[spread.First + x.k])).ToList();
+        _reader.ShowText(PageLabel(), failed.Count > 0 ? L.F("viewer.cantRead", "Can't show this page: {0}", string.Join(", ", failed)) : null);
     }
 
     Task<BitmapSource?> PageTask(int index)
     {
-        var size = _reader!.DeviceSize();
-        if (size != _decodeSize) { _pageCache.Clear(); _decodeSize = size; }
+        var box = DecodeBox();
+        if (box != _decodeBox) { _pageCache.Clear(); _decodeBox = box; }
         if (_pageCache.TryGetValue(index, out var task) && !task.IsFaulted) return task;
         var path = _pages[index];
         var book = _book;
-        var (w, h) = size;
+        var (w, h) = box;
         task = Task.Run(() =>
         {
             byte[]? bytes;
@@ -164,26 +387,105 @@ public partial class MainWindow
         return task;
     }
 
-    /// <summary>Decode ahead: 2 pages in the reading direction, 1 the other way; forget pages further away.</summary>
-    void Prefetch()
+    /// <summary>Decode ahead: the next spread and one more page in the reading direction, and the spread behind;
+    /// forget pages further away.</summary>
+    void Prefetch((int First, int Count) spread)
     {
-        foreach (var i in new[] { _page + _readDir, _page + 2 * _readDir, _page - _readDir })
+        int after = spread.First + spread.Count, before = spread.First - 1;
+        var ahead = _readDir > 0 ? new[] { after, after + 1, after + 2, before, before - 1 } : new[] { before, before - 1, before - 2, after, after + 1 };
+        foreach (var i in ahead)
             if (i >= 0 && i < _pages.Count) PageTask(i);
-        foreach (var far in _pageCache.Keys.Where(k => Math.Abs(k - _page) > 3).ToList())
+        foreach (var far in _pageCache.Keys.Where(k => k < spread.First - 3 || k > after + 3).ToList())
             _pageCache.Remove(far);
     }
 
-    /// <summary>Next (+1) or previous (-1) page. Past the last page: the next item; before the first: the previous
-    /// item, opened on its last page.</summary>
+    // ---------------- vertical scroll ----------------
+
+    void StripScrolled()
+    {
+        if (!ReaderReady || !Strip || _reader == null || _pages.Count == 0) return;
+        int page = _reader.StripPage();
+        if (!_reader.CanScroll(+1)) page = _pages.Count - 1; // the bottom: the last page counts as read
+        if (page != _page)
+        {
+            _readDir = page > _page ? +1 : -1;
+            SetCurrentPage(page);
+        }
+        StripLoad();
+    }
+
+    /// <summary>Decode the pages on screen and a few around them; let go of pictures far away.</summary>
+    void StripLoad()
+    {
+        var (first, last) = _reader!.StripVisible();
+        int from = Math.Max(0, first - (_readDir < 0 ? 3 : 1)), to = Math.Min(_pages.Count - 1, last + (_readDir > 0 ? 3 : 1));
+        double width = StripWidth();
+        var item = _readItem;
+        for (int i = from; i <= to; i++)
+        {
+            if (_stripLoaded.Contains(i)) continue;
+            _stripLoaded.Add(i);
+            int index = i;
+            var task = PageTask(index);
+            void Put(BitmapSource? b)
+            {
+                if (_readItem != item || !Strip || !_stripLoaded.Contains(index)) return;
+                if (b != null) NoteSize(index, (b.PixelWidth, b.PixelHeight));
+                _reader!.SetStripPage(index, b, b != null ? width * b.PixelHeight / Math.Max(b.PixelWidth, 1) : SlotHeight(index, width));
+            }
+            if (task.IsCompletedSuccessfully) Put(task.Result);
+            else task.ContinueWith(t => Dispatcher.BeginInvoke(() => Put(t.IsCompletedSuccessfully ? t.Result : null)));
+        }
+        foreach (var far in _stripLoaded.Where(i => i < first - 6 || i > last + 8).ToList())
+        {
+            _stripLoaded.Remove(far);
+            _pageCache.Remove(far);
+            _reader.SetStripPage(far, null, SlotHeight(far, width));
+        }
+    }
+
+    // ---------------- turning ----------------
+
+    /// <summary>Next (+1) or previous (-1) page or spread. Past the last page: the next item; before the first: the
+    /// previous item, opened on its last page. Vertical scroll: to the top of the next / this or the previous page.</summary>
     void TurnPage(int delta)
     {
-        if (!ReaderOpen) return;
-        _lastClickTurn = delta;
+        if (!ReaderOpen || (_pages.Count > 0 && !_viewReady)) return;
         if (_pages.Count == 0) { Step(delta); return; }
-        int target = _page + delta;
+        int target;
+        if (Strip)
+        {
+            int page = _reader!.StripPage();
+            bool insidePage = _reader.VerticalOffset > _reader.StripTop(page) + 1;
+            target = delta > 0 ? page + 1 : insidePage ? page : page - 1;
+            if (delta > 0 && target >= _pages.Count && _reader.CanScroll(+1)) { _reader.ScrollToY(double.MaxValue); return; }
+        }
+        else
+        {
+            var s = SpreadOf(_page);
+            target = delta > 0 ? s.First + s.Count : SpreadOf(Math.Max(s.First - 1, 0)).First;
+            if (delta < 0 && s.First == 0) target = -1;
+        }
         if (target >= _pages.Count) { Step(+1); return; }
         if (target < 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; return; }
-        ShowPage(target);
+        if (Strip) { _readDir = delta; _reader!.ScrollToPage(target, smooth: true); }
+        else ShowPage(target);
+    }
+
+    /// <summary>One screen on (+1) or back (-1): scrolls through a page taller or wider than the window, then
+    /// turns. <paramref name="share"/>: how much of the screen one step moves.</summary>
+    void ScreenStep(int dir, double share = 0.9)
+    {
+        if (!ReaderOpen || _reader == null || (_pages.Count > 0 && !_viewReady)) return;
+        if (_pages.Count > 0 && _reader.CanScroll(dir)) { _readDir = dir; _reader.ScrollBy(dir, share); return; }
+        if (Strip) { if (dir > 0) Step(+1); else if (_page == 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; } return; }
+        // Turning back by screens shows the end of the previous page.
+        if (dir < 0 && _pages.Count > 0)
+        {
+            var s = SpreadOf(_page);
+            if (s.First > 0) { ShowPage(SpreadOf(s.First - 1).First, from: +1); return; }
+        }
+        TurnPage(dir);
     }
 
     void PageJump(int delta)
@@ -197,6 +499,107 @@ public partial class MainWindow
         if (ReaderOpen && _pages.Count > 0) ShowPage(index < 0 ? _pages.Count - 1 : index);
     }
 
+    // ---------------- view modes ----------------
+
+    /// <summary>d: one page → two pages → vertical scroll → one page.</summary>
+    void CycleLayout()
+    {
+        if (!ReaderReady) return;
+        _view.Layout = Layout switch { ReaderLayout.Single => ReaderLayout.Spread, ReaderLayout.Spread => ReaderLayout.Strip, _ => ReaderLayout.Single };
+        ViewChanged(v => v.Layout = _view.Layout);
+    }
+
+    /// <summary>Shift+D: two pages: the cover pairs too (pairs move by one page).</summary>
+    void ToggleShift()
+    {
+        if (!ReaderReady) return;
+        if (Layout != ReaderLayout.Spread) { Osd(L.T("viewer.shiftOnlySpread", "Moving the pairs works in two-page view (d)")); return; }
+        _view.Shift = _view.Shift != true;
+        ViewChanged(v => v.Shift = _view.Shift);
+    }
+
+    /// <summary>y: left to right ↔ right to left.</summary>
+    void ToggleDirection()
+    {
+        if (!ReaderReady) return;
+        _view.RightToLeft = !Rtl;
+        ViewChanged(v => v.RightToLeft = _view.RightToLeft);
+    }
+
+    /// <summary>a / A: the next / previous fit mode. Vertical scroll has two: limited width and the window's width.</summary>
+    void CycleFit(int dir)
+    {
+        if (!ReaderReady) return;
+        if (Strip) _view.Fit = Fit == ReaderFit.Width ? ReaderFit.Whole : ReaderFit.Width;
+        else _view.Fit = (ReaderFit)(((int)Fit + dir + 4) % 4);
+        ViewChanged(v => v.Fit = _view.Fit);
+    }
+
+    void ToggleEnlarge()
+    {
+        Settings.Current.ReaderEnlarge = !Settings.Current.ReaderEnlarge;
+        Settings.Current.Save();
+        if (ReaderReady) { Relayout(); ShowModeNow(); }
+    }
+
+    /// <summary>A view setting changed: remember it for the volume, its series and as the default, and lay out again.</summary>
+    void ViewChanged(Action<ReaderPrefs> set)
+    {
+        set(_volumeView);
+        if (_readItem != null)
+        {
+            var seriesView = _series != null ? ReaderPrefs.Parse(CentralDb.Current.SeriesViewOf(_series)) : new ReaderPrefs();
+            seriesView.Layout = _view.Layout;
+            seriesView.Fit = _view.Fit;
+            seriesView.RightToLeft = _view.RightToLeft;
+            CentralDb.Current.SetReaderView(_readItem, _series, _volumeView, seriesView);
+            // The default follows books only: a webtoon's width setting or direction says nothing about the next book.
+            if (!Strip)
+            {
+                Settings.Current.ReaderView = new ReaderPrefs { Layout = _view.Layout, Fit = _view.Fit, RightToLeft = _view.RightToLeft }.ToString();
+                Settings.Current.Save();
+            }
+        }
+        int page = _page;
+        _pageCache.Clear();
+        _shownSpread = (-1, 0);
+        if (Strip) BuildStrip();
+        _page = page;
+        ShowPage(page);
+        ShowModeNow();
+    }
+
+    void ShowModeNow()
+    {
+        var text = ModeText();
+        _reader?.ShowMode(text);
+        StatusText.Text = text;
+    }
+
+    string ModeText()
+    {
+        string layout = Layout switch
+        {
+            ReaderLayout.Spread => L.T("viewer.mode.spread", "2 pages") + (_view.Shift == true ? " (" + L.T("viewer.mode.shifted", "moved by one") + ")" : ""),
+            ReaderLayout.Strip => L.T("viewer.mode.strip", "Vertical scroll"),
+            _ => L.T("viewer.mode.single", "1 page"),
+        };
+        string dir = Rtl ? L.T("viewer.mode.rtl", "Right to left") : L.T("viewer.mode.ltr", "Left to right");
+        string fit = Strip
+            ? Fit == ReaderFit.Width ? L.T("viewer.mode.fullWidth", "Window width") : L.T("viewer.mode.limitedWidth", "Limited width")
+            : Fit switch
+            {
+                ReaderFit.Width => L.T("viewer.mode.fitWidth", "Fit width"),
+                ReaderFit.Height => L.T("viewer.mode.fitHeight", "Fit height"),
+                ReaderFit.Original => L.T("viewer.mode.original", "Original size"),
+                _ => L.T("viewer.mode.fitPage", "Fit page"),
+            };
+        if (!Settings.Current.ReaderEnlarge && !Strip && Fit != ReaderFit.Original) fit += " (" + L.T("viewer.mode.noEnlarge", "small pages not enlarged") + ")";
+        return Strip ? $"{layout} · {fit}" : $"{layout} · {dir} · {fit}";
+    }
+
+    // ---------------- slider and reading record ----------------
+
     /// <summary>The page slider: the seek bar while reading (value = page index).</summary>
     void UpdatePageSlider()
     {
@@ -206,8 +609,9 @@ public partial class MainWindow
             SeekSlider.Maximum = Math.Max(last, 0.001);
             SeekSlider.Value = Math.Min(_page, last);
         }
-        int shown = _seeking ? (int)Math.Round(SeekSlider.Value) : _page;
-        TimeText.Text = _pages.Count == 0 ? "" : L.F("viewer.pageOf", "{0} / {1}", shown + 1, _pages.Count);
+        TimeText.Text = _pages.Count == 0 ? "" : _seeking
+            ? L.F("viewer.pageOf", "{0} / {1}", (int)Math.Round(SeekSlider.Value) + 1, _pages.Count)
+            : PageLabel();
     }
 
     void CountPageTime()
@@ -220,8 +624,12 @@ public partial class MainWindow
     void RecordPage()
     {
         if (_readItem == null) return;
-        if (_page == _pages.Count - 1) _readReachedEnd = true;
-        CentralDb.Current.ReadPage(_readItem, _page, Modes.Resume);
+        var s = SpreadOf(_page);
+        for (int p = s.First; p < s.First + s.Count; p++)
+        {
+            if (p == _pages.Count - 1) _readReachedEnd = true;
+            CentralDb.Current.ReadPage(_readItem, p, Modes.Resume && p == s.First);
+        }
         // Reading time is stored as it goes, so a crash loses little; a play counts once 30 s are read.
         if (_readSeconds >= 5)
         {
@@ -242,8 +650,9 @@ public partial class MainWindow
         CentralDb.Current.SaveIfChanged();
         _readSeconds = 0;
         _readItem = null;
+        _readGeneration++;
         _pageCache.Clear();
-        _shownPage = null;
+        _stripLoaded.Clear();
         _book?.Dispose();
         _book = null;
     }

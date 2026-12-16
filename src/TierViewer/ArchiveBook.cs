@@ -31,6 +31,11 @@ public sealed class ArchiveBook : IDisposable
     /// <summary>Passwords typed this session, tried first on the next locked archive. Kept in memory only.</summary>
     public static readonly List<string> KnownPasswords = new();
 
+    /// <summary>The archive's ComicInfo.xml (zip and non-solid archives), or null.</summary>
+    public string? ComicInfo { get; private init; }
+
+    static bool IsComicInfo(string key) => Path.GetFileName(key.Replace('\\', '/')).Equals("ComicInfo.xml", StringComparison.OrdinalIgnoreCase);
+
     static bool IsZip(string path) => Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".cbz";
 
     static bool IsPage(string key) =>
@@ -67,15 +72,18 @@ public sealed class ArchiveBook : IDisposable
             if (IsZip(path) && password == null)
             {
                 var zip = ZipFile.OpenRead(path);
+                string? comicInfo = null;
                 var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
                 bool locked = false;
                 foreach (var e in zip.Entries)
                 {
+                    if (comicInfo == null && IsComicInfo(e.FullName) && !e.IsEncrypted && e.Length < 1_000_000)
+                        try { using var r = new StreamReader(e.Open()); comicInfo = r.ReadToEnd(); } catch (Exception) { }
                     if (e.Length <= 0 || !IsPage(e.FullName)) continue;
                     if (e.IsEncrypted) { locked = true; break; }
                     entries.TryAdd(e.FullName, e);
                 }
-                if (!locked) { book = new ArchiveBook(zip, entries); return Result.Ok; }
+                if (!locked) { book = new ArchiveBook(zip, entries) { ComicInfo = comicInfo }; return Result.Ok; }
                 zip.Dispose(); // .NET can't decrypt: SharpCompress reads it
                 return Result.NeedsPassword;
             }
@@ -98,7 +106,10 @@ public sealed class ArchiveBook : IDisposable
                 if (password == null) { archive.Dispose(); return Result.NeedsPassword; }
                 if (!PasswordWorks(found.Values.OrderBy(e => e.Key).First())) { archive.Dispose(); return Result.WrongPassword; }
             }
-            book = new ArchiveBook(archive, found);
+            string? info = null;
+            if (!archive.IsSolid && archive.Entries.FirstOrDefault(e => !e.IsDirectory && e.Key != null && IsComicInfo(e.Key)) is { Size: < 1_000_000 } ci)
+                try { using var r = new StreamReader(ci.OpenEntryStream()); info = r.ReadToEnd(); } catch (Exception) { }
+            book = new ArchiveBook(archive, found) { ComicInfo = info };
             return Result.Ok;
         }
         catch (Exception) { return Result.Failed; }
@@ -158,6 +169,28 @@ public sealed class ArchiveBook : IDisposable
                 var ms = new MemoryStream();
                 stream.CopyTo(ms);
                 return ms.ToArray();
+            }
+            catch (Exception) { return null; }
+        }
+    }
+
+    /// <summary>The first <paramref name="max"/> bytes of a page (enough to read its picture size), or the whole page
+    /// of a solid archive (already in memory). Null when it can't be read.</summary>
+    public byte[]? ReadHead(int index, int max)
+    {
+        if (_solid != null) return Read(index);
+        if (index < 0 || index >= Pages.Count) return null;
+        var key = Pages[index];
+        lock (_lock)
+        {
+            if (_disposed) return null;
+            try
+            {
+                using var stream = _zipEntries != null ? _zipEntries[key].Open() : _entries![key].OpenEntryStream();
+                var buffer = new byte[max];
+                int n = 0, got;
+                while (n < max && (got = stream.Read(buffer, n, max - n)) > 0) n += got;
+                return n == max ? buffer : buffer[..n];
             }
             catch (Exception) { return null; }
         }

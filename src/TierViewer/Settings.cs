@@ -46,6 +46,12 @@ public sealed class Settings
     public double SkimSeconds { get; set; } = 4;
     /// <summary>Continue a file where it was left. Off by default.</summary>
     public bool Resume { get; set; }
+    /// <summary>Comic reader: the view used for volumes with no settings of their own or of their series (the last
+    /// choice made; see <see cref="ReaderPrefs"/>), small pages grown to the window, and the widest a vertical
+    /// scroll (webtoon) gets.</summary>
+    public string ReaderView { get; set; } = "";
+    public bool ReaderEnlarge { get; set; } = true;
+    public double ReaderStripWidth { get; set; } = 800;
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>

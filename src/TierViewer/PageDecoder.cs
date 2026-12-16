@@ -51,6 +51,26 @@ public static class PageDecoder
         return result;
     }
 
+    /// <summary>A page's picture size from its first bytes (the header), without decoding it; (0, 0) when unknown.</summary>
+    public static (int W, int H) Measure(byte[] bytes, string name)
+    {
+        if (WicExtensions.Contains(Path.GetExtension(name)))
+        {
+            try
+            {
+                var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+                return (frame.PixelWidth, frame.PixelHeight);
+            }
+            catch (Exception) { }
+        }
+        try
+        {
+            var info = new MagickImageInfo(bytes);
+            return ((int)info.Width, (int)info.Height);
+        }
+        catch (Exception) { return (0, 0); }
+    }
+
     static double Scale(int w, int h, int maxW, int maxH) =>
         w <= 0 || h <= 0 || maxW <= 0 || maxH <= 0 ? 1 : Math.Min(1, Math.Min((double)maxW / w, (double)maxH / h));
 

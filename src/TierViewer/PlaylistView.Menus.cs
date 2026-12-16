@@ -88,6 +88,7 @@ public partial class PlaylistView
         else
             menu.Items.Add(MenuItem("Show in Explorer", () =>
                 Process.Start("explorer.exe", $"/select,\"{item.FullPath}\""), Glyph.OpenFolder));
+        if (!many && item.IsVolume) AddUnitItems(menu, item);
         menu.Items.Add(new Separator());
         if (items.All(i => i.IsOnline))
             menu.Items.Add(MenuItem("Take out of the list (stays in the Streaming Center)", () => Run("remove"), Glyph.Remove, KeyOf("remove")));

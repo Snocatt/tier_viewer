@@ -26,8 +26,39 @@ public static class Volumes
 
     static readonly EnumerationOptions Flat = new() { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
 
-    /// <summary>The pages of a folder volume: images directly in it, in natural order.</summary>
+    /// <summary>The pages of a folder volume: images directly in it, in natural order. A merged folder
+    /// (FolderUnits) adds its sub-folders' pages after them, each sub-folder in natural order.</summary>
     public static List<FileInfo> FolderPages(string dir)
+    {
+        var pages = DirectPages(dir);
+        if (FolderUnits.Of(dir) == FolderUnits.Merged) pages.AddRange(Chapters(dir).SelectMany(DirectPages));
+        return pages;
+    }
+
+    /// <summary>The sub-folders of a merged volume that hold pages, in reading order (chapter marks).</summary>
+    public static List<string> Chapters(string dir)
+    {
+        var found = new List<string>();
+        void Walk(string d)
+        {
+            List<string> subs;
+            try
+            {
+                subs = Directory.EnumerateDirectories(d, "*", Flat).Where(s => !Path.GetFileName(s).StartsWith('.') && !Junk(Path.GetFileName(s)))
+                    .OrderBy(s => MediaItem.NaturalKey(Path.GetFileName(s)), StringComparer.Ordinal).ToList();
+            }
+            catch (Exception) { return; }
+            foreach (var s in subs)
+            {
+                found.Add(s);
+                Walk(s);
+            }
+        }
+        Walk(dir);
+        return found;
+    }
+
+    static List<FileInfo> DirectPages(string dir)
     {
         try
         {
@@ -43,6 +74,8 @@ public static class Volumes
     public static List<string> FindFolders(string root)
     {
         var found = new List<string>();
+        // Inside a folder read as one volume (a chapter folder opened from Explorer): that whole volume.
+        if (FolderUnits.MergedAt(root) is { } merged) return [merged];
         var stack = new Stack<string>();
         stack.Push(root);
         while (stack.Count > 0)
@@ -50,6 +83,21 @@ public static class Volumes
             var dir = stack.Pop();
             int images = 0;
             bool video = false;
+            switch (FolderUnits.Of(dir))
+            {
+                case FolderUnits.Merged: // one volume for the whole tree; its sub-folders are its chapters
+                    if (FolderPages(dir).Count > 0) found.Add(dir);
+                    continue;
+                case FolderUnits.Images: // each picture an item; sub-folders go on as usual
+                    try
+                    {
+                        found.AddRange(Directory.EnumerateFiles(dir, "*", Flat).Where(f => IsImage(f) && !Junk(Path.GetFileName(f))));
+                        foreach (var sub in Directory.EnumerateDirectories(dir, "*", Flat))
+                            if (!Path.GetFileName(sub).StartsWith('.') && !Junk(Path.GetFileName(sub))) stack.Push(sub);
+                    }
+                    catch (Exception) { }
+                    continue;
+            }
             try
             {
                 foreach (var f in Directory.EnumerateFiles(dir, "*", Flat))
@@ -79,7 +127,7 @@ public static class Volumes
     public static string LegacyKey(string dir) => TagDb.DirKey(dir);
 
     /// <summary>Pages in an archive, or null when it can't be counted (file list locked by a password, damaged).</summary>
-    public static int? ArchivePages(string path) => ArchiveBook.CountPages(path);
+    public static int? ArchivePages(string path) => IsImage(path) ? 1 : ArchiveBook.CountPages(path);
 
     const int Chunk = 64 * 1024;
 

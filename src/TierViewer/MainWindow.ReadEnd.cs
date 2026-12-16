@@ -55,6 +55,24 @@ public partial class MainWindow
     {
         if (_readItem is not { } item || _pages.Count == 0) return;
         int last = Math.Max(_pages.Count - 1, 1);
+        // Chapter marks: where the pages of a merged volume move to the next sub-folder.
+        if (item.IsFolder && _book == null)
+            for (int i = 1; i < _pages.Count; i++)
+            {
+                var dir = System.IO.Path.GetDirectoryName(_pages[i]);
+                if (string.Equals(dir, System.IO.Path.GetDirectoryName(_pages[i - 1]), StringComparison.OrdinalIgnoreCase)) continue;
+                var tick = new Border
+                {
+                    Width = 8, Height = 18, Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                    ToolTip = L.F("viewer.chapterTip", "{0} (page {1})", System.IO.Path.GetFileName(dir), i + 1),
+                    Child = new Rectangle { Width = 2, Height = 12, Fill = Brushes.Gray },
+                };
+                Canvas.SetLeft(tick, ThumbInset + width * (i / (double)last) - 4);
+                Canvas.SetTop(tick, mid - 9);
+                int page = i;
+                tick.MouseLeftButtonDown += (_, e) => { e.Handled = true; PageTo(page); };
+                MomentLayer.Children.Add(tick);
+            }
         foreach (var p in FavouritePages(item).Where(p => p <= _pages.Count))
         {
             var mark = new Border
@@ -89,7 +107,8 @@ public partial class MainWindow
     /// <summary>Turning past the last page: the rating card first (once), then the next volume.</summary>
     void AfterLastPage()
     {
-        if (_card == null && _cardItem != _readItem && Settings.Current.ReaderAskRating && _readItem != null)
+        // A single picture (folder rated picture by picture) is rated while shown: no card between pictures.
+        if (_card == null && _cardItem != _readItem && Settings.Current.ReaderAskRating && _readItem is { IsPicture: false })
         {
             ShowRateCard(_readItem);
             return;

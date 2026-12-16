@@ -18,7 +18,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         Size = info.Length;
         Modified = info.LastWriteTime;
         Created = info.CreationTime;
-        if (Volumes.IsArchive(path)) Kind = MediaKind.Volume;
+        if (Volumes.IsArchive(path) || Volumes.IsImage(path)) Kind = MediaKind.Volume; // a picture: a folder rated picture by picture
         SetPath(path);
     }
 
@@ -47,6 +47,8 @@ public sealed class MediaItem : INotifyPropertyChanged
 
     public MediaKind Kind { get; }
     public bool IsVolume => Kind == MediaKind.Volume;
+    /// <summary>A single picture rated on its own (folder unit "images"): a one-page volume keyed like a file.</summary>
+    public bool IsPicture => IsVolume && !IsFolder && Volumes.IsImage(FullPath);
     /// <summary>A folder volume (FullPath is a folder, not a file).</summary>
     public bool IsFolder { get; }
 

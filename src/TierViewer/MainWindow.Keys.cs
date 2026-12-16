@@ -142,11 +142,15 @@ public partial class MainWindow
             if (File.Exists(args[i]) && Volumes.IsImage(args[i]))
             {
                 _openAtFile ??= Path.GetFullPath(args[i]);
-                args[i] = Path.GetDirectoryName(Path.GetFullPath(args[i]))!;
+                var dir = Path.GetDirectoryName(Path.GetFullPath(args[i]))!;
+                // The only picture in its folder stays a picture of its own (a volume needs 2 or more).
+                if (Volumes.FolderPages(dir).Count >= 2) args[i] = dir;
             }
         args = args.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var paths = args.Where(a => !a.Contains("://")).ToArray();
-        if (paths.Length > 0) OpenPaths(paths, choice: choice);
+        // A picture opened from Explorer is a quick look: no tag offers popping up over it.
+        _quietReopen = _openAtFile != null;
+        try { if (paths.Length > 0) OpenPaths(paths, choice: choice); } finally { _quietReopen = false; }
         foreach (var url in args.Where(a => a.Contains("://"))) OpenAddress(url);
     }
 

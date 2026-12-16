@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         Playlist.FilterMenuRequested += ShowFilterMenu;
         Playlist.SaveFilterRequested += SaveCollection;
         Playlist.OpenMenuRequested += AddOpenItems;
+        Playlist.UnitRequested += ChangeUnit;
         Playlist.ItemCommand += (items, cmd) =>
         {
             if (cmd == "subtitles") QueueSubtitles(items);

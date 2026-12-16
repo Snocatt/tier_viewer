@@ -29,10 +29,10 @@ public sealed partial class Library
     readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     bool _saveDirty;
 
-    Library(string root, List<MediaItem> items)
+    Library(string root, List<MediaItem> items, TagDb? db = null)
     {
         Root = root;
-        Db = TagDb.Load(root);
+        Db = db ?? TagDb.Load(root);
         Items = items;
         foreach (var (key, rec) in Db.Online)
             if (VideoRef.FromKey(key, rec.Url) is { } v) Items.Add(new MediaItem(Items.Count + 1, v, rec, Db.Meta.TryGetValue(key, out var s) ? s : null) { Fingerprint = key });
@@ -208,13 +208,27 @@ public sealed partial class Library
 
     public static Library? Open(IReadOnlyList<string> paths)
     {
+        var first = Path.GetFullPath(paths[0]);
+        var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
+        var root = FindRoot(start);
+        var db = TagDb.Load(root);
+        FolderUnits.Load(root, db.Settings); // pictures one by one / merged folders change what the listing finds
         var files = MediaFiles(paths);
         if (files.Count == 0) return null;
 
-        var first = Path.GetFullPath(paths[0]);
-        var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
         var items = files.Select((f, i) => MediaItem.For(i + 1, Path.GetFullPath(f))).ToList();
-        return new Library(FindRoot(start), items);
+        return new Library(root, items, db) { Opened = paths.ToList() };
+    }
+
+    /// <summary>The folders and files this library was opened with (to open it again after a unit change).</summary>
+    public List<string> Opened { get; private set; } = new();
+
+    /// <summary>Changes how a folder is rated (FolderUnits) and saves it. The caller opens the library again.</summary>
+    public void SetUnit(string dir, string? unit)
+    {
+        FolderUnits.Set(Db, Root, dir, unit);
+        Save();
+        Flush();
     }
 
     /// <summary>The media files and comic volumes (archives, folders of images) in these folders (recursive,
@@ -229,7 +243,7 @@ public sealed partial class Library
                     .Where(f => (IsMedia(f) || Volumes.IsArchive(f)) && !IsInHiddenFolder(f, path))
                     .Concat(Volumes.FindFolders(path))
                     .OrderBy(f => MediaItem.NaturalKey(f), StringComparer.Ordinal));
-            else if (File.Exists(path) && (IsMedia(path) || Volumes.IsArchive(path)))
+            else if (File.Exists(path) && (IsMedia(path) || Volumes.IsArchive(path) || Volumes.IsImage(path))) // a lone picture: an item of its own
                 files.Add(path);
         }
         return files;

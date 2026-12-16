@@ -6,7 +6,8 @@ public partial class MainWindow
     /// <summary>A series line is selected in the focused list: rating and tag keys act on the series. True when handled.</summary>
     bool SeriesCommand(string cmd)
     {
-        if (_library == null || Playlist.FocusedSeries is not { } s) return false;
+        // While reading, the keys always rate the open volume (spec), even with the series line still selected.
+        if (_library == null || ReaderOpen || Playlist.FocusedSeries is not { } s) return false;
         if (cmd == "rate:clear") _library.RateSeries(s, null);
         else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var stars)) _library.RateSeries(s, stars);
         else if (cmd is "rate:up" or "rate:down")

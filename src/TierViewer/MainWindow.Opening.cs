@@ -126,6 +126,7 @@ public partial class MainWindow
     void AddPaths(Library library, IReadOnlyList<string> paths)
     {
         var added = library.AddFiles(paths);
+        library.Opened.AddRange(paths);
         if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd("Nothing new to add: those videos are already in the list"); return; }
         if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Settings.Current.AddRecent(paths);

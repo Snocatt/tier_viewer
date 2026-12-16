@@ -102,6 +102,7 @@ public partial class MainWindow
     /// <summary>After a library opens: offer its new folder names as tags once (never names the user declined).</summary>
     void OfferFolderTags(Library library)
     {
+        if (_quietReopen) return; // opened again after a folder unit change, or for one picture: no offers
         Dispatcher.BeginInvoke(() =>
         {
             if (_library != library || !IsActive) return;

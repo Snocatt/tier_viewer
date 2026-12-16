@@ -102,8 +102,10 @@ public partial class MainWindow
     MediaItem? OpenedPicture(Library? library)
     {
         if (_openAtFile == null || library == null) return null;
-        var dir = Path.GetDirectoryName(_openAtFile);
-        var item = library.Items.FirstOrDefault(i => i.IsFolder && string.Equals(i.FullPath, dir, StringComparison.OrdinalIgnoreCase));
+        var dir = Path.GetDirectoryName(_openAtFile)!;
+        var merged = FolderUnits.MergedAt(dir); // a chapter folder of a volume read as one
+        var item = library.Items.FirstOrDefault(i => i.IsFolder && string.Equals(i.FullPath, merged ?? dir, StringComparison.OrdinalIgnoreCase))
+            ?? library.Items.FirstOrDefault(i => i.IsPicture && string.Equals(i.FullPath, _openAtFile, StringComparison.OrdinalIgnoreCase));
         if (item == null) _openAtFile = null;
         return item;
     }
@@ -131,6 +133,7 @@ public partial class MainWindow
             if (_pages.Count == 0) note = L.T("viewer.noPages", "No pages found in this folder.");
             else comicInfo = ReaderLayouts.FolderComicInfo(item.FullPath);
         }
+        else if (item.IsPicture) _pages = File.Exists(item.FullPath) ? [item.FullPath] : new();
         else
         {
             _book = OpenArchive(item, out note);

@@ -67,6 +67,7 @@ public static class VolumeThumbs
                 var first = Volumes.FolderPages(item.FullPath).FirstOrDefault();
                 return first == null ? (null, "") : (File.ReadAllBytes(first.FullName), first.Name);
             }
+            if (item.IsPicture) return (File.ReadAllBytes(item.FullPath), item.Name);
             var result = ArchiveBook.Open(item.FullPath, null, out var book);
             foreach (var pw in ArchiveBook.KnownPasswords.ToList())
             {

@@ -151,6 +151,7 @@ public partial class PlaylistView
             System.Diagnostics.Process.Start("explorer.exe", "\"" + s.Dir + "\"")));
         menu.Items.Add(Menus.Item(L.T("series.history", "Series tier history"), () =>
             MessageBoxHistory(s)));
+        menu.Items.Add(Menus.Item(L.T("unit.mergeSeries", "Read the series folder as one volume (sub-folders as chapters)"), () => UnitRequested?.Invoke(s.Dir, FolderUnits.Merged)));
     }
 
     /// <summary>t on a series line (or the menu): ask for tags for the series or a part.</summary>
@@ -168,5 +169,40 @@ public partial class PlaylistView
         var text = list.Count == 0 ? L.T("series.noHistory", "No tier changes recorded for this series yet.")
             : string.Join("\n", list.Select(c => $"{c.At.ToLocalTime():yyyy-MM-dd HH:mm}   {T(c.From)} → {T(c.To)}"));
         System.Windows.MessageBox.Show(System.Windows.Window.GetWindow(this), text, s.Path);
+    }
+}
+
+public partial class PlaylistView
+{
+    /// <summary>A folder's rating unit should change (folder, FolderUnits value or null = normal). MainWindow saves it and opens the list again.</summary>
+    public event Action<string, string?>? UnitRequested;
+
+    /// <summary>Right-click entries that change how a volume's folder is rated (image viewer slice 11).</summary>
+    void AddUnitItems(System.Windows.Controls.ContextMenu menu, MediaItem item)
+    {
+        if (_library == null) return;
+        var parent = System.IO.Path.GetDirectoryName(item.FullPath);
+        bool parentInside = parent != null && !string.Equals(parent.TrimEnd('\\'), _library.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            && parent.StartsWith(_library.Root, StringComparison.OrdinalIgnoreCase);
+        if (item.IsPicture)
+        {
+            if (parent != null)
+                menu.Items.Add(Menus.Item(L.T("unit.pictureBack", "Read this folder as one volume again"), () => UnitRequested?.Invoke(parent, null)));
+            return;
+        }
+        if (item.IsFolder && FolderUnits.Of(item.FullPath) == FolderUnits.Merged)
+        {
+            menu.Items.Add(Menus.Item(L.T("unit.split", "Split into its sub-folders again"), () => UnitRequested?.Invoke(item.FullPath, null)));
+            return;
+        }
+        if (item.IsFolder)
+        {
+            menu.Items.Add(Menus.Item(L.T("unit.images", "Rate this folder's pictures one by one"), () => UnitRequested?.Invoke(item.FullPath, FolderUnits.Images)));
+            if (System.IO.Directory.EnumerateDirectories(item.FullPath).Any())
+                menu.Items.Add(Menus.Item(L.T("unit.mergeSelf", "Join with its sub-folders into one volume"), () => UnitRequested?.Invoke(item.FullPath, FolderUnits.Merged)));
+        }
+        if (parentInside)
+            menu.Items.Add(Menus.Item(L.F("unit.mergeParent", "Read \"{0}\" as one volume (sub-folders as chapters)", System.IO.Path.GetFileName(parent)),
+                () => UnitRequested?.Invoke(parent!, FolderUnits.Merged)));
     }
 }

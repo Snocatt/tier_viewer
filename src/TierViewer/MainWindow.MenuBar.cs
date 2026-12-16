@@ -40,7 +40,7 @@ public partial class MainWindow
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
             "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
-            "#FILL IN MANY FILES", "tagnames", "tagspread", "import=Folder names to tags…", "-",
+            "#FILL IN MANY FILES", "tagnames", "tagspread", "import=Folder names to tags…", "comictags=Tags from comic names and info files…", "-",
             "#KEEP TAGS TIDY", "tagmanager", "tagcleanup", "tagai" }),
         ("_Organize", true, new[] { "filters", "collections=Collections…", "-", "hold", "unhold", "-",
             "duplicates", "reorganize=Reorganize folders…" }),

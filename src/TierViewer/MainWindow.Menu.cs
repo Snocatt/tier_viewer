@@ -104,8 +104,10 @@ public partial class MainWindow
     {
         Dispatcher.BeginInvoke(() =>
         {
-            if (_library != library || !IsActive || !FolderTagsWindow.HasNewNames(library)) return;
-            new FolderTagsWindow(library, offer: true) { Owner = this }.ShowDialog();
+            if (_library != library || !IsActive) return;
+            if (FolderTagsWindow.HasNewNames(library)) new FolderTagsWindow(library, offer: true) { Owner = this }.ShowDialog();
+            // Comics: the tags in their names and info files, offered once per library.
+            if (_library == library && !library.ComicTagsOffered && library.Items.Any(i => i.IsVolume)) OfferComicTags(auto: true);
         }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 

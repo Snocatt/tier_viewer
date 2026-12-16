@@ -215,6 +215,7 @@ public partial class MainWindow
     void OpenTagSearch()
     {
         if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
+        if (item.IsVolume) { ReadComicTags(item); return; }
         int.TryParse(_mpv?.GetString("width"), out var w);
         int.TryParse(_mpv?.GetString("height"), out var h);
         LookUpTags(item, w, h, null);

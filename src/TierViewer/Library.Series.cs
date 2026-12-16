@@ -92,6 +92,7 @@ public sealed partial class Library
         foreach (var s in _series.Values)
         {
             s.Children.Sort((a, b) => string.CompareOrdinal(MediaItem.NaturalKey(a.Name), MediaItem.NaturalKey(b.Name)));
+            s.Volumes.Sort((a, b) => string.CompareOrdinal(MediaItem.NaturalKey(a.Name), MediaItem.NaturalKey(b.Name)));
             s.Stars = Db.Series.GetValueOrDefault(s.Key)?.Tier is { } t ? Config.StarsOf(t) : null;
         }
     }

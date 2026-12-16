@@ -51,9 +51,8 @@ public static class Reading
     {
         var all = s.AllVolumes.ToList();
         var nums = all.Select(v => VolumeNumber(v.Name)).ToList();
-        bool numbered = nums.All(n => n != null) && nums.Distinct().Count() == nums.Count && s.Children.Count == 0;
-        return numbered ? all.OrderBy(v => VolumeNumber(v.Name)).ToList()
-            : all.OrderBy(v => MediaItem.NaturalKey(v.FullPath), StringComparer.Ordinal).ToList();
+        bool numbered = nums.All(n => n != null) && nums.Distinct().Count() == nums.Count;
+        return numbered ? all.OrderBy(v => VolumeNumber(v.Name)).ToList() : all; // else: the series' own volumes by name, then its parts
     }
 
     /// <summary>Volume numbers missing between the lowest and highest of a series ("4, 7"), when the volumes are numbered.</summary>

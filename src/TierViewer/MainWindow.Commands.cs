@@ -125,6 +125,7 @@ public partial class MainWindow
         Cmd("moment:remove", "Remove the nearest favourite moment", Groups.Playback, Ks("C"), w => w.RemoveNearestMoment()),
         ItemCmd("addtag", "Add a tag…", Groups.Tag, Ks("t"), (w, i) => w.PromptTag(i)),
         Cmd("tagsearch", "Tag search (online database)…", Groups.Tag, Ks("e"), w => w.OpenTagSearch()),
+        Cmd("comictags", "Tags from comic names and info files…", Groups.Tag, Ks(), w => w.OfferComicTags(auto: false)),
         Cmd("tierhistory", "Tier history of the file…", Groups.Rate, Ks("H"), (w, i) => w.ShowTierHistory(i)),
         Cmd("undo", "Undo", Groups.Edit, Ks("u"), w => w.UndoStep(redo: false)),
         Cmd("redo", "Redo", Groups.Edit, Ks("Ctrl+y"), w => w.UndoStep(redo: true)),

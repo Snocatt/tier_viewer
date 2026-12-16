@@ -511,12 +511,22 @@ Done and verified in the app unless marked otherwise:
   unless `ReaderKeepZoom`, and on a layout/fit change; turn and mirror reset per volume. Magick path converts colour profiles / CMYK to
   sRGB. Not done: tiled drawing of > 10k px pages. Note: screenshots on Sean's HDR screen show pale page colours as white.
 
+- **Slice 6, thumbnails (2026-12-16)**: `VolumeThumbs.cs` makes page pictures (box in device px) from page bytes with `PageDecoder`;
+  memory cache always (rough cap 2000), disk cache `%LOCALAPPDATA%\TierPlayer\thumbs\<sha1>.jpg` only in personal mode (Privacy mode
+  writes nothing; spec decision 5). Key = item key | path | page | box. `Cover(item, box)` = first page (folder file or archive entry;
+  locked archives use passwords typed this run, else none). Covers: Insight cards (`LoadCover`, Uniform stretch) and a cover popup when
+  the mouse rests 0.45 s on a volume row in the list (`PlaylistView.Covers.cs`); both only when `Modes.Thumbnails` (personal mode +
+  Insight pictures on), as the spec hides covers in Privacy mode. Reader: the page slider tip shows the page picture (`ShowPageTip` in
+  MainWindow.Controls.cs, `ThumbTask`), g opens `PageGrid` over the pages (all pages, pictures load nearest first; arrows, PgUp/PgDn,
+  Home/End, Enter/click open, Esc/g/q or a click on the background close; it takes every key while open via `GridKey`), Ctrl+G asks a
+  page number. Not done: chapter ticks / favourite dots / read ranges on the slider (slices 7-8), "this page as cover" (slice 11).
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comic reader: slices 1-5 done; RAR page reading untested (see slice 3); slices 6+ of docs/image-viewer are not built yet;
+- Comic reader: slices 1-6 done; RAR page reading untested (see slice 3); slices 7+ of docs/image-viewer are not built yet;
   the plan is a separate thread.
 
 ## Backlog / ideas

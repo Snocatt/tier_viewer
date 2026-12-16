@@ -56,6 +56,8 @@ public partial class MainWindow
 
     Popup? _seekTip;
     TextBlock? _seekTipText;
+    System.Windows.Controls.Image? _seekTipImage; // the comic reader: the page under the mouse
+    int _seekTipPage = -1;
 
     void SetupSeekHover()
     {
@@ -73,16 +75,18 @@ public partial class MainWindow
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(6, 2, 6, 2),
-                Child = _seekTipText,
+                Child = new StackPanel { Children = { (_seekTipImage = new System.Windows.Controls.Image { MaxWidth = 150, MaxHeight = 210, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 2, 0, 4) }), _seekTipText } },
             },
         };
         SeekSlider.MouseMove += (_, e) => ShowSeekTip(e);
-        SeekSlider.MouseLeave += (_, _) => _seekTip.IsOpen = false;
+        SeekSlider.MouseLeave += (_, _) => { _seekTip.IsOpen = false; _seekTipPage = -1; };
     }
 
     void ShowSeekTip(MouseEventArgs e)
     {
         if (_seekTip == null || _seekTipText == null) return;
+        if (ReaderOpen && _pages.Count > 0) { ShowPageTip(e); return; }
+        if (_seekTipImage != null) _seekTipImage.Visibility = Visibility.Collapsed;
         if (_current == null || _duration <= 0 || SeekSlider.Template.FindName("PART_Track", SeekSlider) is not System.Windows.Controls.Primitives.Track track)
         {
             _seekTip.IsOpen = false;
@@ -91,6 +95,39 @@ public partial class MainWindow
         double seconds = Math.Clamp(track.ValueFromPoint(e.GetPosition(track)), 0, _duration);
         _seekTipText.Text = FormatTime(seconds, _duration);
         _seekTip.Child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = _seekTip.Child.DesiredSize;
+        _seekTip.HorizontalOffset = e.GetPosition(SeekSlider).X - size.Width / 2;
+        _seekTip.VerticalOffset = -size.Height - 4;
+        _seekTip.IsOpen = true;
+    }
+
+    /// <summary>The page slider: the page under the mouse, its number and picture.</summary>
+    void ShowPageTip(MouseEventArgs e)
+    {
+        if (_seekTip == null || _seekTipText == null || _seekTipImage == null ||
+            SeekSlider.Template.FindName("PART_Track", SeekSlider) is not System.Windows.Controls.Primitives.Track track) return;
+        int page = (int)Math.Round(Math.Clamp(track.ValueFromPoint(e.GetPosition(track)), 0, _pages.Count - 1));
+        _seekTipText.Text = L.F("viewer.pageOf", "{0} / {1}", page + 1, _pages.Count);
+        if (page != _seekTipPage)
+        {
+            _seekTipPage = page;
+            var task = ThumbTask(page);
+            if (task.IsCompletedSuccessfully) SetTipPicture(task.Result);
+            else task.ContinueWith(t => Dispatcher.BeginInvoke(() => { if (_seekTipPage == page) SetTipPicture(t.IsCompletedSuccessfully ? t.Result : null); }));
+        }
+        PlaceTip(e);
+    }
+
+    void SetTipPicture(System.Windows.Media.Imaging.BitmapSource? pic)
+    {
+        if (_seekTipImage == null) return;
+        _seekTipImage.Source = pic;
+        _seekTipImage.Visibility = pic != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void PlaceTip(MouseEventArgs e)
+    {
+        _seekTip!.Child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = _seekTip.Child.DesiredSize;
         _seekTip.HorizontalOffset = e.GetPosition(SeekSlider).X - size.Width / 2;
         _seekTip.VerticalOffset = -size.Height - 4;

@@ -78,6 +78,7 @@ public partial class PlaylistView : UserControl
     {
         InitializeComponent();
         BuildColumns();
+        SetupCoverTips();
         MoreTab.Content = L.T("list.tabMore", "More") + " ▾";
         ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items, (ColumnMenu.PlacementTarget as GridViewColumnHeader)?.Column, ColumnMenu.PlacementTarget); };
     }

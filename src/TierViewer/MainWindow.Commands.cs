@@ -108,6 +108,8 @@ public partial class MainWindow
         Cmd("view:rotate", "Rotate 90° (screen only)", Groups.Viewer, Ks("Ctrl+t"), w => w.RotateReader(90)),
         Cmd("view:mirror", "Mirror left ↔ right (screen only)", Groups.Viewer, Ks(), w => w.MirrorReader(), w => w._reader?.Mirrored == true),
         Cmd("view:background", "Background colour: black, gray, white, page edge", Groups.Viewer, Ks(), w => w.CycleBackground()),
+        Cmd("view:grid", "Page grid (all pages as pictures)", Groups.Viewer, Ks("g"), w => w.TogglePageGrid()),
+        Cmd("view:goto", "Go to page number…", Groups.Viewer, Ks("Ctrl+g"), w => w.GoToPage()),
         Cmd("view:fullscreen", "Fullscreen on / off (reader)", Groups.Viewer, Ks("ENTER"), w => w.SetFullscreen(!w._fullscreen)),
         Cmd("rate:up", "One tier up", Groups.Rate, Ks("Shift+UP"), (w, i) => w.StepTier(i, +1)),
         Cmd("rate:down", "One tier down", Groups.Rate, Ks("Shift+DOWN"), (w, i) => w.StepTier(i, -1)),

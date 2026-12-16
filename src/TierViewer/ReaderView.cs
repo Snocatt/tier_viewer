@@ -52,6 +52,8 @@ public sealed class ReaderView : UserControl
     bool _dragged;
     string _background = "black";
     bool _edgePending;
+    readonly Grid _root = new();
+    UIElement? _gridHost;
 
     static TextBlock Label(HorizontalAlignment side, Thickness margin) => new()
     {
@@ -95,7 +97,7 @@ public sealed class ReaderView : UserControl
         _lensBrush = new VisualBrush(_scroll) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(_lensBrush, BitmapScalingMode.HighQuality);
         _lens.Background = _lensBrush;
-        var grid = new Grid();
+        var grid = _root;
         grid.Children.Add(_scroll);
         grid.Children.Add(Overlay);
         grid.Children.Add(_message);
@@ -139,6 +141,7 @@ public sealed class ReaderView : UserControl
         };
         PreviewMouseWheel += (_, e) =>
         {
+            if (_gridHost != null) return; // the page grid scrolls itself
             e.Handled = true; // the scroll area would scroll by itself
             if (Keyboard.Modifiers == ModifierKeys.Control) { ZoomWheel?.Invoke(e.Delta > 0 ? +1 : -1, e.GetPosition(this)); return; }
             if (Keyboard.Modifiers != ModifierKeys.None) return;
@@ -153,6 +156,14 @@ public sealed class ReaderView : UserControl
             }
             else if (e.ChangedButton == MouseButton.Middle) { MiddleClicked?.Invoke(); e.Handled = true; }
         };
+    }
+
+    /// <summary>Show a layer over the pages (the page grid), or take it away (null).</summary>
+    public void ShowGrid(UIElement? layer)
+    {
+        if (_gridHost != null) _root.Children.Remove(_gridHost);
+        _gridHost = layer;
+        if (layer != null) _root.Children.Add(layer);
     }
 
     // ---------------- zoom, rotation, magnifier, background ----------------

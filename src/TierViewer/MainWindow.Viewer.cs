@@ -106,6 +106,7 @@ public partial class MainWindow
         _readItem = item;
         int generation = ++_readGeneration;
         _viewReady = false;
+        CloseGrid();
         _reader!.ResetZoom();
         _reader.SetTurn(0, false);
         string? note = null, comicInfo = null;
@@ -591,6 +592,78 @@ public partial class MainWindow
         ShowModeNow();
     }
 
+    // ---------------- thumbnails, page grid, go to page (slice 6) ----------------
+
+    PageGrid? _grid;
+    int _thumbGeneration;
+    const int ThumbBox = 300; // device pixels; grid cells and the slider preview
+
+    /// <summary>A small picture of a page of the open volume (cached; on disk only in personal mode).</summary>
+    Task<BitmapSource?> ThumbTask(int index)
+    {
+        if (_readItem is not { } item || index < 0 || index >= _pages.Count) return Task.FromResult<BitmapSource?>(null);
+        var key = VolumeThumbs.Key(item, index, ThumbBox);
+        if (VolumeThumbs.TryCached(key, out var hit)) return Task.FromResult(hit);
+        var book = _book;
+        var path = _pages[index];
+        return Task.Run(() => VolumeThumbs.Get(key, ThumbBox, () =>
+        {
+            try { return (book != null ? book.Read(index) : File.ReadAllBytes(path), Path.GetFileName(path)); }
+            catch (Exception) { return (null, ""); }
+        }));
+    }
+
+    /// <summary>g: every page as a small picture; pick one to go there.</summary>
+    void TogglePageGrid()
+    {
+        if (_grid != null) { CloseGrid(); return; }
+        if (!ReaderReady || _reader == null || _pages.Count == 0) return;
+        _reader.ShowLens(false);
+        var grid = new PageGrid(_pages.Count, _page,
+            L.F("viewer.gridTitle", "{0} pages · arrows choose, Enter opens, Esc closes", _pages.Count));
+        grid.Picked += i => { CloseGrid(); ShowPage(i); };
+        grid.Closed += CloseGrid;
+        _grid = grid;
+        _reader.ShowGrid(grid);
+        int generation = ++_thumbGeneration;
+        int count = _pages.Count, from = _page;
+        var order = Enumerable.Range(0, count).OrderBy(i => Math.Abs(i - from)).ToList();
+        _ = Task.Run(async () =>
+        {
+            foreach (var i in order)
+            {
+                if (generation != _thumbGeneration) return;
+                var pic = await Dispatcher.InvokeAsync(() => generation == _thumbGeneration ? ThumbTask(i) : Task.FromResult<BitmapSource?>(null)).Task.Unwrap();
+                if (pic != null) _ = Dispatcher.BeginInvoke(() => { if (generation == _thumbGeneration) grid.SetPicture(i, pic); });
+            }
+        });
+    }
+
+    void CloseGrid()
+    {
+        if (_grid == null) return;
+        _thumbGeneration++;
+        _grid = null;
+        _reader?.ShowGrid(null);
+    }
+
+    /// <summary>While the page grid is open it takes every key.</summary>
+    bool GridKey(System.Windows.Input.KeyEventArgs e)
+    {
+        if (_grid == null || !ReaderOpen || _homeVisible) return false;
+        _grid.Key(e);
+        return true;
+    }
+
+    /// <summary>Ctrl+G: type a page number.</summary>
+    void GoToPage()
+    {
+        if (!ReaderReady || _pages.Count == 0) return;
+        var text = Dialogs.AskText(this, L.T("viewer.gotoTitle", "Go to page"),
+            L.F("viewer.gotoPrompt", "Page number (1-{0}):", _pages.Count), (_page + 1).ToString());
+        if (int.TryParse(text?.Trim(), out var n)) { CloseGrid(); ShowPage(Math.Clamp(n, 1, _pages.Count) - 1); }
+    }
+
     // ---------------- zoom and picture (slice 5) ----------------
 
     /// <summary>+ / - / Ctrl+wheel: zoom in or out by a step, at the mouse (wheel) or the middle of the screen.</summary>
@@ -867,6 +940,7 @@ public partial class MainWindow
     /// <summary>Close the reader (q, a video starts, the window closes).</summary>
     void CloseReader()
     {
+        CloseGrid();
         if (!ReaderOpen) return;
         EndReading();
         _pages = new();

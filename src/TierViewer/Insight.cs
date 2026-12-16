@@ -401,6 +401,21 @@ public sealed class InsightView : UserControl
             catch { }
             return;
         }
+        if (item.IsVolume)
+        {
+            // A comic volume: its first page, whole (a cover is taller than the card).
+            target.Stretch = Stretch.Uniform;
+            var key = VolumeThumbs.Key(item, 0, 256);
+            if (VolumeThumbs.TryCached(key, out var cached)) { target.Source = cached; return; }
+            int g = _generation;
+            _ = Task.Run(() =>
+            {
+                if (g != _generation) return;
+                var p = VolumeThumbs.Cover(item, 256);
+                if (p != null) Dispatcher.BeginInvoke(() => target.Source = p);
+            });
+            return;
+        }
         var moments = CentralDb.Current.MomentsOf(item);
         if (moments.Count > 0 && MainWindow.MomentFile(item, moments[0]) is var file && File.Exists(file))
         {

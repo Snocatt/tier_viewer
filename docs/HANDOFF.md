@@ -467,13 +467,26 @@ Done and verified in the app unless marked otherwise:
   JXL (Magick) ~165 ms, AVIF (Magick) ~350 ms per page; prefetch hides these at reading pace. Magick adds ~27.5 MB to the
   app folder (native dll 25 MB). Env var `TIERP_READER_LOG=<file>` logs each decode. Archives show a "later update" note (slice 3).
   Not yet: lazy mpv start for image-only launches (comes with opening images from Explorer, slice 11).
+- **Slice 3, archives (2026-12-16)**: `ArchiveBook.cs` reads pages straight from the archive in memory: .zip/.cbz with
+  System.IO.Compression, .rar/.cbr/.7z/.cb7 and password-protected zips with SharpCompress 0.50.12 (MIT; API is
+  `ArchiveFactory.OpenArchive(path, ReaderOptions)`). Pages = image entries (any folder depth, `__MACOSX`/`._` skipped) in
+  natural order of the entry path. Solid archives (most 7z) are unpacked once in the background in archive order into
+  memory (whole volume held while open; a very large solid 7z would use that much RAM) and each page waits for its turn;
+  others read the asked page under a lock. The reader's 2-ahead/1-behind prefetch works unchanged (`PageTask` reads from
+  `_book`). Locked archives: `OpenArchive` in `MainWindow.Viewer.cs` tries passwords typed this session
+  (`ArchiveBook.KnownPasswords`, memory only, never saved), then `Dialogs.AskPassword` (PasswordBox, "wrong" line on retry);
+  Cancel leaves a note in the reader, rating/tags still work. Page counts: `Volumes.ArchivePages` â†’ `ArchiveBook.CountPages`
+  (file list only); an archive whose file list is encrypted counts once opened (`Library.NoteVolumePages`). Archive keys and
+  fingerprints stay as slice 1 (`name|size`, file `Fingerprint.Compute` like videos). Tested: zip, cbz, solid cb7, stored 7z,
+  7z with encrypted headers, ZipCrypto zip, wrong password, password reuse. RAR: only opening/listing was tested (no RAR
+  with images on the PC and no way to make one; WinRAR isn't installed). Test archives were made with Bandizip's `bz.exe`.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comic reader: slice 2 only (folders); archives, view modes, zoom and the rest of docs/image-viewer are not built yet;
+- Comic reader: slices 1-3 (folders, archives); RAR page reading untested (see slice 3); view modes, zoom and the rest of docs/image-viewer are not built yet;
   the plan is a separate thread.
 
 ## Backlog / ideas

@@ -64,6 +64,34 @@ public static class Dialogs
         return dialog.ShowDialog() == true ? box.Text.Trim() : null;
     }
 
+    /// <summary>Ask for an archive's password (hidden while typing). Returns null when cancelled.</summary>
+    public static string? AskPassword(Window owner, string archiveName, bool wrong)
+    {
+        var dialog = NewDialog(owner, L.T("viewer.passwordTitle", "Password"), 420);
+        var box = new PasswordBox { Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(4, 2, 4, 2) };
+        var ok = new Button { Content = L.T("common.ok", "OK"), IsDefault = true };
+        var cancel = new Button { Content = L.T("common.cancel", "Cancel"), IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        var panel = new StackPanel { Margin = new Thickness(14) };
+        if (wrong)
+            panel.Children.Add(new TextBlock
+            {
+                Text = L.T("viewer.passwordWrong", "That password didn't open it. Try again."),
+                Foreground = Brushes.IndianRed, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap,
+            });
+        panel.Children.Add(new TextBlock { Text = L.F("viewer.passwordPrompt", "\"{0}\" is locked with a password.", archiveName), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(box);
+        panel.Children.Add(new TextBlock
+        {
+            Text = L.T("viewer.passwordNote", "Kept only until Tier Player closes, and tried first on other locked archives."),
+            Foreground = (Brush)Application.Current.FindResource("MutedBrush"), FontSize = 11, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(Ui.Buttons(ok, cancel));
+        dialog.Content = panel;
+        dialog.Loaded += (_, _) => box.Focus();
+        return dialog.ShowDialog() == true ? box.Password : null;
+    }
+
     /// <summary>Ask for one or more tags (comma separated). Returns null when cancelled.</summary>
     public static string? AskTag(Window owner, string itemName, List<(string Tag, int Count)> known, IEnumerable<string> existing)
     {

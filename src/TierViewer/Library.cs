@@ -266,6 +266,13 @@ public sealed partial class Library
         }
     }
 
+    /// <summary>An archive opened with its password: its page count, which its locked file list hid, is kept.</summary>
+    public void NoteVolumePages(MediaItem item, int pages)
+    {
+        item.Pages = pages;
+        if (Db.Volumes.GetValueOrDefault(item.Key) is { } rec && rec.Pages != pages) { rec.Pages = pages; _metaDirty = true; }
+    }
+
     /// <summary>A folder volume's fingerprint was read: kept with its pages so it isn't read again.</summary>
     public void NoteVolumeFingerprint(MediaItem item, string fp)
     {

@@ -15,7 +15,8 @@ public partial class MainWindow
 {
     ReaderView? _reader;
     MediaItem? _readItem;
-    List<string> _pages = new();
+    List<string> _pages = new();             // file paths (folder) or entry names (archive)
+    ArchiveBook? _book;                       // the open archive, while reading one
     int _page, _readDir = +1;
     bool _openAtEnd;                          // the previous volume opens on its last page (going back from page 1)
     readonly Dictionary<int, Task<BitmapSource?>> _pageCache = new();
@@ -65,7 +66,18 @@ public partial class MainWindow
         _current = item;
         _stopped = true;
         _readItem = item;
-        _pages = item.IsFolder ? Volumes.FolderPages(item.FullPath).Select(f => f.FullName).ToList() : new();
+        string? note = null;
+        if (item.IsFolder)
+        {
+            _pages = Volumes.FolderPages(item.FullPath).Select(f => f.FullName).ToList();
+            if (_pages.Count == 0) note = L.T("viewer.noPages", "No pages found in this folder.");
+        }
+        else
+        {
+            _book = OpenArchive(item, out note);
+            _pages = _book?.Pages.ToList() ?? new();
+            if (_book != null && _pages.Count == 0) note = L.T("viewer.noArchivePages", "No pictures found in this archive.");
+        }
         _pageCache.Clear();
         _readSeconds = 0;
         _readPlayCounted = _readReachedEnd = false;
@@ -81,9 +93,7 @@ public partial class MainWindow
 
         if (_pages.Count == 0)
         {
-            _reader.Show(null, "", item.IsFolder
-                ? L.T("viewer.noPages", "No pages found in this folder.")
-                : L.T("viewer.archiveLater", "Comic archives open in a later update. Rating and tags already work."));
+            _reader.Show(null, "", note);
             UpdateTime();
             return;
         }
@@ -141,13 +151,14 @@ public partial class MainWindow
         if (size != _decodeSize) { _pageCache.Clear(); _decodeSize = size; }
         if (_pageCache.TryGetValue(index, out var task) && !task.IsFaulted) return task;
         var path = _pages[index];
+        var book = _book;
         var (w, h) = size;
         task = Task.Run(() =>
         {
-            byte[] bytes;
-            try { bytes = File.ReadAllBytes(path); }
+            byte[]? bytes;
+            try { bytes = book != null ? book.Read(index) : File.ReadAllBytes(path); }
             catch (Exception) { return null; }
-            return PageDecoder.Decode(bytes, Path.GetFileName(path), w, h);
+            return bytes == null ? null : PageDecoder.Decode(bytes, Path.GetFileName(path), w, h);
         });
         _pageCache[index] = task;
         return task;
@@ -233,6 +244,38 @@ public partial class MainWindow
         _readItem = null;
         _pageCache.Clear();
         _shownPage = null;
+        _book?.Dispose();
+        _book = null;
+    }
+
+    /// <summary>Open an archive volume, asking for its password when it is locked (passwords typed this session are
+    /// tried first). Null with a note for the reader when it can't be opened.</summary>
+    ArchiveBook? OpenArchive(MediaItem item, out string? note)
+    {
+        note = null;
+        var result = ArchiveBook.Open(item.FullPath, null, out var book);
+        if (result == ArchiveBook.Result.NeedsPassword)
+        {
+            foreach (var known in ArchiveBook.KnownPasswords.ToList())
+                if (ArchiveBook.Open(item.FullPath, known, out book) == ArchiveBook.Result.Ok) { result = ArchiveBook.Result.Ok; break; }
+            bool wrong = false;
+            while (result != ArchiveBook.Result.Ok)
+            {
+                var password = Dialogs.AskPassword(this, item.Name, wrong);
+                if (password == null) { note = L.T("viewer.locked", "This archive is locked with a password. Rating and tags still work."); return null; }
+                result = ArchiveBook.Open(item.FullPath, password, out book);
+                if (result == ArchiveBook.Result.Ok && !ArchiveBook.KnownPasswords.Contains(password)) ArchiveBook.KnownPasswords.Insert(0, password);
+                else if (result == ArchiveBook.Result.Failed) break;
+                wrong = true;
+            }
+        }
+        if (result != ArchiveBook.Result.Ok || book == null)
+        {
+            note = L.T("viewer.archiveError", "Can't open this archive. It may be damaged or in a format Tier Player doesn't read.");
+            return null;
+        }
+        if (item.Pages != book.Pages.Count) _library?.NoteVolumePages(item, book.Pages.Count);
+        return book;
     }
 
     /// <summary>Close the reader (q, a video starts, the window closes).</summary>

@@ -78,18 +78,8 @@ public static class Volumes
     /// <summary>The key comics had in the mpv script: "dir:lowercased folder name". Still read.</summary>
     public static string LegacyKey(string dir) => TagDb.DirKey(dir);
 
-    /// <summary>Pages in an archive, or null when it can't be counted yet (RAR and 7z come with the archive reader).</summary>
-    public static int? ArchivePages(string path)
-    {
-        var ext = Path.GetExtension(path);
-        if (!ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".cbz", StringComparison.OrdinalIgnoreCase)) return null;
-        try
-        {
-            using var zip = ZipFile.OpenRead(path);
-            return zip.Entries.Count(e => e.Length > 0 && IsImage(e.Name) && !Junk(e.Name) && !e.FullName.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception) { return null; }
-    }
+    /// <summary>Pages in an archive, or null when it can't be counted (file list locked by a password, damaged).</summary>
+    public static int? ArchivePages(string path) => ArchiveBook.CountPages(path);
 
     const int Chunk = 64 * 1024;
 

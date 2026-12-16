@@ -50,6 +50,7 @@
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-x64" Version="15.1.2" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\lib\yt-dlp.exe" Condition="Exists('..\..\lib\yt-dlp.exe')">

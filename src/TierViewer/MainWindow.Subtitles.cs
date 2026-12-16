@@ -116,6 +116,17 @@ public partial class MainWindow
         var files = langs.Prepend("ja").ToList();
         var local = items.Where(i => !i.IsOnline && File.Exists(i.FullPath)).ToList();
         var todo = local.Where(i => !files.All(l => File.Exists(Srt.PathFor(i.FullPath, l)))).ToList();
+        // Some have them already: offer to make those again (Sean: otherwise the only way was deleting files by hand).
+        var made = local.Except(todo).ToList();
+        if (made.Count > 0 && System.Windows.MessageBox.Show(this,
+                made.Count == 1
+                    ? L.F("subs.redo.one", "\"{0}\" has AI subtitles already.\n\nMake them again? The old subtitle files go to the Recycle Bin.", Path.GetFileName(made[0].FullPath))
+                    : L.F("subs.redo.many", "{0} of these videos have AI subtitles already.\n\nMake them again? The old subtitle files go to the Recycle Bin.\nNo = only the videos without subtitles.", made.Count),
+                L.T("subs.redo.title", "AI subtitles"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes)
+        {
+            foreach (var i in made) SubtitleQueue.DeleteSubtitles(i.FullPath);
+            todo = local;
+        }
         if (todo.Count == 0)
         {
             Osd(local.Count == 0 ? "AI subtitles: no video file to work on" : local.Count == 1 ? "AI subtitles: this video has its subtitles already" : $"AI subtitles: all {local.Count} videos have their subtitles already");
@@ -126,6 +137,21 @@ public partial class MainWindow
         UpdateSubtitleActivity();
         Osd($"AI subtitles: {(todo.Count == 1 ? Path.GetFileName(todo[0].FullPath) : todo.Count + " videos")} added to the list" +
             (local.Count > todo.Count ? $" ({local.Count - todo.Count} have subtitles already)" : ""));
+    }
+
+    /// <summary>Delete the AI subtitles of videos (to the Recycle Bin), after asking.</summary>
+    void DeleteSubtitles(IReadOnlyList<MediaItem> items)
+    {
+        var with = items.Where(i => !i.IsOnline && SubtitleQueue.HasSubtitles(i.FullPath)).ToList();
+        if (with.Count == 0) { Osd(L.T("subs.delete.none", "AI subtitles: none to delete")); return; }
+        var ask = with.Count == 1
+            ? L.F("subs.delete.one", "Delete the subtitles of \"{0}\"?\n\nThe .ja / .ko / .en .srt files beside it go to the Recycle Bin.", Path.GetFileName(with[0].FullPath))
+            : L.F("subs.delete.many", "Delete the subtitles of {0} videos?\n\nThe .ja / .ko / .en .srt files beside them go to the Recycle Bin.", with.Count);
+        if (System.Windows.MessageBox.Show(this, ask, L.T("subs.delete.title", "Delete AI subtitles"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        int files = with.Sum(i => SubtitleQueue.DeleteSubtitles(i.FullPath));
+        if (_current is { } cur && with.Contains(cur)) try { _mpv.Command("sub-remove"); } catch (Exception) { }
+        UpdateSubtitleActivity();
+        Osd(L.F("subs.delete.done", "AI subtitles: {0} files moved to the Recycle Bin", files));
     }
 
     bool WhisperReady()

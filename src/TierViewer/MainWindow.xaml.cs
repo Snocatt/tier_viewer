@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         Playlist.ItemCommand += (items, cmd) =>
         {
             if (cmd == "subtitles") QueueSubtitles(items);
+            else if (cmd == "delsubs") DeleteSubtitles(items);
             else if (items.Count == 1 && !IsListOnlyCommand(cmd)) RunCommand(cmd, items[0]);
             else RunOnMany(items, cmd);
         };

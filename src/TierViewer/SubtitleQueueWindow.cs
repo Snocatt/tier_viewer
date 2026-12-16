@@ -26,7 +26,7 @@ public sealed class SubtitleQueueWindow : Window
     readonly RadioButton _pickCurrent = new(), _pickSelected = new(), _pickShown = new();
     readonly CheckBox _ko = new() { Content = "Korean" }, _en = new() { Content = "English" };
     readonly CheckBox _sounds = new() { Content = "Leave moans and other wordless sounds out of the translations" };
-    readonly CheckBox _skip = new() { Content = "Skip videos that already have these subtitles", IsChecked = true };
+    readonly CheckBox _skip = new() { Content = L.T("subs.skip", "Skip videos that already have these subtitles (untick: make them again, the old files go to the Recycle Bin)"), IsChecked = true };
     readonly RadioButton _fast = new() { Content = L.T("subs.fast", "Fast (about 5 minutes for a 4-hour video on an RTX 5080; misses quiet lines)") };
     readonly RadioButton _careful = new() { Content = L.T("subs.careful", "Careful (more accurate: also hears whispers and short words, makes up less; several times slower)") };
     readonly TextBlock _estimate = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
@@ -235,6 +235,9 @@ public sealed class SubtitleQueueWindow : Window
         Settings.Current.WhisperBatch = _fast.IsChecked == true ? 8 : 0;
         Settings.Current.SubtitleSkipSounds = _sounds.IsChecked == true;
         Settings.Current.Save();
+        // Not skipping: what was made before is thrown away, or the job would just reuse the old Japanese file.
+        if (_skip.IsChecked != true)
+            foreach (var i in items.Where(i => SubtitleQueue.HasSubtitles(i.FullPath))) SubtitleQueue.DeleteSubtitles(i.FullPath);
         SubtitleQueue.Add(items.Select(i => i.FullPath), Languages(), Settings.Current.WhisperBatch);
         SubtitleQueue.StartWorker();
         Refresh();

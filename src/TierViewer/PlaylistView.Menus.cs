@@ -67,6 +67,10 @@ public partial class PlaylistView
         if (items.Any(i => !i.IsOnline))
         {
             menu.Items.Add(MenuItem(many ? $"Make AI subtitles for {items.Count(i => !i.IsOnline)} files" : "Make AI subtitles", () => Run("subtitles"), Glyph.Add));
+            int subbed = items.Count(i => !i.IsOnline && SubtitleQueue.HasSubtitles(i.FullPath));
+            if (subbed > 0)
+                menu.Items.Add(MenuItem(many ? L.F("menu.delsubs.many", "Delete AI subtitles ({0})", subbed) : L.T("menu.delsubs", "Delete AI subtitles"),
+                    () => Run("delsubs"), Glyph.Clear));
             menu.Items.Add(new Separator());
         }
 

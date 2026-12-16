@@ -301,6 +301,9 @@ Done and verified in the app unless marked otherwise:
   `Merge` also drops a line seen 3 times in 15 s (alternating loops) and known made-up lines (`MadeUp`). The first use of a model
   downloads it (large-v3-turbo 1.6 GB): progress shows as "downloading the speech model, N%" (before, it looked stuck at 0%).
   large-v3-turbo works once downloaded, but made up more on moans than large-v2 Careful.
+  Delete AI subtitles (2026-12-16, Sean): list right-click "Delete AI subtitles (N)" when a file has .ja/.ko/.en.srt beside it
+  (`SubtitleQueue.DeleteSubtitles`: files to the Recycle Bin, off the list, half-made work deleted). Making subtitles for videos that
+  have them asks "Make them again?" (Yes = old files recycled first); the helper's unticked Skip does the same. Not clicked in testing.
   `--clip_timestamps` is NOT used: it switches VAD off and batched mode ignores it. Whisper (and ffmpeg) are tied to their parent with a
   job object (`ChildProcesses`), so none is left running: before this an orphan Whisper kept the GPU busy and halved the speed.
   GPU care (`GpuStatus.cs`, nvidia-smi): status shows load/VRAM/temperature; Whisper is frozen (NtSuspendProcess) at

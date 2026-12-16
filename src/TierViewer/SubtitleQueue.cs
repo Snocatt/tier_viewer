@@ -104,6 +104,35 @@ public static class SubtitleQueue
         foreach (var i in gone.Where(i => i.State != "working")) SubtitleWork.Find(i.Video)?.Delete();
     }
 
+    /// <summary>The subtitle languages the AI makes (Japanese first), for finding and deleting its files.</summary>
+    public static List<string> AiLanguages() =>
+        new[] { "ja", "ko", "en" }.Concat(Settings.Current.SubtitleLanguages).Distinct().ToList();
+
+    /// <summary>Whether a video has AI-style subtitle files beside it (name.ja.srt / .ko.srt / .en.srt).</summary>
+    public static bool HasSubtitles(string video) => AiLanguages().Any(l => File.Exists(Srt.PathFor(video, l)));
+
+    /// <summary>Throw a video's subtitles away so they can be made again: the files beside it go to the Recycle Bin,
+    /// it leaves the list and its half-made work is deleted. Returns how many files went.</summary>
+    public static int DeleteSubtitles(string video)
+    {
+        Remove(new[] { video });
+        SubtitleWork.Find(video)?.Delete();
+        int gone = 0;
+        foreach (var lang in AiLanguages())
+        {
+            var path = Srt.PathFor(video, lang);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                gone++;
+            }
+            catch (Exception) { }
+        }
+        return gone;
+    }
+
     /// <summary>Stop a video's work; what was made stays saved.</summary>
     public static void Stop(IEnumerable<string> videos) => Change(q =>
     {

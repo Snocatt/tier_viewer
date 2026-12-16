@@ -71,6 +71,29 @@ public static class PageDecoder
         catch (Exception) { return (0, 0); }
     }
 
+    /// <summary>The page with brightness and contrast changed (-100 to 100 each, 0: as it is), like the video's
+    /// picture settings. Only the copy on screen changes, never the file.</summary>
+    public static BitmapSource Adjust(BitmapSource page, int brightness, int contrast)
+    {
+        if (brightness == 0 && contrast == 0) return page;
+        var lut = new byte[256];
+        double gain = (100 + contrast) / 100.0, lift = brightness * 2.55;
+        for (int v = 0; v < 256; v++) lut[v] = (byte)Math.Clamp(Math.Round((v - 127.5) * gain + 127.5 + lift), 0, 255);
+        BitmapSource src = page.Format == PixelFormats.Bgra32 ? page : new FormatConvertedBitmap(page, PixelFormats.Bgra32, null, 0);
+        int w = src.PixelWidth, h = src.PixelHeight, stride = w * 4;
+        var pixels = new byte[stride * h];
+        src.CopyPixels(pixels, stride, 0);
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = lut[pixels[i]];
+            pixels[i + 1] = lut[pixels[i + 1]];
+            pixels[i + 2] = lut[pixels[i + 2]];
+        }
+        var result = BitmapSource.Create(w, h, page.DpiX, page.DpiY, PixelFormats.Bgra32, null, pixels, stride);
+        result.Freeze();
+        return result;
+    }
+
     static double Scale(int w, int h, int maxW, int maxH) =>
         w <= 0 || h <= 0 || maxW <= 0 || maxH <= 0 ? 1 : Math.Min(1, Math.Min((double)maxW / w, (double)maxH / h));
 
@@ -93,6 +116,11 @@ public static class PageDecoder
     {
         using var image = new MagickImage(bytes);
         image.AutoOrient();
+        // A colour profile (wide-gamut or CMYK scans): convert to sRGB so colours look as meant. WIC does this itself.
+        if (image.GetColorProfile() != null || image.ColorSpace == ColorSpace.CMYK)
+        {
+            try { image.TransformColorSpace(ColorProfiles.SRGB); } catch (Exception) { }
+        }
         double s = Scale((int)image.Width, (int)image.Height, maxW, maxH);
         if (s < 1)
             image.Resize(new MagickGeometry((uint)Math.Max(1, Math.Round(image.Width * s)), (uint)Math.Max(1, Math.Round(image.Height * s)))

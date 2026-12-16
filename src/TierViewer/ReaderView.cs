@@ -33,6 +33,25 @@ public sealed class ReaderView : UserControl
     readonly DispatcherTimer _modeTimer;
     bool _rtl, _strip;
     double _targetY = double.NaN, _targetX = double.NaN;
+    // Picture adjustments shown on screen only: rotation and mirroring turn the whole page area.
+    readonly RotateTransform _rotate = new();
+    readonly ScaleTransform _mirror = new();
+    // The magnifier (held z): a round lens that shows the picture under the mouse enlarged.
+    const double LensSize = 340, LensPower = 2.5;
+    readonly Border _lens = new()
+    {
+        Width = LensSize, Height = LensSize, CornerRadius = new CornerRadius(LensSize / 2), BorderThickness = new Thickness(3),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0x50, 0x50, 0x50)), IsHitTestVisible = false,
+        Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 0, Opacity = 0.8 },
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
+    };
+    readonly VisualBrush _lensBrush;
+    // Dragging the picture: a press that moves more than a few pixels pans instead of turning the page.
+    Point? _down;
+    Point _last;
+    bool _dragged;
+    string _background = "black";
+    bool _edgePending;
 
     static TextBlock Label(HorizontalAlignment side, Thickness margin) => new()
     {
@@ -53,6 +72,18 @@ public sealed class ReaderView : UserControl
     public event Action<int>? VolumeButton;
     /// <summary>The vertical scroll position changed (vertical scroll mode follows the page shown).</summary>
     public event Action? Scrolled;
+    /// <summary>Ctrl+wheel: zoom in (+1) or out (-1) at the mouse.</summary>
+    public event Action<int, Point>? ZoomWheel;
+    /// <summary>The middle mouse button (next fit mode).</summary>
+    public event Action? MiddleClicked;
+
+    /// <summary>How much the pages are enlarged over their fit size (1: as the fit mode lays them out).</summary>
+    public double Zoom { get; private set; } = 1;
+    /// <summary>Rotation in degrees (0, 90, 180, 270), applied to the whole page area.</summary>
+    public int Rotation { get; private set; }
+    public bool Mirrored { get; private set; }
+    public bool LensOn => _lens.Visibility == Visibility.Visible;
+    bool Turned => Rotation % 180 != 0;
 
     public ReaderView()
     {
@@ -60,12 +91,17 @@ public sealed class ReaderView : UserControl
         Focusable = false;
         UseLayoutRounding = true;
         _scroll.Content = _pages;
+        _pages.LayoutTransform = new TransformGroup { Children = { _mirror, _rotate } };
+        _lensBrush = new VisualBrush(_scroll) { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(_lensBrush, BitmapScalingMode.HighQuality);
+        _lens.Background = _lensBrush;
         var grid = new Grid();
         grid.Children.Add(_scroll);
         grid.Children.Add(Overlay);
         grid.Children.Add(_message);
         grid.Children.Add(_modeText);
         grid.Children.Add(_pageText);
+        grid.Children.Add(_lens);
         Content = grid;
         _modeTimer = new DispatcherTimer(TimeSpan.FromSeconds(2.5), DispatcherPriority.Background,
             (_, _) => { _modeTimer!.Stop(); _modeText.Visibility = Visibility.Collapsed; }, Dispatcher);
@@ -73,14 +109,39 @@ public sealed class ReaderView : UserControl
 
         MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount == 2) { DoubleClicked?.Invoke(); e.Handled = true; return; }
-            Turn?.Invoke(e.GetPosition(this).X >= ActualWidth / 2 ? +1 : -1);
+            e.Handled = true;
+            if (e.ClickCount == 2) { _down = null; DoubleClicked?.Invoke(); return; }
+            _down = _last = e.GetPosition(this);
+            _dragged = false;
+            CaptureMouse();
+        };
+        MouseMove += (_, e) =>
+        {
+            var p = e.GetPosition(this);
+            if (LensOn) PlaceLens(p);
+            if (_down is not { } down || e.LeftButton != MouseButtonState.Pressed) return;
+            if (!_dragged && (p - down).Length > 6) { _dragged = true; StopScrolling(); Cursor = Cursors.SizeAll; }
+            if (_dragged)
+            {
+                _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - (p.X - _last.X));
+                _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset - (p.Y - _last.Y));
+            }
+            _last = p;
+        };
+        MouseLeftButtonUp += (_, e) =>
+        {
+            if (_down is not { } down) return;
+            _down = null;
+            ReleaseMouseCapture();
+            if (_dragged) { Cursor = LensOn ? Cursors.None : null; return; }
+            Turn?.Invoke(down.X >= ActualWidth / 2 ? +1 : -1);
             e.Handled = true;
         };
         PreviewMouseWheel += (_, e) =>
         {
             e.Handled = true; // the scroll area would scroll by itself
-            if (Keyboard.Modifiers != ModifierKeys.None) return; // Ctrl+wheel: zoom, later
+            if (Keyboard.Modifiers == ModifierKeys.Control) { ZoomWheel?.Invoke(e.Delta > 0 ? +1 : -1, e.GetPosition(this)); return; }
+            if (Keyboard.Modifiers != ModifierKeys.None) return;
             Wheel?.Invoke(e.Delta < 0 ? +1 : -1);
         };
         MouseDown += (_, e) =>
@@ -90,7 +151,108 @@ public sealed class ReaderView : UserControl
                 VolumeButton?.Invoke(e.ChangedButton == MouseButton.XButton2 ? +1 : -1);
                 e.Handled = true;
             }
+            else if (e.ChangedButton == MouseButton.Middle) { MiddleClicked?.Invoke(); e.Handled = true; }
         };
+    }
+
+    // ---------------- zoom, rotation, magnifier, background ----------------
+
+    /// <summary>Enlarge the pages to <paramref name="zoom"/> times their fit size, keeping the picture under
+    /// <paramref name="at"/> (default: the middle of the screen) where it is.</summary>
+    public void SetZoom(double zoom, Point? at = null)
+    {
+        if (Math.Abs(zoom - Zoom) < 1e-6 || _pages.Children.Count == 0) { Zoom = zoom; return; }
+        StopScrolling();
+        var anchor = at ?? new Point(ActualWidth / 2, ActualHeight / 2);
+        var before = PagesBounds();
+        double fx = before.Width > 0 ? (anchor.X - before.X) / before.Width : 0.5;
+        double fy = before.Height > 0 ? (anchor.Y - before.Y) / before.Height : 0.5;
+        double ratio = zoom / Zoom;
+        Zoom = zoom;
+        foreach (var image in _pages.Children.OfType<Image>())
+        {
+            image.Width = Math.Max(1, image.Width * ratio);
+            image.Height = Math.Max(1, image.Height * ratio);
+        }
+        _scroll.UpdateLayout();
+        var after = PagesBounds();
+        _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset + (after.X + fx * after.Width - anchor.X));
+        _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + (after.Y + fy * after.Height - anchor.Y));
+    }
+
+    /// <summary>Forget the zoom without laying out (the next <see cref="ShowPaged"/> lays out at fit size).</summary>
+    public void ResetZoom() => Zoom = 1;
+
+    Rect PagesBounds() =>
+        _pages.ActualWidth > 0 ? _pages.TransformToAncestor(this).TransformBounds(new Rect(0, 0, _pages.ActualWidth, _pages.ActualHeight)) : Rect.Empty;
+
+    /// <summary>Turn the page area by <paramref name="rotation"/> degrees and mirror it left to right.</summary>
+    public void SetTurn(int rotation, bool mirrored)
+    {
+        Rotation = ((rotation % 360) + 360) % 360;
+        Mirrored = mirrored;
+        _rotate.Angle = Rotation;
+        _mirror.ScaleX = mirrored ? -1 : 1;
+    }
+
+    /// <summary>Show or hide the magnifier at the mouse.</summary>
+    public void ShowLens(bool on)
+    {
+        if (on == LensOn) return;
+        _lens.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (_down == null) Cursor = on ? Cursors.None : null;
+        if (on)
+        {
+            var p = Mouse.GetPosition(this);
+            if (p.X < 0 || p.Y < 0 || p.X > ActualWidth || p.Y > ActualHeight) p = new Point(ActualWidth / 2, ActualHeight / 2);
+            PlaceLens(p);
+        }
+    }
+
+    void PlaceLens(Point p)
+    {
+        _lens.Margin = new Thickness(p.X - LensSize / 2, p.Y - LensSize / 2, 0, 0);
+        double side = LensSize / LensPower;
+        _lensBrush.Viewbox = new Rect(p.X - side / 2, p.Y - side / 2, side, side);
+    }
+
+    /// <summary>The colour behind the pages: black, gray, white or edge (the average colour of the page's border).</summary>
+    public void SetBackground(string mode)
+    {
+        _background = mode;
+        Background = mode switch { "gray" => new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80)), "white" => Brushes.White, _ => Brushes.Black };
+        if (mode == "edge")
+        {
+            var shown = _pages.Children.OfType<Image>().Select(i => i.Source).OfType<BitmapSource>().ToList();
+            if (shown.Count > 0) Background = new SolidColorBrush(EdgeColor(shown));
+            else _edgePending = true;
+        }
+    }
+
+    void UpdateEdge(IEnumerable<BitmapSource> pics)
+    {
+        _edgePending = false;
+        var list = pics.ToList();
+        if (_background == "edge" && list.Count > 0) Background = new SolidColorBrush(EdgeColor(list));
+    }
+
+    /// <summary>The average colour of the outer rows and columns of the pages.</summary>
+    static Color EdgeColor(List<BitmapSource> pics)
+    {
+        long r = 0, g = 0, b = 0, n = 0;
+        foreach (var pic in pics)
+        {
+            BitmapSource src = pic.Format == PixelFormats.Bgra32 ? pic : new FormatConvertedBitmap(pic, PixelFormats.Bgra32, null, 0);
+            int w = src.PixelWidth, h = src.PixelHeight;
+            if (w < 1 || h < 1) continue;
+            foreach (var rect in new[] { new Int32Rect(0, 0, w, 1), new Int32Rect(0, h - 1, w, 1), new Int32Rect(0, 0, 1, h), new Int32Rect(w - 1, 0, 1, h) })
+            {
+                var buf = new byte[rect.Width * rect.Height * 4];
+                try { src.CopyPixels(rect, buf, rect.Width * 4, 0); } catch (Exception) { continue; }
+                for (int i = 0; i < buf.Length; i += 4) { b += buf[i]; g += buf[i + 1]; r += buf[i + 2]; n++; }
+            }
+        }
+        return n == 0 ? Colors.Black : Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
     }
 
     double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
@@ -127,18 +289,30 @@ public sealed class ReaderView : UserControl
     /// <summary>One or two pages side by side, given in screen order (left first), sized by <paramref name="fit"/>.
     /// Pages were decoded at least as big as they are shown, so they are only ever reduced here, except where
     /// <paramref name="enlarge"/> lets a small page grow to the window. <paramref name="from"/>: -1 shows the top
-    /// (and the reading side) of a page that doesn't fit, +1 its bottom (turning back).</summary>
+    /// (and the reading side) of a page that doesn't fit, +1 its bottom (turning back), 0 keeps the part shown now
+    /// (the same pages decoded again, sharper). Turned a quarter, the fit mode reads the window sideways; the zoom
+    /// enlarges the result.</summary>
     public void ShowPaged(IReadOnlyList<BitmapSource?> pics, ReaderFit fit, bool enlarge, bool rtl, int from)
     {
         _strip = false;
         _rtl = rtl;
         StopScrolling();
         var shown = pics.Where(p => p != null).Cast<BitmapSource>().ToList();
+        // Keeping the place: the point in the middle of the screen, as a share of the pages.
+        var before = PagesBounds();
+        double fx = 0.5, fy = 0.5;
+        if (from == 0 && before.Width > 0)
+        {
+            fx = (ActualWidth / 2 - before.X) / before.Width;
+            fy = (ActualHeight / 2 - before.Y) / before.Height;
+        }
         UsePages(shown.Count, Orientation.Horizontal);
         _pages.HorizontalAlignment = HorizontalAlignment.Center;
         _pages.VerticalAlignment = VerticalAlignment.Center;
         if (shown.Count == 0) return;
+        UpdateEdge(shown);
         double dpi = Dpi, areaW = Math.Max(ActualWidth, 1), areaH = Math.Max(ActualHeight, 1);
+        if (Turned) (areaW, areaH) = (areaH, areaW);
         double aspects = shown.Sum(p => (double)p.PixelWidth / Math.Max(p.PixelHeight, 1));
         double natural = shown.Min(p => p.PixelHeight / dpi); // the decoded size, the most a page shows without enlarging
         double height = fit switch
@@ -149,6 +323,7 @@ public sealed class ReaderView : UserControl
             _ => Math.Min(areaH, areaW / aspects),
         };
         if (!enlarge || fit == ReaderFit.Original) height = Math.Min(height, natural);
+        height *= Zoom;
         for (int i = 0; i < shown.Count; i++)
         {
             var image = _images[i];
@@ -158,6 +333,13 @@ public sealed class ReaderView : UserControl
         }
         _pages.UpdateLayout();
         _scroll.UpdateLayout();
+        if (from == 0)
+        {
+            var after = PagesBounds();
+            _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset + (after.X + fx * after.Width - ActualWidth / 2));
+            _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + (after.Y + fy * after.Height - ActualHeight / 2));
+            return;
+        }
         _scroll.ScrollToVerticalOffset(from > 0 ? _scroll.ScrollableHeight : 0);
         // Wider than the window: start on the side the page is read from.
         _scroll.ScrollToHorizontalOffset(rtl == from < 0 ? _scroll.ScrollableWidth : 0);
@@ -173,6 +355,7 @@ public sealed class ReaderView : UserControl
         UsePages(count, Orientation.Vertical);
         _pages.HorizontalAlignment = HorizontalAlignment.Center;
         _pages.VerticalAlignment = VerticalAlignment.Top;
+        _edgePending = true;
         for (int i = 0; i < count; i++)
         {
             _images[i].Source = null;
@@ -190,6 +373,7 @@ public sealed class ReaderView : UserControl
         // A page above the screen that changes height would push the page being read: keep it in place.
         double before = image.Height, top = StripTop(index);
         image.Source = page;
+        if (_edgePending && page != null) UpdateEdge(new[] { page });
         image.Height = Math.Max(1, height);
         if (top + before <= _scroll.VerticalOffset && Math.Abs(height - before) > 0.5)
         {
@@ -340,6 +524,7 @@ public sealed class ReaderView : UserControl
     public void Clear()
     {
         StopScrolling();
+        ShowLens(false);
         foreach (var image in _images) image.Source = null;
         _pages.Children.Clear();
         ShowText("");

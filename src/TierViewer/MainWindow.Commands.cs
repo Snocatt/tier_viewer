@@ -100,6 +100,14 @@ public partial class MainWindow
         Cmd("view:fit", "Next fit mode (page, width, height, original)", Groups.Viewer, Ks("a"), w => w.CycleFit(+1)),
         Cmd("view:fitback", "Previous fit mode", Groups.Viewer, Ks("A"), w => w.CycleFit(-1)),
         Cmd("view:enlarge", "Enlarge small pages to the window", Groups.Viewer, Ks(), w => w.ToggleEnlarge(), w => Settings.Current.ReaderEnlarge),
+        Cmd("view:zoomin", "Zoom in", Groups.Viewer, Ks("=", "+", "KP_ADD"), w => w.ZoomStep(+1)),
+        Cmd("view:zoomout", "Zoom out", Groups.Viewer, Ks("-", "KP_SUBTRACT"), w => w.ZoomStep(-1)),
+        Cmd("view:zoomfit", "Zoom: back to fit", Groups.Viewer, Ks("Ctrl+0"), w => w.ZoomTo(1)),
+        Cmd("view:keepzoom", "Keep the zoom when turning pages", Groups.Viewer, Ks(), w => w.ToggleKeepZoom(), w => Settings.Current.ReaderKeepZoom),
+        Cmd("view:magnify", "Magnifier (while held)", Groups.Viewer, Ks("z"), w => w.Magnify()),
+        Cmd("view:rotate", "Rotate 90° (screen only)", Groups.Viewer, Ks("Ctrl+t"), w => w.RotateReader(90)),
+        Cmd("view:mirror", "Mirror left ↔ right (screen only)", Groups.Viewer, Ks(), w => w.MirrorReader(), w => w._reader?.Mirrored == true),
+        Cmd("view:background", "Background colour: black, gray, white, page edge", Groups.Viewer, Ks(), w => w.CycleBackground()),
         Cmd("view:fullscreen", "Fullscreen on / off (reader)", Groups.Viewer, Ks("ENTER"), w => w.SetFullscreen(!w._fullscreen)),
         Cmd("rate:up", "One tier up", Groups.Rate, Ks("Shift+UP"), (w, i) => w.StepTier(i, +1)),
         Cmd("rate:down", "One tier down", Groups.Rate, Ks("Shift+DOWN"), (w, i) => w.StepTier(i, -1)),
@@ -223,6 +231,7 @@ public partial class MainWindow
         }
         if (cmd.StartsWith("digit:")) return;
         if (cmd.StartsWith("view:") && !ReaderOpen) return; // reader keys mean nothing elsewhere
+        if (ReaderOpen && !_homeVisible && ReaderPicture(cmd)) return;
         if (ReaderOpen && !_homeVisible && VideoOnly(cmd)) return;
         // In fullscreen any shortcut brings the controls back, e.g. to show a new rating.
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();

@@ -174,6 +174,7 @@ public partial class MainWindow
 
     string? Lookup(KeyEventArgs e)
     {
+        _lastKey = e.Key == Key.System ? e.SystemKey : e.Key;
         // The comic reader's keys come first while it is open (and not hidden behind the home screen).
         if (ReaderOpen && !_homeVisible)
             foreach (var name in Hotkeys.Names(e))

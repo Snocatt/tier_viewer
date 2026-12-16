@@ -23,7 +23,10 @@ public partial class MainWindow
     int _page, _readDir = +1;                 // _page: the first page shown (spreads: the spread's first page)
     bool _openAtEnd;                          // the previous volume opens on its last page (going back from page 1)
     readonly Dictionary<int, Task<BitmapSource?>> _pageCache = new();
-    (int W, int H) _decodeBox;
+    (int W, int H, int B, int C) _decodeKey;    // what the cached pages were decoded for (size, brightness, contrast)
+    int _brightness, _contrast;               // picture settings for pages (-100 to 100), this run only
+    DispatcherTimer? _zoomTimer, _lensTimer;
+    System.Windows.Input.Key _lastKey;        // the key of the command being run (the magnifier shows while it is held)
     (int W, int H)[] _sizes = Array.Empty<(int, int)>(); // page sizes in pixels, (0, 0) until known
     int _readGeneration;                      // which volume a background job belongs to
     ReaderPrefs _view = new(), _volumeView = new();
@@ -44,6 +47,9 @@ public partial class MainWindow
     ReaderFit Fit => _view.Fit ?? ReaderFit.Whole;
     bool Rtl => _view.RightToLeft == true;
     bool Strip => Layout == ReaderLayout.Strip;
+    /// <summary>The fit mode as the page area sees it: turned a quarter, fit width and fit height trade places.</summary>
+    ReaderFit TurnedFit => _reader?.Rotation % 180 != 0 && Fit is ReaderFit.Width or ReaderFit.Height
+        ? (Fit == ReaderFit.Width ? ReaderFit.Height : ReaderFit.Width) : Fit;
     const int Big = 1 << 16;
 
     void InitReader()
@@ -72,6 +78,9 @@ public partial class MainWindow
         };
         _reader.VolumeButton += d => Step(d);
         _reader.Scrolled += StripScrolled;
+        _reader.ZoomWheel += (d, at) => ZoomStep(d, at);
+        _reader.MiddleClicked += () => CycleFit(+1);
+        _reader.SetBackground(Settings.Current.ReaderBackground);
         _reader.SizeChanged += (_, _) =>
         {
             if (!ReaderOpen) return;
@@ -97,6 +106,8 @@ public partial class MainWindow
         _readItem = item;
         int generation = ++_readGeneration;
         _viewReady = false;
+        _reader!.ResetZoom();
+        _reader.SetTurn(0, false);
         string? note = null, comicInfo = null;
         if (item.IsFolder)
         {
@@ -262,8 +273,13 @@ public partial class MainWindow
     (int W, int H) DecodeBox()
     {
         var (w, h) = _reader!.DeviceSize();
-        if (Strip) return ((int)Math.Ceiling(StripWidth() * VisualTreeHelper.GetDpi(_reader).DpiScaleX), Big);
-        return Fit switch
+        // Zoomed in or magnifying: decode bigger so the enlarged picture stays sharp (never past the file's own size).
+        double sharp = Math.Max(_reader.LensOn ? 2.5 : 1, Strip ? 1 : _reader.Zoom);
+        if (Strip) return ((int)Math.Ceiling(StripWidth() * sharp * VisualTreeHelper.GetDpi(_reader).DpiScaleX), Big);
+        if (_reader.Rotation % 180 != 0) (w, h) = (h, w);
+        w = (int)Math.Min(Big, Math.Ceiling(w * sharp));
+        h = (int)Math.Min(Big, Math.Ceiling(h * sharp));
+        return TurnedFit switch
         {
             ReaderFit.Width => (w, Big),
             ReaderFit.Height => (Big, h),
@@ -272,11 +288,11 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>Vertical scroll: the page width in DIPs (fit width: the window; else capped).</summary>
+    /// <summary>Vertical scroll: the page width in DIPs (fit width: the window; else capped), times the zoom.</summary>
     double StripWidth()
     {
         double area = Math.Max(_reader!.ActualWidth, 1);
-        return Fit == ReaderFit.Width ? area : Math.Min(area, Math.Max(200, Settings.Current.ReaderStripWidth));
+        return (Fit == ReaderFit.Width ? area : Math.Min(area, Math.Max(200, Settings.Current.ReaderStripWidth))) * _reader.Zoom;
     }
 
     double SlotHeight(int index, double width)
@@ -341,6 +357,8 @@ public partial class MainWindow
     void SetCurrentPage(int page)
     {
         CountPageTime();
+        // Each page starts at its fit size unless the zoom is kept (vertical scroll: the zoom is the strip's width).
+        if (page != _page && !Strip && !Settings.Current.ReaderKeepZoom) _reader!.ResetZoom();
         _page = page;
         RecordPage();
         UpdateTime();
@@ -363,25 +381,27 @@ public partial class MainWindow
         if (Layout == ReaderLayout.Spread && SpreadOf(spread.First) != spread) { ShowPage(spread.First, from); return; }
         _shownSpread = spread;
         var order = Rtl ? Enumerable.Reverse(pics).ToList() : pics;
-        _reader!.ShowPaged(order, Fit, Settings.Current.ReaderEnlarge, Rtl, from);
+        _reader!.ShowPaged(order, TurnedFit, Settings.Current.ReaderEnlarge, Rtl, from);
         var failed = pics.Select((p, k) => (p, k)).Where(x => x.p == null).Select(x => Path.GetFileName(_pages[spread.First + x.k])).ToList();
         _reader.ShowText(PageLabel(), failed.Count > 0 ? L.F("viewer.cantRead", "Can't show this page: {0}", string.Join(", ", failed)) : null);
     }
 
     Task<BitmapSource?> PageTask(int index)
     {
-        var box = DecodeBox();
-        if (box != _decodeBox) { _pageCache.Clear(); _decodeBox = box; }
+        var (w, h) = DecodeBox();
+        int brightness = _brightness, contrast = _contrast;
+        if ((w, h, brightness, contrast) != _decodeKey) { _pageCache.Clear(); _decodeKey = (w, h, brightness, contrast); }
         if (_pageCache.TryGetValue(index, out var task) && !task.IsFaulted) return task;
         var path = _pages[index];
         var book = _book;
-        var (w, h) = box;
         task = Task.Run(() =>
         {
             byte[]? bytes;
             try { bytes = book != null ? book.Read(index) : File.ReadAllBytes(path); }
             catch (Exception) { return null; }
-            return bytes == null ? null : PageDecoder.Decode(bytes, Path.GetFileName(path), w, h);
+            var page = bytes == null ? null : PageDecoder.Decode(bytes, Path.GetFileName(path), w, h);
+            try { return page == null ? null : PageDecoder.Adjust(page, brightness, contrast); }
+            catch (Exception) { return page; }
         });
         _pageCache[index] = task;
         return task;
@@ -431,7 +451,8 @@ public partial class MainWindow
             {
                 if (_readItem != item || !Strip || !_stripLoaded.Contains(index)) return;
                 if (b != null) NoteSize(index, (b.PixelWidth, b.PixelHeight));
-                _reader!.SetStripPage(index, b, b != null ? width * b.PixelHeight / Math.Max(b.PixelWidth, 1) : SlotHeight(index, width));
+                double w = StripWidth();
+                _reader!.SetStripPage(index, b, b != null ? w * b.PixelHeight / Math.Max(b.PixelWidth, 1) : SlotHeight(index, w));
             }
             if (task.IsCompletedSuccessfully) Put(task.Result);
             else task.ContinueWith(t => Dispatcher.BeginInvoke(() => Put(t.IsCompletedSuccessfully ? t.Result : null)));
@@ -560,6 +581,7 @@ public partial class MainWindow
                 Settings.Current.Save();
             }
         }
+        _reader!.ResetZoom(); // a new layout or fit starts unzoomed
         int page = _page;
         _pageCache.Clear();
         _shownSpread = (-1, 0);
@@ -567,6 +589,161 @@ public partial class MainWindow
         _page = page;
         ShowPage(page);
         ShowModeNow();
+    }
+
+    // ---------------- zoom and picture (slice 5) ----------------
+
+    /// <summary>+ / - / Ctrl+wheel: zoom in or out by a step, at the mouse (wheel) or the middle of the screen.</summary>
+    void ZoomStep(int dir, Point? at = null)
+    {
+        if (!ReaderReady || _reader == null) return;
+        ZoomTo(dir > 0 ? _reader.Zoom * 1.25 : _reader.Zoom / 1.25, at);
+    }
+
+    void ZoomTo(double zoom, Point? at = null)
+    {
+        if (!ReaderReady || _reader == null || _pages.Count == 0) return;
+        zoom = Math.Clamp(zoom, Strip ? 0.4 : 0.25, 8);
+        if (Math.Abs(zoom - 1) < 0.03) zoom = 1;
+        _reader.SetZoom(zoom, at);
+        PictureNote(zoom == 1 ? L.T("viewer.zoomFit", "Zoom: fit") : L.F("viewer.zoom", "Zoom {0}%", Math.Round(zoom * 100)));
+        // Decode again at the new size once the zooming stops (the enlarged picture is blurry until then).
+        _zoomTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) =>
+        {
+            _zoomTimer!.Stop();
+            Redecode();
+        }, Dispatcher);
+        _zoomTimer.Stop();
+        _zoomTimer.Start();
+    }
+
+    /// <summary>Decode the pages on screen again (new size or picture settings), keeping the part shown.</summary>
+    void Redecode()
+    {
+        if (!ReaderReady || _reader == null || _pages.Count == 0) return;
+        if (!Strip) { ShowPage(_page, from: 0); return; }
+        var had = _stripLoaded.ToList();
+        _stripLoaded.Clear();
+        StripLoad();
+        double width = StripWidth();
+        foreach (var i in had.Where(i => !_stripLoaded.Contains(i)))
+        {
+            _pageCache.Remove(i);
+            _reader.SetStripPage(i, null, SlotHeight(i, width));
+        }
+    }
+
+    void ToggleKeepZoom()
+    {
+        Settings.Current.ReaderKeepZoom = !Settings.Current.ReaderKeepZoom;
+        Settings.Current.Save();
+        PictureNote(Settings.Current.ReaderKeepZoom ? L.T("viewer.keepZoomOn", "Zoom stays when turning pages")
+            : L.T("viewer.keepZoomOff", "Each page starts at its fit size"));
+    }
+
+    /// <summary>Ctrl+T: turn the pages a quarter (screen only).</summary>
+    void RotateReader(int deg)
+    {
+        if (!ReaderReady || _reader == null) return;
+        if (Strip) { Osd(L.T("viewer.rotateNoStrip", "Rotating works in page view, not in vertical scroll")); return; }
+        _reader.SetTurn(_reader.Rotation + deg, _reader.Mirrored);
+        _reader.ResetZoom();
+        Relayout();
+        PictureNote(L.F("viewer.rotation", "Rotate: {0}°", _reader.Rotation));
+    }
+
+    void MirrorReader()
+    {
+        if (!ReaderReady || _reader == null) return;
+        _reader.SetTurn(_reader.Rotation, !_reader.Mirrored);
+        PictureNote(_reader.Mirrored ? L.T("viewer.mirrorOn", "Mirrored (left ↔ right)") : L.T("viewer.mirrorOff", "Mirror: off"));
+    }
+
+    /// <summary>Ctrl+1-4 while reading: brightness and contrast of the pages, like the video's (screen only).</summary>
+    void StepReaderPicture(bool brightness, int step)
+    {
+        if (!ReaderReady) return;
+        int next;
+        if (brightness) next = _brightness = Math.Clamp(_brightness + step, -100, 100);
+        else next = _contrast = Math.Clamp(_contrast + step, -100, 100);
+        Redecode();
+        string value = (next > 0 ? "+" : "") + next;
+        PictureNote(brightness ? L.F("viewer.brightness", "Brightness: {0}", value) : L.F("viewer.contrast", "Contrast: {0}", value));
+    }
+
+    /// <summary>Ctrl+5: brightness and contrast back. Ctrl+R: zoom, rotation and mirroring too.</summary>
+    void ResetReaderPicture(bool all)
+    {
+        if (!ReaderReady || _reader == null) return;
+        _brightness = _contrast = 0;
+        if (all)
+        {
+            _reader.SetTurn(0, false);
+            _reader.ResetZoom();
+            Relayout();
+        }
+        else Redecode();
+        PictureNote(all ? L.T("viewer.pictureResetAll", "Zoom, rotation, brightness and contrast: reset")
+            : L.T("viewer.pictureReset", "Brightness and contrast: reset"));
+    }
+
+    /// <summary>The colour behind the pages: black → gray → white → page edge colour.</summary>
+    void CycleBackground()
+    {
+        var next = Settings.Current.ReaderBackground switch { "black" => "gray", "gray" => "white", "white" => "edge", _ => "black" };
+        Settings.Current.ReaderBackground = next;
+        Settings.Current.Save();
+        _reader?.SetBackground(next);
+        PictureNote(next switch
+        {
+            "gray" => L.T("viewer.bg.gray", "Background: gray"),
+            "white" => L.T("viewer.bg.white", "Background: white"),
+            "edge" => L.T("viewer.bg.edge", "Background: page edge colour"),
+            _ => L.T("viewer.bg.black", "Background: black"),
+        });
+    }
+
+    /// <summary>z (held): the magnifier follows the mouse until the key is let go.</summary>
+    void Magnify()
+    {
+        if (!ReaderReady || _reader == null || _pages.Count == 0 || _reader.LensOn) return;
+        var key = _lastKey;
+        _reader.ShowLens(true);
+        Redecode(); // sharper pages for the lens
+        _lensTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Input, (_, _) =>
+        {
+            if (_reader != null && _reader.LensOn && System.Windows.Input.Keyboard.IsKeyDown((System.Windows.Input.Key)_lensTimer!.Tag)) return;
+            _lensTimer!.Stop();
+            _reader?.ShowLens(false);
+        }, Dispatcher);
+        _lensTimer.Tag = key;
+        _lensTimer.Start();
+    }
+
+    /// <summary>Picture commands of the video (Ctrl+= / Ctrl+- zoom, brightness, contrast, Ctrl+R) act on the pages
+    /// while reading. True when the command was taken.</summary>
+    bool ReaderPicture(string cmd)
+    {
+        switch (cmd)
+        {
+            case "zoom:in": ZoomStep(+1); return true;
+            case "zoom:out": ZoomStep(-1); return true;
+            case "zoom:reset": ZoomTo(1); return true;
+            case "rotate": RotateReader(90); return true;
+            case "brightness:up": StepReaderPicture(true, +5); return true;
+            case "brightness:down": StepReaderPicture(true, -5); return true;
+            case "contrast:up": StepReaderPicture(false, +5); return true;
+            case "contrast:down": StepReaderPicture(false, -5); return true;
+            case "picture:reset": ResetReaderPicture(false); return true;
+            case "reset": ResetReaderPicture(true); return true;
+            default: return false;
+        }
+    }
+
+    void PictureNote(string text)
+    {
+        _reader?.ShowMode(text);
+        StatusText.Text = text;
     }
 
     void ShowModeNow()

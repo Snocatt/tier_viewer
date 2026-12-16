@@ -497,12 +497,26 @@ Done and verified in the app unless marked otherwise:
   a/d, Dashboard and audio while reading (spec). Not yet: zoom/pan (slice 5), auto-scroll (slideshow, slice 11), series view in a
   real series tree (slice 7 may change the series key), split drawing of >16k px strips.
 
+- **Slice 5, zoom and picture (2026-12-16)**: `ReaderView` has `Zoom` (times the fit size; paged: image sizes, vertical scroll: the
+  strip width via `StripWidth()`), `SetZoom(z, at)` keeps the point under the mouse, a turn/mirror `LayoutTransform` on the page panel
+  (`SetTurn`; a quarter turn swaps the area and fit width/height, `TurnedFit`; not in vertical scroll), a magnifier lens (VisualBrush of
+  the scroll area, 2.5x, round, follows the mouse; shown while the key is held, polled with `Keyboard.IsKeyDown(_lastKey)`), drag to pan
+  (a press moving > 6 px pans instead of turning), Ctrl+wheel zoom at the mouse, middle click = next fit, and the background (black, gray,
+  white, edge = average colour of the page border; `Settings.ReaderBackground`). Keys (viewer layer): = + Num+ zoom in, - Num- out,
+  Ctrl+0 fit, z magnifier, Ctrl+T rotate; view:mirror, view:background, view:keepzoom have no key (View › Comic reader). The video
+  picture commands act on pages while reading (`ReaderPicture`: Ctrl+= / Ctrl+-, Ctrl+1-4 contrast/brightness, Ctrl+5, Ctrl+R resets
+  zoom/turn/picture). Brightness/contrast are applied at decode (`PageDecoder.Adjust`, LUT; this run only); the cache key is
+  (size, brightness, contrast). Sharpness: after zooming stops (300 ms) or with the lens, pages are decoded again at zoom (or 2.5x) times
+  the screen size, never past the file's size (`Redecode`, keeps the part shown via `ShowPaged(from: 0)`). Zoom resets on a page turn
+  unless `ReaderKeepZoom`, and on a layout/fit change; turn and mirror reset per volume. Magick path converts colour profiles / CMYK to
+  sRGB. Not done: tiled drawing of > 10k px pages. Note: screenshots on Sean's HDR screen show pale page colours as white.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comic reader: slices 1-3 (folders, archives); RAR page reading untested (see slice 3); view modes, zoom and the rest of docs/image-viewer are not built yet;
+- Comic reader: slices 1-5 done; RAR page reading untested (see slice 3); slices 6+ of docs/image-viewer are not built yet;
   the plan is a separate thread.
 
 ## Backlog / ideas

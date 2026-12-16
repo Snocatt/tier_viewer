@@ -52,6 +52,10 @@ public sealed class Settings
     public string ReaderView { get; set; } = "";
     public bool ReaderEnlarge { get; set; } = true;
     public double ReaderStripWidth { get; set; } = 800;
+    /// <summary>Comic reader: the zoom stays when a page is turned (else each page starts at its fit size), and the
+    /// colour behind the pages: black, gray, white or edge (the colour of the page border).</summary>
+    public bool ReaderKeepZoom { get; set; }
+    public string ReaderBackground { get; set; } = "black";
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>

@@ -101,20 +101,14 @@ public partial class MainWindow
     /// <summary>The next volume of the series (in name order) when there is one in play, else the next item.</summary>
     void NextVolume()
     {
-        if (_readItem?.Series is { } s && !_random)
-        {
-            var all = s.Top.AllVolumes.OrderBy(v => MediaItem.NaturalKey(v.FullPath), StringComparer.Ordinal).ToList();
-            int at = all.IndexOf(_readItem);
-            var ok = Playable();
-            if (at >= 0 && all.Skip(at + 1).FirstOrDefault(ok) is { } next) { Play(next); return; }
-        }
+        if (_readItem is { } item && !_random && NextVolumeOf(item) is { } next) { Play(next); return; }
         Step(+1);
     }
 
     MediaItem? NextVolumeOf(MediaItem item)
     {
         if (item.Series is not { } s) return null;
-        var all = s.Top.AllVolumes.OrderBy(v => MediaItem.NaturalKey(v.FullPath), StringComparer.Ordinal).ToList();
+        var all = Reading.InOrder(s.Top);
         int at = all.IndexOf(item);
         return at >= 0 ? all.Skip(at + 1).FirstOrDefault(Playable()) : null;
     }

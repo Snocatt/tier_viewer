@@ -60,6 +60,8 @@ public sealed class Settings
     public bool SeriesCollapse { get; set; } = true;
     /// <summary>Comic reader: turning past the last page shows a rating card before the next volume.</summary>
     public bool ReaderAskRating { get; set; } = true;
+    /// <summary>Insight shows: "all", "video" or "comic".</summary>
+    public string InsightKind { get; set; } = "all";
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>

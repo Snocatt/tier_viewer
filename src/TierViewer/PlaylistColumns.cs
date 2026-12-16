@@ -73,6 +73,8 @@ public static class PlaylistColumns
         ["eloedge"] = ("edge", i => EloEdge(i), null),
         ["value"] = ("value", i => WatchPerGb(i), "h/GB"),
         ["trend"] = ("trend", i => TrendMinutes(i) ?? 0, "min"),
+        ["pages"] = ("pages", i => i.IsVolume ? i.Pages : null, null),
+        ["readpct"] = ("read", i => Reading.Percent(i), "%"),
     };
 
     static ColumnDef[] WithRules(ColumnDef[] cols) =>
@@ -98,6 +100,9 @@ public static class PlaylistColumns
         new("elo", "Elo", "arena", 46, true, i => U(i)?.Elo, i => U(i)?.Elo is { } e ? e.ToString("0") : "", true),
         new("skips", "Skips", "watching", 44, true, i => U(i)?.Skips ?? 0, i => U(i) is { Skips: > 0 } u ? u.Skips.ToString() : "", true),
         new("finish", "Finish %", "watching", 60, true, i => U(i)?.FinishRate, i => U(i)?.FinishRate is { } f ? $"{f:0}%" : "", true),
+        new("pages", "Pages", "watching", 52, false, i => i.IsVolume ? i.Pages : null, i => i.IsVolume && i.Pages is { } p ? p.ToString() : "", true),
+        new("readpct", "Read %", "watching", 56, false, i => Reading.Percent(i), i => Reading.Percent(i) is { } r ? $"{r:0}%" : "", true,
+            Tip: i => i.IsVolume ? L.F("list.readTip", "{0} of {1} pages read", Reading.PagesRead(i), i.Pages ?? 0) : ""),
 
         // Off by default (2026-12-16): from data the app already has, plus Date added and Resolution.
         new("added", "Date added", "file", 96, false, i => CentralDb.Current.AddedOf(i), i => CentralDb.Current.AddedOf(i) is { } t ? Date(t) : "", true,

@@ -19,9 +19,9 @@ public sealed record HomeTool(string Name, string Hint, string Key, Action Run);
 
 /// <summary>Insight groups, built from play statistics, the tier history and the arena record (CentralDb).
 /// Sections: Enjoy (gold), Rediscover (blue), Re-rate (orange). Empty groups are left out.</summary>
-public static class Insight
+public static partial class Insight
 {
-    public static readonly (string Name, string Color)[] Sections = { ("Enjoy", "#D4A63F"), ("Rediscover", "#4A9EFF"), ("Re-rate", "#F08A3C") };
+    public static readonly (string Name, string Color)[] Sections = { ("Read", "#5FC48A"), ("Enjoy", "#D4A63F"), ("Rediscover", "#4A9EFF"), ("Re-rate", "#F08A3C") };
 
     public static List<InsightGroup> Build(IReadOnlyCollection<MediaItem> items)
     {
@@ -37,6 +37,8 @@ public static class Insight
             var l = list.ToList();
             if (l.Count > 0) groups.Add(new InsightGroup(id, section, title, desc, l));
         }
+
+        AddReading(items, Add);
 
         // ---- Enjoy ----
         Add("favorites", "Enjoy", "Your Favorites", "Played the most, watched to the end, or marked with favourite moments.",
@@ -132,6 +134,28 @@ public sealed class InsightView : UserControl
     public List<HomeStep> Steps { get; set; } = new();
     public List<HomeTool> Tools { get; set; } = new();
 
+    /// <summary>The list has both videos and comics: a switch All / Videos / Comics shows at the top (Settings.InsightKind).</summary>
+    public bool MixedKinds { get; set; }
+    public event Action? KindChanged;
+
+    UIElement KindSwitch()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, _compact ? 4 : 0, 0, _compact ? 2 : 8) };
+        foreach (var (kind, label) in new[] { ("all", L.T("insight.kindAll", "All")), ("video", L.T("insight.kindVideos", "Videos")), ("comic", L.T("insight.kindComics", "Comics")) })
+        {
+            bool on = Settings.Current.InsightKind == kind;
+            var b = new Button
+            {
+                Content = label, Style = (Style)Application.Current.FindResource("FlatButton"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0),
+                BorderBrush = on ? Find("AccentBrush") : Find("BorderBrush"), BorderThickness = new Thickness(1), Focusable = false,
+            };
+            string k = kind;
+            b.Click += (_, _) => { Settings.Current.InsightKind = k; Settings.Current.Save(); KindChanged?.Invoke(); };
+            row.Children.Add(b);
+        }
+        return row;
+    }
+
     public InsightView(bool compact)
     {
         _compact = compact;
@@ -163,6 +187,7 @@ public sealed class InsightView : UserControl
             var hint = $"{fileCount} files. Click a cover to play its group from there.";
             if (HomeKey != "") hint += $"  {HomeKey} opens this screen again.";
             _body.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 14, Margin = new Thickness(0, 2, 0, 8) });
+            if (MixedKinds) _body.Children.Add(KindSwitch());
             if (Steps.Count > 0)
             {
                 _body.Children.Add(Heading("NEXT STEPS", Find("AccentBrush")));
@@ -171,6 +196,7 @@ public sealed class InsightView : UserControl
                 _body.Children.Add(row);
             }
         }
+        if (_compact && MixedKinds) _body.Children.Add(KindSwitch());
         if (groups.Count == 0)
             _body.Children.Add(new TextBlock { Text = "Nothing to show yet. Play a few files and come back.", Foreground = Find("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
         foreach (var (section, color) in Insight.Sections)

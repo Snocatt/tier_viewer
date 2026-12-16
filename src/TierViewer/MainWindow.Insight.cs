@@ -26,6 +26,7 @@ public partial class MainWindow
             view.PlayRequested += PlayInsight;
             view.TournamentRequested += g => InsightTournament(g.Title, g.Items.Select(x => x.Item).ToList());
             view.RerateRequested += Rerate;
+            view.KindChanged += RefreshInsight;
         }
     }
 
@@ -65,7 +66,16 @@ public partial class MainWindow
         if ((order.FirstOrDefault(Playlist.InScope) ?? order.FirstOrDefault()) is { } first) Play(first);
     }
 
-    List<InsightGroup> InsightGroups() => Insight.Build(Playlist.Shown.ToList());
+    List<InsightGroup> InsightGroups()
+    {
+        var items = Playlist.Shown.ToList();
+        bool mixed = items.Any(i => i.IsVolume) && items.Any(i => !i.IsVolume);
+        if (_home != null) _home.MixedKinds = mixed;
+        if (_insightSide != null) _insightSide.MixedKinds = mixed;
+        if (mixed && Settings.Current.InsightKind != "all")
+            items = items.Where(i => i.IsVolume == (Settings.Current.InsightKind == "comic")).ToList();
+        return Insight.Build(items);
+    }
 
     void RefreshInsight()
     {

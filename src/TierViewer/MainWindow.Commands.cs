@@ -235,6 +235,7 @@ public partial class MainWindow
     /// <summary>Run a command on an item (default: the one playing).</summary>
     public void RunCommand(string cmd, MediaItem? target = null)
     {
+        if (target == null && _tagPick == null && cmd is "remove" or "trash" && RemoveGroups(cmd == "trash")) return;
         if (target == null && _tagPick == null && SeriesCommand(cmd)) return;
         // Several files selected in the focused list: rating, tag and remove keys act on all of them.
         if (target == null && _tagPick == null && IsItemCommand(cmd) && Playlist.FocusedFiles() is { Count: > 1 } many)
@@ -337,6 +338,21 @@ public partial class MainWindow
         if (cmd == "rate:clear") lib.Batch("Clear rating", () => { foreach (var i in items) lib.Rate(i, null); });
         else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var n))
             lib.Batch("Rate " + (Config.ByStars(n)?.Label ?? n.ToString()), () => { foreach (var i in items) lib.Rate(i, n); });
+    }
+
+    /// <summary>
+    /// Del / Shift+Del with a group header or series line selected in the list: act on every file of those groups
+    /// (and any files selected beside them). Recycling a whole group always asks first. False when no group row
+    /// is selected.
+    /// </summary>
+    bool RemoveGroups(bool trash)
+    {
+        if (_library == null || Playlist.FocusedGroupFiles() is not { } files) return false;
+        if (files.Count == 0) { Osd(L.T("list.groupEmpty", "Nothing to remove in this group")); return true; }
+        if (trash && MessageBox.Show(this, L.F("list.trashGroup", "Move all {0} files of the selected group to the Recycle Bin?", files.Count),
+                AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return true;
+        RemoveItems(files, trash);
+        return true;
     }
 
     /// <summary>Del: take the item out of the list. Shift+Del: also send the file to the Recycle Bin.</summary>

@@ -431,6 +431,29 @@ public partial class PlaylistView : UserControl
     public List<MediaItem> FocusedFiles() =>
         List.IsKeyboardFocusWithin && SelectedFiles() is { Count: > 1 } files ? files : new();
 
+    /// <summary>
+    /// While the focused list's selection holds a group header or a comic series line: every file those rows stand
+    /// for (shown by the filter), plus any files selected beside them, in list order. Null when no such row is
+    /// selected, so Del / Shift+Del then act on the files as before.
+    /// </summary>
+    public List<MediaItem>? FocusedGroupFiles()
+    {
+        if (!List.IsKeyboardFocusWithin) return null;
+        var rows = List.SelectedItems.Cast<Row>().ToList();
+        if (!rows.Any(r => r.IsHeader || r.IsSeries)) return null;
+        var want = new HashSet<MediaItem>();
+        var groups = BuildGroups();
+        foreach (var r in rows)
+        {
+            if (r.Item != null) want.Add(r.Item);
+            else if (r.Series is { } s) want.UnionWith(s.AllVolumes.Where(Matches));
+            else if (r.IsHeader && groups.FirstOrDefault(g => g.Id == r.GroupId) is { } g) want.UnionWith(g.Items.Where(Matches));
+        }
+        // List order: the play order covers folded groups too; anything left (out of scope) goes last.
+        var order = PlayOrder();
+        return order.Where(want.Contains).Concat(want.Except(order)).Distinct().ToList();
+    }
+
     static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId && a.Series == b.Series;
 
     static bool SameLayout(List<Row> a, List<Row> b)

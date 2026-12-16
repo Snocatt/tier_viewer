@@ -536,6 +536,8 @@ public sealed partial class Library
         public int Tries;
         /// <summary>Rename while moving (null keeps the name).</summary>
         public string? NewName;
+        /// <summary>Subtitle files moved along with the video: [from, to] full paths.</summary>
+        public List<string[]> Sidecars = new();
     }
 
     // ---------------- tier in file names ----------------
@@ -1075,6 +1077,12 @@ public sealed partial class Library
             if (m.Item.IsFolder) Directory.Move(m.To!, m.From); else File.Move(m.To!, m.From);
         }
         catch (Exception) { return false; }
+        if (!m.Item.IsFolder)
+        {
+            SidecarsBack(m.Sidecars);
+            m.Sidecars = new();
+            SubtitleQueue.Moved(m.To!, m.From);
+        }
         if (m.NewKey != null && m.Db.Files.Remove(m.NewKey, out var e))
             m.Db.Files[m.Item.IsFolder ? Volumes.FolderKey(m.From, m.Item.Size) : TagDb.FileKey(m.From)] = e;
         m.Item.SetPath(m.From);
@@ -1116,7 +1124,13 @@ public sealed partial class Library
                 m.Db.Set(oldKey, e0);
             }
             if (m.Item.IsFolder) Directory.Move(m.From, dest); // a folder volume moves whole, never page by page
-            else File.Move(m.From, dest);
+            else
+            {
+                var subs = SubtitleInfo.SidecarFiles(m.From);
+                File.Move(m.From, dest);
+                m.Sidecars = MoveSidecars(subs, m.From, dest);
+                SubtitleQueue.Moved(m.From, dest);
+            }
             m.To = dest;
             m.Done = true;
             m.Item.SetPath(dest);
@@ -1135,6 +1149,28 @@ public sealed partial class Library
             error = ex.Message;
             return false;
         }
+    }
+
+    /// <summary>Move a video's subtitle files after it, renamed to its new base name ("old.ja.srt" → "new.ja.srt").
+    /// One whose new name is taken stays where it is. Returns the [from, to] pairs moved.</summary>
+    static List<string[]> MoveSidecars(List<string> subs, string from, string to)
+    {
+        var moved = new List<string[]>();
+        var (oldStem, newStem) = (Path.GetFileNameWithoutExtension(from), Path.GetFileNameWithoutExtension(to));
+        var dir = Path.GetDirectoryName(to)!;
+        foreach (var s in subs)
+        {
+            var dest = Path.Combine(dir, newStem + Path.GetFileName(s)[oldStem.Length..]);
+            if (string.Equals(s, dest, StringComparison.OrdinalIgnoreCase) || File.Exists(dest)) continue;
+            try { File.Move(s, dest); moved.Add(new[] { s, dest }); } catch (Exception) { }
+        }
+        return moved;
+    }
+
+    static void SidecarsBack(IEnumerable<string[]> pairs)
+    {
+        foreach (var p in pairs.Reverse())
+            try { if (File.Exists(p[1]) && !File.Exists(p[0])) File.Move(p[1], p[0]); } catch (Exception) { }
     }
 
     static string UniqueDest(string dir, string name)

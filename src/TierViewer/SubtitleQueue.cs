@@ -92,6 +92,22 @@ public static class SubtitleQueue
         return n;
     });
 
+    /// <summary>A listed video was moved or renamed: the list follows it. One being worked on stops and starts again at the
+    /// new place, going on from its saved lines (those are kept by file name and size, not by path).</summary>
+    public static void Moved(string from, string to)
+    {
+        if (!File.Exists(QueuePath)) return;
+        Change(q =>
+        {
+            foreach (var i in q.Items.Where(i => Same(i.Video, from)))
+            {
+                i.Video = to;
+                if (i.State == "working") i.State = "waiting";
+            }
+            return 0;
+        });
+    }
+
     /// <summary>Take videos off the list. Half-made lines of an unfinished one are thrown away (Stop keeps them).</summary>
     public static void Remove(IEnumerable<string> videos)
     {
@@ -261,8 +277,8 @@ public static class SubtitleQueue
             catch (OperationCanceledException)
             {
                 (state, message) = ("stopped", "stopped");
-                // Taken off the list while it was worked on: its half-made lines go too.
-                if (!Read().Items.Any(i => Same(i.Video, video))) SubtitleWork.Find(video)?.Delete();
+                // Taken off the list while it was worked on: its half-made lines go too (not when the video was moved: the list follows it).
+                if (File.Exists(video) && !Read().Items.Any(i => Same(i.Video, video))) SubtitleWork.Find(video)?.Delete();
             }
             catch (Exception ex) { (state, message) = ("failed", ex.Message); }
             cts.Cancel();

@@ -146,7 +146,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
     seek-bar hover time, emergency key).
 - `Library.cs`: items, rating, moves (pending while a file plays), undo/redo (`EntryUndo`,
   `BatchUndo`), tag ops, folder→tag candidates, old tier folders as a fallback tier (`FolderStars`). `Library.Folders.cs`: folder reorganizer (`PlanFolders`, `RunFolders`,
-  `UndoFolders`, move logs). `FolderReorganizeWindow.cs`: its dialog.
+  `UndoFolders`, move logs). `FolderReorganizeWindow.cs`: its dialog. Every file move (`DoMove`) takes the video's subtitle files along (`SubtitleInfo.SidecarFiles`: same base name, with or without a language part, renamed to the new name), logged with the move (extra pairs after [from, to] in a move log) and put back by undo; the AI subtitle list follows moved videos (`SubtitleQueue.Moved`).
 - `TagDb.cs`: .tags.json. `CentralDb.cs`: library.json. `Fingerprint.cs`. `Settings.cs`. `Config.cs` (tiers).
 - `PlaylistView.Selection.cs` (2026-12-16): Explorer-style drag box (Canvas `BoxLayer` over the list; plain / Ctrl / Shift drag, edge auto-scroll, Esc restores), rows found by index + measured heights; "N selected · min · size" in the header text. Column sort: header click (`SortBy`; numbers/dates start largest first), ▲▼ via `ColumnSort.Glyph` in the App.xaml header template. Plan: `docs/playlist-overhaul/SPEC.md` (slices 0-15 done).
 - `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language

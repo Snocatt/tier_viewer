@@ -46,6 +46,33 @@ public static class SubtitleInfo
         return result.Distinct().OrderBy(l => l).ToList();
     }
 
+    /// <summary>
+    /// The subtitle files that belong to a video and should move or be renamed with it: same base name, with or
+    /// without a language part ("clip.srt", "clip.ja.srt", "clip.en.forced.ass"). A file that better fits another
+    /// video in the folder ("clip.part2.srt" when "clip.part2.mp4" is there) is left to that video.
+    /// </summary>
+    public static List<string> SidecarFiles(string video)
+    {
+        var result = new List<string>();
+        if (Path.GetDirectoryName(video) is not { Length: > 0 } dir || !Directory.Exists(dir)) return result;
+        var stem = Path.GetFileNameWithoutExtension(video);
+        string[] files;
+        try { files = Directory.GetFiles(dir); } catch (Exception) { return result; }
+        bool Owns(string bare, string s) => bare.Equals(s, StringComparison.OrdinalIgnoreCase) ||
+            bare.StartsWith(s + ".", StringComparison.OrdinalIgnoreCase);
+        // Other (non-subtitle) files whose names start like this video's: they may own some of the subtitles.
+        var longer = files.Where(f => !Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+            .Select(Path.GetFileNameWithoutExtension).OfType<string>()
+            .Where(s => s.Length > stem.Length && Owns(s, stem)).ToList();
+        foreach (var f in files)
+        {
+            if (!Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) continue;
+            var bare = Path.GetFileNameWithoutExtension(f);
+            if (Owns(bare, stem) && !longer.Any(s => Owns(bare, s))) result.Add(f);
+        }
+        return result;
+    }
+
     /// <summary>Subtitle tracks inside the file: null = not known yet (never played since this was added).</summary>
     public static int? Embedded(MediaItem item) => item.IsOnline ? null : CentralDb.Current.UsageOf(item)?.Subs;
 

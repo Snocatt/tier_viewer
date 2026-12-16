@@ -31,6 +31,10 @@ public sealed partial class Library
         public string ToFull => Path.Combine(Base, To);
         public bool Unchanged => string.Equals(Item.FullPath, ToFull, StringComparison.OrdinalIgnoreCase);
 
+        int? _subs;
+        /// <summary>Subtitle files beside the video that move with it.</summary>
+        public int Subtitles => _subs ??= Item.IsFolder || Item.IsOnline ? 0 : SubtitleInfo.SidecarFiles(Item.FullPath).Count;
+
         public string Note
         {
             get
@@ -40,6 +44,7 @@ public sealed partial class Library
                 if (Missing.Count > 0) parts.Add("no " + string.Join(", ", Missing));
                 if (Several.Count > 0) parts.Add("several " + string.Join(", ", Several) + ": first used");
                 if (Edited) parts.Add("edited");
+                if (Subtitles > 0) parts.Add(L.F("reorg.subs", "+{0} subtitles", Subtitles));
                 return string.Join(" · ", parts);
             }
         }
@@ -209,7 +214,8 @@ public sealed partial class Library
             var move = new Move { Item = fm.Item, From = fm.Item.FullPath, ToDir = Path.GetDirectoryName(to)!, Db = Db, NewName = Path.GetFileName(to) };
             if (DoMove(move, out _))
             {
-                log.Moves.Add(new[] { move.From, move.To! });
+                // [from, to, then each subtitle file's from, to]
+                log.Moves.Add(new[] { move.From, move.To! }.Concat(move.Sidecars.SelectMany(s => s)).ToArray());
                 oldDirs.Add(Path.GetDirectoryName(move.From)!);
             }
             else failed++;
@@ -305,6 +311,11 @@ public sealed partial class Library
                 restored++;
             }
             catch (Exception) { failed++; continue; }
+            if (!folder)
+            {
+                SidecarsBack(log.Moves[i].Skip(2).Chunk(2).Where(p => p.Length == 2));
+                SubtitleQueue.Moved(to, from);
+            }
             if (item != null) UnitFollows(item, to, from);
             if (folder)
             {

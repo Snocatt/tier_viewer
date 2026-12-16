@@ -139,6 +139,7 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   `BatchUndo`), tag ops, folder→tag candidates, old tier folders as a fallback tier (`FolderStars`). `Library.Folders.cs`: folder reorganizer (`PlanFolders`, `RunFolders`,
   `UndoFolders`, move logs). `FolderReorganizeWindow.cs`: its dialog.
 - `TagDb.cs`: .tags.json. `CentralDb.cs`: library.json. `Fingerprint.cs`. `Settings.cs`. `Config.cs` (tiers).
+- `PlaylistView.Selection.cs` (2026-12-16): Explorer-style drag box (Canvas `BoxLayer` over the list; plain / Ctrl / Shift drag, edge auto-scroll, Esc restores), rows found by index + measured heights; "N selected · min · size" in the header text. Column sort: header click (`SortBy`; numbers/dates start largest first), ▲▼ via `ColumnSort.Glyph` in the App.xaml header template. Plan for the rest: `docs/playlist-overhaul/SPEC.md` (slices 2-15).
 - `PlaylistView.xaml(.cs)`: list, columns, views (tiers/folders/tags), scope, and the search language
   (`WordMatches`: `a|b`, `-x`, `?`, `untagged`, `held`, `#tag`, rules such as
   `plays>=3 win<40 elo<1450 skips>=2 finish<30 days>30 len/size/marks/w/l`).

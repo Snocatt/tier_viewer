@@ -182,7 +182,7 @@ public partial class PlaylistView
         foreach (var key in SortKeys)
         {
             var k = key;
-            var mi = MenuItem(k == "#" ? "List order (#)" : k, () => { _sortDescending = false; _sortKey = k; Rebuild(); });
+            var mi = MenuItem(k == "#" ? "List order (#)" : k, () => SortBy(k, toggle: false));
             mi.IsChecked = _sortKey == k;
             sort.Items.Add(mi);
         }

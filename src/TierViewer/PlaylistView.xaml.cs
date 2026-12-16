@@ -323,10 +323,12 @@ public partial class PlaylistView : UserControl
 
         int count = Shown.Count();
         int matching = _filter.Length == 0 ? count : Shown.Count(Matches);
-        HeaderText.Text = count == 0 ? "" : _filter.Length == 0 ? $"{count} items" : $"{matching} of {count}";
+        _countText = count == 0 ? "" : _filter.Length == 0 ? L.F("list.count", "{0} items", count) : L.F("list.matching", "{0} of {1}", matching, count);
+        UpdateHeaderText();
         HiddenButton.Content = $"Hidden ({Hidden.Count})";
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildTierChips();
+        MarkSort();
     }
 
     /// <summary>One chip per tier (S first): dot, label and count; lit while that tier is in the playing scope.</summary>
@@ -496,31 +498,21 @@ public partial class PlaylistView : UserControl
 
     // ---------------- mouse and keys ----------------
 
-    Row? _dragAnchor;
-    bool _dragging;
-    Point _pressAt;        // where the press began, in list coordinates
-    double _pressInRow;    // how far down the anchor row the press was, so the box follows it when the list scrolls
-    Marquee? _marquee;
-
     void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // A plain press may start a drag selection.
-        EndMarquee();
-        _dragAnchor = Keyboard.Modifiers == ModifierKeys.None && e.ClickCount == 1 ? RowAt(e.OriginalSource) : null;
-        _dragging = false;
-        _pressAt = e.GetPosition(List);
-        _pressInRow = _dragAnchor != null && List.ItemContainerGenerator.ContainerFromItem(_dragAnchor) is FrameworkElement c
-            ? e.GetPosition(c).Y : 0;
+        if (e.ClickCount == 1) BeginPress(e); // may become a selection box (PlaylistView.Selection.cs)
         if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
         if (e.OriginalSource is TextBlock { Tag: "fold" })
         {
+            _press = null;
             if (!_folded.Remove(header.GroupId!)) _folded.Add(header.GroupId!);
             Rebuild();
             e.Handled = true;
         }
         else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
+            _press = null;
             ToggleScope(header);
             e.Handled = true;
         }
@@ -529,59 +521,6 @@ public partial class PlaylistView : UserControl
             SetScopeOnly(header);
             e.Handled = true;
         }
-    }
-
-    /// <summary>Drag over rows with the left button held: select every row from where the press began.</summary>
-    void List_PreviewMouseMove(object sender, MouseEventArgs e)
-    {
-        if (_dragAnchor == null) return;
-        if (e.LeftButton != MouseButtonState.Pressed) { _dragAnchor = null; EndMarquee(); return; }
-        var pos = e.GetPosition(List);
-        ShowMarquee(pos);
-        // Near the top or bottom edge: scroll so the drag can go on past what's visible.
-        if (FindScroller(List) is { } sv)
-        {
-            if (pos.Y < 4) sv.LineUp();
-            else if (pos.Y > List.ActualHeight - 4) sv.LineDown();
-        }
-        if (RowAt(List.InputHitTest(pos)) is not { } over) return;
-        if (!_dragging && over == _dragAnchor) return;
-        if (List.ItemsSource is not List<Row> rows) return;
-        int a = rows.IndexOf(_dragAnchor), b = rows.IndexOf(over);
-        if (a < 0 || b < 0) return;
-        _dragging = true;
-        var want = rows.GetRange(Math.Min(a, b), Math.Abs(a - b) + 1);
-        foreach (var r in List.SelectedItems.Cast<Row>().Except(want).ToList()) List.SelectedItems.Remove(r);
-        foreach (var r in want) if (!List.SelectedItems.Contains(r)) List.SelectedItems.Add(r);
-    }
-
-    void List_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        _dragAnchor = null;
-        EndMarquee();
-    }
-
-    /// <summary>Draw the selection box from the press point (it scrolls with its row) to the pointer.</summary>
-    void ShowMarquee(Point pos)
-    {
-        if (_marquee == null && Math.Abs(pos.X - _pressAt.X) < SystemParameters.MinimumHorizontalDragDistance
-                             && Math.Abs(pos.Y - _pressAt.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-        double startY;
-        if (List.ItemContainerGenerator.ContainerFromItem(_dragAnchor!) is FrameworkElement c && c.IsVisible)
-            startY = c.TranslatePoint(new Point(0, _pressInRow), List).Y;
-        else // the anchor row scrolled out of view: the box runs to the edge it went past
-            startY = List.ItemsSource is List<Row> rows && RowAt(List.InputHitTest(pos)) is { } over
-                     && rows.IndexOf(_dragAnchor!) > rows.IndexOf(over) ? List.ActualHeight : 0;
-        double h = List.ActualHeight, w = List.ActualWidth;
-        var a = new Point(Math.Clamp(_pressAt.X, 0, w), Math.Clamp(startY, 0, h));
-        var b = new Point(Math.Clamp(pos.X, 0, w), Math.Clamp(pos.Y, 0, h));
-        _marquee = Marquee.Show(List, _marquee, new Rect(a, b));
-    }
-
-    void EndMarquee()
-    {
-        _marquee?.Remove();
-        _marquee = null;
     }
 
     static ScrollViewer? FindScroller(DependencyObject d)
@@ -761,11 +700,25 @@ public partial class PlaylistView : UserControl
     void Header_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader { Column.Header: string header }) return;
-        // Click a title to sort, click it again to reverse.
-        _sortDescending = _sortKey == header && !_sortDescending;
-        _sortKey = header;
+        SortBy(header, toggle: true);
+    }
+
+    // Number and date columns start largest/newest first, like Explorer; text columns start A to Z.
+    static readonly HashSet<string> DescFirst = new() { "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Elo", "Skips", "Finish %" };
+
+    /// <summary>Sort by a column. <paramref name="toggle"/>: the same column again reverses it. "#" is list order.</summary>
+    void SortBy(string key, bool toggle)
+    {
+        _sortDescending = key == "#" ? false
+            : toggle && _sortKey == key ? !_sortDescending
+            : DescFirst.Contains(key);
+        _sortKey = key;
         Rebuild();
     }
+
+    /// <summary>The arrow on the sorted column's header (none for list order).</summary>
+    void MarkSort() =>
+        ColumnSort.Mark(AllColumns, _sortKey == "#" ? null : AllColumns.FirstOrDefault(c => c.Header as string == _sortKey), _sortDescending);
 
     void DetachButton_Click(object sender, RoutedEventArgs e) => DetachToggleRequested?.Invoke();
 

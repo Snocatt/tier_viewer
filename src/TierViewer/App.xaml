@@ -24,7 +24,7 @@
         <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#26D4A63F" />
         <SolidColorBrush x:Key="PlayingRowBrush" Color="#1F2C3D" />
-        <SolidColorBrush x:Key="SelectedRowBrush" Color="#243042" />
+        <SolidColorBrush x:Key="SelectedRowBrush" Color="#38D4A63F" /> <!-- accent at ~22 %: selected rows must stand out -->
 
         <!-- Tier colors, looked up by tier label ("Tier" + label). -->
         <SolidColorBrush x:Key="TierS" Color="#E3A82A" />
@@ -418,7 +418,13 @@
                     <ControlTemplate TargetType="GridViewColumnHeader">
                         <Grid Background="Transparent">
                             <Border x:Name="Bd" Padding="8,6" Background="Transparent">
-                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                                    <ContentPresenter />
+                                    <!-- Sort arrow (ColumnSort.Glyph on the column), set by the list. -->
+                                    <TextBlock x:Name="SortGlyph" Margin="4,0,0,0" FontSize="9" VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               Text="{Binding Column.(local:ColumnSort.Glyph), RelativeSource={RelativeSource TemplatedParent}}" />
+                                </StackPanel>
                             </Border>
                             <!-- Resize grip: Thumb must be named PART_HeaderGripper. -->
                             <Thumb x:Name="PART_HeaderGripper" HorizontalAlignment="Right" Width="6" Margin="0,0,-3,0"
@@ -437,6 +443,18 @@
                             <Trigger Property="Role" Value="Padding">
                                 <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" />
                             </Trigger>
+                            <DataTrigger Binding="{Binding Text, ElementName=SortGlyph}" Value="">
+                                <Setter TargetName="SortGlyph" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Text, ElementName=SortGlyph}" Value="{x:Null}">
+                                <Setter TargetName="SortGlyph" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Text, ElementName=SortGlyph}" Value="▲">
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Text, ElementName=SortGlyph}" Value="▼">
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

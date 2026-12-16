@@ -45,6 +45,9 @@
                             <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="0,5">
                                 <GridViewRowPresenter VerticalAlignment="Center" />
                             </Border>
+                            <!-- Selected: clear gold tint and a 2 px bar at the left (hover is only a faint grey). -->
+                            <Border x:Name="SelBar" Width="2" HorizontalAlignment="Left" CornerRadius="1"
+                                    Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
                             <Border x:Name="Accent" Width="3" HorizontalAlignment="Left" CornerRadius="1.5"
                                     Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
                         </Grid>
@@ -52,13 +55,14 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="#1A212C" />
                             </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedRowBrush}" />
-                            </Trigger>
                             <DataTrigger Binding="{Binding Item.IsPlaying}" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="{StaticResource PlayingRowBrush}" />
                                 <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
                             </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedRowBrush}" />
+                                <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -108,7 +112,7 @@
                                 <Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Row" Property="BorderBrush" Value="#3E4A5E" />
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding Scoped}" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="#2A2818" />
@@ -171,12 +175,15 @@
             </DockPanel>
         </StackPanel>
 
+        <!-- The list and, above it, the drag selection box (PlaylistView.Selection.cs). -->
+        <Grid>
         <ListView x:Name="List" Background="{StaticResource PanelBrush}" Foreground="{StaticResource TextBrush}"
                   BorderThickness="0" Padding="8,0,0,0"
                   SelectionMode="Extended" ItemContainerStyleSelector="{StaticResource RowStyles}"
                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   GridViewColumnHeader.Click="Header_Click"
                   PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown" PreviewMouseMove="List_PreviewMouseMove" PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
+                  LostMouseCapture="List_LostMouseCapture" SelectionChanged="List_SelectionChanged"
                   MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown" PreviewKeyDown="List_PreviewKeyDown"
                   ContextMenuOpening="List_ContextMenuOpening">
             <ListView.ContextMenu>
@@ -242,6 +249,11 @@
                 </GridView>
             </ListView.View>
         </ListView>
+        <Canvas x:Name="BoxLayer" IsHitTestVisible="False" ClipToBounds="True">
+            <Border x:Name="SelectionBox" Visibility="Collapsed" BorderThickness="1" CornerRadius="2"
+                    BorderBrush="{StaticResource AccentBrush}" Background="#33D4A63F" />
+        </Canvas>
+        </Grid>
     </DockPanel>
         </Grid>
     </DockPanel>

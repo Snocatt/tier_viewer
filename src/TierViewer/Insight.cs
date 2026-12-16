@@ -45,7 +45,7 @@ public static partial class Insight
             items.Select(i => (i, u: U(i), m: Marks(i)))
                 .Where(x => (x.u?.Plays ?? 0) >= 2 || x.m > 0)
                 .OrderByDescending(x => (x.u?.Plays ?? 0) + 2 * (x.u?.Finished ?? 0) + 3 * x.m)
-                .Select(x => (x.i, string.Join(" · ", new[] { (x.u?.Plays ?? 0) > 0 ? Plays(x.u!.Plays) : "", x.m > 0 ? $"{x.m} moment{(x.m == 1 ? "" : "s")}" : "" }.Where(s => s != "")))));
+                .Select(x => (x.i, string.Join(" · ", new[] { (x.u?.Plays ?? 0) > 0 ? Plays(x.u!.Plays) : "", x.m > 0 ? (x.i.IsVolume ? (x.m == 1 ? L.T("insight.favPage1", "1 favourite page") : L.F("insight.favPages", "{0} favourite pages", x.m)) : $"{x.m} moment{(x.m == 1 ? "" : "s")}") : "" }.Where(s => s != "")))));
 
         var yearAgo = now.Date.AddYears(-1).ToString("yyyy-MM-dd");
         if (db.Daily.TryGetValue(yearAgo, out var day) && day.Count > 0)

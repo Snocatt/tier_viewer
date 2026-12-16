@@ -16,7 +16,8 @@ public partial class MainWindow
             int next = at < 0 ? (cmd == "rate:up" ? 0 : order.Count - 1) : Math.Clamp(at + (cmd == "rate:up" ? 1 : -1), 0, order.Count - 1);
             _library.RateSeries(s, order[next]);
         }
-        else if (cmd == "addtag") Playlist.AskSeriesTag(s);
+        // After the key's own text input, or the "t" would land in the new box.
+        else if (cmd == "addtag") Dispatcher.BeginInvoke(() => Playlist.AskSeriesTag(s), System.Windows.Threading.DispatcherPriority.Background);
         else if (cmd.StartsWith("tag:")) _library.ToggleSeriesTag(s, cmd[4..]);
         else return false;
         return true;

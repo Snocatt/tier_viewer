@@ -85,6 +85,7 @@ public partial class MainWindow
     {
         var chip = Chip(tag, count);
         var panel = (StackPanel)chip.Child;
+        chip.Child = null; // the panel moves into the grid below
         panel.Children.RemoveAt(panel.Children.Count - 1);
         panel.Margin = new Thickness(0, 0, 6, 0);
         var from = item.Series?.Chain.FirstOrDefault(n => _library!.OwnSeriesTags(n).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)));

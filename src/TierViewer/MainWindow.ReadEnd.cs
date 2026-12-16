@@ -140,7 +140,7 @@ public partial class MainWindow
         var u = CentralDb.Current.UsageOf(item);
         var facts = new List<string> { L.F("viewer.pages", "{0} p", _pages.Count) };
         if (u?.Seconds is > 59 and var secs) facts.Add(L.F("viewer.cardTime", "read {0} min", Math.Round(secs / 60)));
-        if (FavouritePages(item).Count is > 0 and var favs) facts.Add(L.F("viewer.cardFavs", "{0} favourite pages", favs));
+        if (FavouritePages(item).Count is > 0 and var favs) facts.Add(favs == 1 ? L.T("viewer.cardFav1", "1 favourite page") : L.F("viewer.cardFavs", "{0} favourite pages", favs));
         panel.Children.Add(new TextBlock { Text = string.Join(" · ", facts), Foreground = muted, Margin = new Thickness(0, 0, 0, 14) });
 
         UIElement Choice(string label, int? stars, bool estimated, bool on)
@@ -208,7 +208,7 @@ public partial class MainWindow
                 CloseRateCard();
                 return true;
             case "addtag":
-                if (series != null) Playlist.AskSeriesTag(series); else PromptTag(item);
+                if (series != null) Dispatcher.BeginInvoke(() => { Playlist.AskSeriesTag(series); FillRateCard(); }, System.Windows.Threading.DispatcherPriority.Background); else PromptTag(item);
                 FillRateCard();
                 return true;
         }

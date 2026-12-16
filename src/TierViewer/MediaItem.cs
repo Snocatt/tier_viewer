@@ -149,6 +149,13 @@ public sealed class MediaItem : INotifyPropertyChanged
 
     public string TagsText => string.Join(" ", _tags.Select(t => "#" + t));
 
+    /// <summary>Comic volumes: the series (or part) folder the volume sits in, if any (see <see cref="SeriesNode"/>).</summary>
+    public SeriesNode? Series { get; set; }
+    /// <summary>The tags in <see cref="Tags"/> that come from the series above (not the item's own); they can only be
+    /// removed on the series.</summary>
+    public IReadOnlyList<string> Inherited { get; set; } = Array.Empty<string>();
+    public bool IsInherited(string tag) => Inherited.Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+
     // ---- play time ----
 
     TimeSpan? _duration;

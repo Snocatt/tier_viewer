@@ -24,7 +24,7 @@ public partial class MainWindow
         var chips = item.Tags.Select(t => (Tag: t, Count: _library.TagCount(t)))
             .OrderByDescending(c => c.Count).ThenBy(c => c.Tag, StringComparer.OrdinalIgnoreCase).ToList();
         int at = 0;
-        foreach (var (tag, count) in chips) TagWrap.Children.Insert(at++, Chip(tag, count));
+        foreach (var (tag, count) in chips) TagWrap.Children.Insert(at++, item.IsInherited(tag) ? InheritedChip(item, tag, count) : Chip(tag, count));
         if (_tagsExpanded || chips.Count < 4) return;
 
         // After layout: fold chips until everything (with "+N" and "+ Tag") fits in 3 lines.
@@ -78,6 +78,32 @@ public partial class MainWindow
             BorderBrush = color ?? (Brush)FindResource("BorderBrush"),
             ToolTip = category != null ? $"{category}: {tag}" : null,
         };
+    }
+
+    /// <summary>A tag a comic volume takes from its series: dashed, no remove button (it is removed on the series).</summary>
+    Border InheritedChip(MediaItem item, string tag, int count)
+    {
+        var chip = Chip(tag, count);
+        var panel = (StackPanel)chip.Child;
+        panel.Children.RemoveAt(panel.Children.Count - 1);
+        panel.Margin = new Thickness(0, 0, 6, 0);
+        var from = item.Series?.Chain.FirstOrDefault(n => _library!.OwnSeriesTags(n).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)));
+        chip.Child = new Grid
+        {
+            Children =
+            {
+                new System.Windows.Shapes.Rectangle
+                {
+                    Stroke = chip.BorderBrush, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 }, RadiusX = 4, RadiusY = 4,
+                    Margin = new Thickness(-10, -3, -4, -3),
+                },
+                panel,
+            },
+        };
+        chip.BorderThickness = new Thickness(0);
+        chip.Background = Brushes.Transparent;
+        chip.ToolTip = L.F("series.chipTip", "From the series {0}. Change it on the series line in the list.", from?.Path ?? "");
+        return chip;
     }
 
     /// <summary>Only the core numbers (plays, favourite moments, win rate); the rest shows on hover.</summary>

@@ -50,6 +50,8 @@
                                     Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
                             <Border x:Name="Accent" Width="3" HorizontalAlignment="Left" CornerRadius="1.5"
                                     Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
+                            <Border x:Name="SeriesLine" Width="2" HorizontalAlignment="Left" Margin="5,3,0,3"
+                                    Background="{StaticResource BorderBrush}" Visibility="{Binding InSeries, Converter={StaticResource BoolToVisible}}" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -125,8 +127,67 @@
             </Setter>
         </Style>
 
+        <!-- Comic series rows (tiers view): one line per series, opened with the arrow; the badge is dashed when the
+             tier is the average of the volumes. -->
+        <Style x:Key="SeriesRowStyle" TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Grid Margin="0,0,6,0">
+                            <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="6,5" ToolTip="{Binding Tip}">
+                                <DockPanel>
+                                    <TextBlock Text="{Binding Arrow}" Tag="fold" Width="22" Cursor="Hand"
+                                               FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center"
+                                               Foreground="{StaticResource MutedBrush}" Background="Transparent" />
+                                    <Grid Width="22" Height="22" Margin="0,0,8,0">
+                                        <Border x:Name="Solid" CornerRadius="4" Background="{Binding Stars, Converter={StaticResource TierBrush}}" />
+                                        <Rectangle x:Name="Dashed" RadiusX="4" RadiusY="4" StrokeThickness="1.5" StrokeDashArray="2 1.5"
+                                                   Stroke="{Binding Stars, Converter={StaticResource TierBrush}}" Visibility="Collapsed" />
+                                        <TextBlock x:Name="BadgeText" Text="{Binding Badge}" FontWeight="Bold" FontSize="13"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource BgBrush}" />
+                                    </Grid>
+                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <Run Text="&#xE8F1;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+                                        <Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="{Binding Count, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
+                                        <Run Text="{Binding Summary, Mode=OneWay}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="SelBar" Width="2" HorizontalAlignment="Left" CornerRadius="1"
+                                    Background="{StaticResource AccentBrush}" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Estimated}" Value="True">
+                                <Setter TargetName="Solid" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Dashed" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="BadgeText" Property="Foreground" Value="{Binding Stars, Converter={StaticResource TierBrush}}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stars}" Value="{x:Null}">
+                                <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource MutedBrush}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#1A212C" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedRowBrush}" />
+                                <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Dim}" Value="True">
+                    <Setter Property="Opacity" Value="0.4" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <local:RowStyleSelector x:Key="RowStyles" ItemStyle="{StaticResource ItemRowStyle}"
-                                HeaderStyle="{StaticResource HeaderRowStyle}" />
+                                HeaderStyle="{StaticResource HeaderRowStyle}" SeriesStyle="{StaticResource SeriesRowStyle}" />
     <!-- Special list cells (PlaylistColumns Template). -->
         <DataTemplate x:Key="NumberCell">
             <StackPanel Orientation="Horizontal">

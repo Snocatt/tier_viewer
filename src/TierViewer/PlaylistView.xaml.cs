@@ -27,7 +27,15 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public int? Stars { get; init; }
     public string Badge => Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "?";
     public string Arrow => Folded ? "\uE76C" : "\uE70D"; // chevron right / down
-    public bool IsHeader => GroupId != null && Item == null;
+    public bool IsHeader => GroupId != null && Item == null && Series == null;
+    /// <summary>A comic series line (tiers view); its volumes follow it while it is open.</summary>
+    public SeriesNode? Series { get; init; }
+    public bool IsSeries => Series != null;
+    /// <summary>Series line: the tier shown is the average of its rated volumes (dashed badge).</summary>
+    public bool Estimated { get; init; }
+    /// <summary>A volume shown under its open series line.</summary>
+    public bool InSeries { get; init; }
+    public string? Tip { get; init; }
 
     /// <summary>Cell text of a registry column (PlaylistColumns); bound as <c>[id]</c>.</summary>
     [System.Runtime.CompilerServices.IndexerName("Cell")]
@@ -41,8 +49,9 @@ public sealed class RowStyleSelector : StyleSelector
 {
     public Style? ItemStyle { get; set; }
     public Style? HeaderStyle { get; set; }
+    public Style? SeriesStyle { get; set; }
     public override Style? SelectStyle(object item, DependencyObject container) =>
-        item is Row { IsHeader: true } ? HeaderStyle : ItemStyle;
+        item is Row { IsHeader: true } ? HeaderStyle : item is Row { IsSeries: true } ? SeriesStyle : ItemStyle;
 }
 
 /// <summary>
@@ -168,6 +177,7 @@ public partial class PlaylistView : UserControl
     List<Group> MakeGroups()
     {
         PlaylistColumns.ResetComputed();
+        _seriesInfo.Clear();
         var items = SortedItems().ToList();
         var groups = new List<Group>();
         if (_library == null) return groups;
@@ -201,11 +211,11 @@ public partial class PlaylistView : UserControl
                 if (Generic is { } by) { groups.AddRange(GenericGroups(items, by)); break; }
                 foreach (var tier in Config.Tiers)
                 {
-                    var list = items.Where(i => i.Stars == tier.Stars).ToList();
+                    var list = items.Where(i => TierOf(i) == tier.Stars).ToList();
                     if (list.Count > 0)
                         groups.Add(new Group(TierGroupId(tier.Stars), TierGroupLabel(tier.Stars), list, true, tier.Stars));
                 }
-                var unrated = items.Where(i => i.Stars == null).ToList();
+                var unrated = items.Where(i => TierOf(i) == null).ToList();
                 if (unrated.Count > 0) groups.Add(new Group(TierGroupId(null), TierGroupLabel(null), unrated, true));
                 break;
         }
@@ -250,7 +260,7 @@ public partial class PlaylistView : UserControl
     /// <summary>Every group (in any view) an item belongs to.</summary>
     IEnumerable<string> GroupIdsOf(MediaItem item)
     {
-        yield return item.Stars is { } s ? $"tier:{s}" : "tier:?";
+        yield return TierGroupId(TierOf(item));
         if (_library != null) yield return FolderId(_library.RelativeFolder(item));
         if (item.Tags.Count == 0) yield return "tag:";
         foreach (var t in item.Tags) yield return TagId(t);
@@ -260,7 +270,7 @@ public partial class PlaylistView : UserControl
     bool IsHidden(MediaItem item)
     {
         if (Hidden.Count == 0) return false;
-        if (Hidden.ContainsKey(item.Stars is { } s ? $"tier:{s}" : "tier:?")) return true;
+        if (Hidden.ContainsKey(TierGroupId(TierOf(item)))) return true;
         if (_library != null && Hidden.ContainsKey(FolderId(_library.RelativeFolder(item)))) return true;
         if (Generic is { } by && GenericIds(item, by).All(Hidden.ContainsKey)) return true;
         if (item.Tags.Count == 0) return Hidden.ContainsKey("tag:");
@@ -327,8 +337,7 @@ public partial class PlaylistView : UserControl
                                Summary = Summary(shown, " · "),
                                Folded = folded, Scoped = Scope.ContainsKey(g.Id), IsTier = g.IsTier, Stars = g.Stars });
             if (folded) continue;
-            foreach (var item in shown)
-                rows.Add(new Row { Item = item, GroupId = g.Id, Dim = !InScope(item) });
+            AddItemRows(rows, g.Id, shown);
         }
         if (List.ItemsSource is List<Row> old && SameLayout(old, rows))
         {
@@ -422,7 +431,7 @@ public partial class PlaylistView : UserControl
     public List<MediaItem> FocusedFiles() =>
         List.IsKeyboardFocusWithin && SelectedFiles() is { Count: > 1 } files ? files : new();
 
-    static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId;
+    static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId && a.Series == b.Series;
 
     static bool SameLayout(List<Row> a, List<Row> b)
     {
@@ -431,7 +440,8 @@ public partial class PlaylistView : UserControl
         {
             Row x = a[i], y = b[i];
             if (x.Item != y.Item || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Summary != y.Summary || x.Folded != y.Folded
-                || x.Scoped != y.Scoped || x.Dim != y.Dim || x.IsTier != y.IsTier || x.Stars != y.Stars) return false;
+                || x.Scoped != y.Scoped || x.Dim != y.Dim || x.IsTier != y.IsTier || x.Stars != y.Stars
+                || x.Series != y.Series || x.Estimated != y.Estimated || x.InSeries != y.InSeries || x.Tip != y.Tip) return false;
         }
         return true;
     }
@@ -527,6 +537,7 @@ public partial class PlaylistView : UserControl
     void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount == 1) BeginPress(e); // may become a selection box (PlaylistView.Selection.cs)
+        if (RowAt(e.OriginalSource) is { IsSeries: true } line) { if (SeriesMouseDown(line, e)) e.Handled = true; return; }
         if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
         if (e.OriginalSource is TextBlock { Tag: "fold" })
@@ -588,6 +599,7 @@ public partial class PlaylistView : UserControl
         e.Handled = true;
         if (List.SelectedItems.Count > 1) { FoldSelected(fold: e.Key == Key.Left); return; }
         if (List.SelectedItem is not Row row || row.GroupId == null) return;
+        if (SeriesKey(row, e.Key)) return;
         var rows = (List<Row>)List.ItemsSource;
         var header = row.IsHeader ? row : rows.LastOrDefault(r => r.IsHeader && r.GroupId == row.GroupId
                                                                   && rows.IndexOf(r) < rows.IndexOf(row));
@@ -640,7 +652,8 @@ public partial class PlaylistView : UserControl
     void List_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || List.SelectedItem is not Row row) return;
-        if (row.Item != null) PlayRequested?.Invoke(row.Item);
+        if (row.Series is { } series) { if (StartOf(series) is { } first) PlayRequested?.Invoke(first); }
+        else         if (row.Item != null) PlayRequested?.Invoke(row.Item);
         else SetScopeOnly(row);
         e.Handled = true;
     }

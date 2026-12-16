@@ -31,7 +31,7 @@ public partial class MainWindow
         ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
         ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),
         ("_View", false, new[] { "panel=Playlist panel", "detach=Playlist in its own window", "@panelshows", "-", "@groupby", "Saved views>", "@views", "<",
-            "Columns>", "@columns", "<", "@sort", "Hidden groups>", "@hidden", "<", "-",
+            "Columns>", "@columns", "<", "@sort", "list:series=Comic series as one line", "Hidden groups>", "@hidden", "<", "-",
             "Comic reader>", "view:layout=1 page / 2 pages / vertical scroll", "view:shift=Move the pairs by one page", "view:direction=Right to left",
             "view:fit=Next fit mode", "view:fitback=Previous fit mode", "view:enlarge=Enlarge small pages", "-",
             "view:zoomin=Zoom in", "view:zoomout=Zoom out", "view:zoomfit=Zoom: fit", "view:keepzoom=Keep zoom when turning pages", "-",

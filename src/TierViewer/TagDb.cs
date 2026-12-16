@@ -83,6 +83,9 @@ public sealed class TagDb
     public Dictionary<string, OnlineRecord> Online { get; } = new(StringComparer.Ordinal);
     /// <summary>Comic volumes (key -> pages, folder fingerprint, place). Saved under "volumes"; older readers ignore it.</summary>
     public Dictionary<string, VolumeRecord> Volumes { get; } = new(StringComparer.Ordinal);
+    /// <summary>Comic series and their parts (key = lowercased path from the top series folder, "starship/part 2")
+    /// -> tier and tags; volumes under them inherit the tags. Saved under "series".</summary>
+    public Dictionary<string, Entry> Series { get; } = new(StringComparer.Ordinal);
     /// <summary>Streaming lists (id = account|url). Saved under "lists".</summary>
     public Dictionary<string, StreamList> Lists { get; } = new(StringComparer.Ordinal);
 
@@ -169,7 +172,9 @@ public sealed class TagDb
         // Lua writes an empty table as [] or {}; only an object carries settings.
         if (obj["settings"] is JsonObject settings) db.Settings = (JsonObject)settings.DeepClone();
 
-        if (obj["files"] is JsonObject files)
+        static void ReadEntries(JsonNode? from, Dictionary<string, Entry> into)
+        {
+            if (from is not JsonObject files) return;
             foreach (var (key, node) in files)
             {
                 if (node is not JsonObject e) continue;
@@ -177,8 +182,11 @@ public sealed class TagDb
                 if (e["tags"] is JsonArray tags)
                     foreach (var t in tags)
                         if (t is JsonValue v && v.TryGetValue<string>(out var s)) entry.Tags.Add(s);
-                db.Files[key] = entry;
+                into[key] = entry;
             }
+        }
+        ReadEntries(obj["files"], db.Files);
+        ReadEntries(obj["series"], db.Series);
 
         if (obj["meta"] is JsonObject meta)
             foreach (var (key, node) in meta)
@@ -234,21 +242,26 @@ public sealed class TagDb
     /// <summary>Atomic save: write .tmp, keep the previous file as .bak, then rename.</summary>
     public bool Save()
     {
-        var files = new JsonObject();
-        foreach (var (key, e) in Files.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        static JsonObject WriteEntries(Dictionary<string, Entry> from)
         {
-            if (e.IsEmpty) continue;
-            var o = new JsonObject();
-            if (e.Tier != null) o["tier"] = e.Tier;
-            if (e.Tags.Count > 0) o["tags"] = new JsonArray(e.Tags.Select(t => (JsonNode?)t).ToArray());
-            files[key] = o;
+            var files = new JsonObject();
+            foreach (var (key, e) in from.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                if (e.IsEmpty) continue;
+                var o = new JsonObject();
+                if (e.Tier != null) o["tier"] = e.Tier;
+                if (e.Tags.Count > 0) o["tags"] = new JsonArray(e.Tags.Select(t => (JsonNode?)t).ToArray());
+                files[key] = o;
+            }
+            return files;
         }
         var root = new JsonObject
         {
             ["version"] = 1,
             ["settings"] = Settings.DeepClone(),
-            ["files"] = files,
+            ["files"] = WriteEntries(Files),
         };
+        if (Series.Values.Any(e => !e.IsEmpty)) root["series"] = WriteEntries(Series);
         if (Meta.Count > 0)
         {
             var meta = new JsonObject();

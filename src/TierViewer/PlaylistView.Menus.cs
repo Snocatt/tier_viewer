@@ -19,7 +19,8 @@ public partial class PlaylistView
         // Right-click inside a multi-selection acts on all of it; elsewhere it picks the row.
         var many = row.Item != null && List.SelectedItems.Contains(row) ? SelectedFiles() : new();
         if (many.Count < 2) { List.SelectedItem = row; many.Clear(); }
-        if (row.IsHeader) BuildGroupMenu(menu, row);
+        if (row.Series is { } series) BuildSeriesMenu(menu, series);
+        else if (row.IsHeader) BuildGroupMenu(menu, row);
         else BuildFileMenu(menu, many.Count > 1 ? many : new List<MediaItem> { row.Item! });
     }
 

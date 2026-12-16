@@ -342,10 +342,12 @@ public sealed class CentralDb
 
     /// <summary>Record a tier change. Changes within a minute from the same source fold into one
     /// (rating keys pressed in a row), and one that ends where it started disappears.</summary>
-    public void RecordTier(MediaItem item, string? from, string? to, string src)
+    public void RecordTier(MediaItem item, string? from, string? to, string src) => RecordTier(StatsId(item), from, to, src);
+
+    /// <summary>A tier change of anything with an id: a file's stats id, or "series:&lt;key&gt;" for a comic series.</summary>
+    public void RecordTier(string id, string? from, string? to, string src)
     {
         if (from == to) return;
-        var id = StatsId(item);
         if (!TierHistory.TryGetValue(id, out var list)) TierHistory[id] = list = new();
         var now = DateTime.UtcNow;
         if (list.Count > 0 && list[^1] is { } last && last.Src == src && last.To == from && now - last.At < TimeSpan.FromMinutes(1))

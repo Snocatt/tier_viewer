@@ -41,6 +41,7 @@ public sealed partial class Library
         SyncTagRegistry();
         _retry.Tick += (_, _) => { _retry.Stop(); ProcessPending(); };
         _saveTimer.Tick += (_, _) => Flush();
+        BuildSeries();
         foreach (var item in Items) Refresh(item);
         if (Items.Any(i => i.Video != null) && LinkVideos(Items) > 0) Save();
         // Online videos read from a playlist before lists were kept: rebuild their lists.
@@ -296,6 +297,7 @@ public sealed partial class Library
             added.Add(item);
         }
         if (added.Count == 0) return added;
+        if (added.Any(i => i.IsVolume)) { BuildSeries(); foreach (var i in Items.Where(i => i.IsVolume)) Refresh(i); }
         if (LinkVideos(added) > 0) Save();
         RaiseChanged();
         return added;
@@ -366,7 +368,10 @@ public sealed partial class Library
         string? Folder(int? s) => s is { } v ? Config.ByStars(v)?.Folder : null;
         if (first) CentralDb.Current.CheckTier(item, Folder(item.Stars));
         else if (old != item.Stars) CentralDb.Current.RecordTier(item, Folder(old), Folder(item.Stars), TierSource);
-        item.Tags = Db.Get(item.Key)?.Tags.ToArray() ?? Array.Empty<string>();
+        var own = Db.Get(item.Key)?.Tags ?? (IReadOnlyList<string>)Array.Empty<string>();
+        var inherited = SeriesTags(item.Series).Where(t => !own.Any(o => string.Equals(o, t, StringComparison.OrdinalIgnoreCase))).ToArray();
+        item.Inherited = inherited;
+        item.Tags = own.Concat(inherited).ToArray();
     }
 
     /// <summary>Folder of the item relative to the root ("" for the root itself).</summary>
@@ -487,6 +492,7 @@ public sealed partial class Library
         BatchUndo b => new Change(b.When, $"{b.What}: {Math.Max(b.Moves.Count, b.Prevs.Count)} files"),
         GroupUndo g => new Change(g.When, $"{g.What}: {g.Parts.Count} files"),
         OnlineUndo o => new Change(o.When, $"{o.What}: {o.Parts.Count} online videos"),
+        SeriesUndo s => new Change(s.When, s.What),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
 
@@ -632,6 +638,12 @@ public sealed partial class Library
     {
         tag = CleanTag(tag);
         if (tag == "") return;
+        if (item.IsInherited(tag) && (Db.Get(item.Key)?.TagIndex(tag) ?? -1) < 0)
+        {
+            Say(L.F("series.inheritedTag", "#{0} comes from the series {1}: change it on the series row", tag,
+                item.Series?.Chain.FirstOrDefault(n => OwnSeriesTags(n).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)))?.Path ?? ""));
+            return;
+        }
         var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var e = Db.GetOrCreate(item.Key);
         int i = e.TagIndex(tag);
@@ -811,7 +823,7 @@ public sealed partial class Library
             changed = true;
         }
         if (changed && !Db.Save()) Say("Failed to save tag DB: " + Db.Path);
-        central.RegisterTags(Db.Files.Values.SelectMany(e => e.Tags));
+        central.RegisterTags(Db.Files.Values.Concat(Db.Series.Values).SelectMany(e => e.Tags));
         central.SaveIfChanged();
     }
 
@@ -839,6 +851,21 @@ public sealed partial class Library
             if (newTag != null && entry.TagIndex(newTag) < 0) entry.Tags.Add(newTag);
             entry.Tags.Sort(StringComparer.Ordinal);
             Db.Set(key, entry);
+        }
+        // Series tags follow too (not part of the undo step).
+        bool seriesChanged = false;
+        foreach (var entry in Db.Series.Values)
+        {
+            if (!entry.Tags.Any(t => keys.Contains(TagDb.AsciiLower(t)) && !string.Equals(t, newTag, StringComparison.Ordinal))) continue;
+            entry.Tags.RemoveAll(t => keys.Contains(TagDb.AsciiLower(t)));
+            if (newTag != null && entry.TagIndex(newTag) < 0) entry.Tags.Add(newTag);
+            entry.Tags.Sort(StringComparer.Ordinal);
+            seriesChanged = true;
+        }
+        if (seriesChanged)
+        {
+            Save();
+            foreach (var item in Items) Refresh(item);
         }
         // The registry and other libraries follow (a tag on no file here is still renamed or deleted there).
         foreach (var t in tags)
@@ -876,6 +903,7 @@ public sealed partial class Library
         _undo.RemoveAt(_undo.Count - 1);
         if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
         if (rec is ActionUndo action) { _redo.Clear(); action.Run(); return null; }
+        if (rec is SeriesUndo series) { _redo.Clear(); UndoSeries(series); return null; }
         if (rec is GroupUndo group) { UndoGroup(group); return null; }
         if (rec is OnlineUndo online) return UndoOnline(online);
 

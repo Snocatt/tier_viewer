@@ -136,6 +136,7 @@ public partial class MainWindow
         ItemCmd("unhold", "Return from the hold folder", Groups.Organize, Ks(), (w, i) => w.RunOnMany(new[] { i }, "unhold")),
         Cmd("view", "Switch list view (tiers / folders / tags)", Groups.View, Ks("v"), w => w.Playlist.CycleView()),
         Cmd("sort", "Sort the list by a column…", Groups.View, Ks("o"), w => w.Playlist.ShowSortMenu()),
+        Cmd("list:series", "Comic series as one line (tiers view)", Groups.View, Ks(), w => w.ToggleSeriesLines(), w => Settings.Current.SeriesCollapse),
         Cmd("search", "Search the list", Groups.Edit, Ks("/"), w => w.Playlist.FocusSearch()),
         Cmd("selectall", "Select everything in the list", Groups.Edit, Ks("Ctrl+a"), w => w.Playlist.SelectAll()),
         Cmd("filters", "Filters and clean-up…", Groups.Organize, Ks("F"), w => w.Playlist.OpenFilterMenu()),
@@ -217,6 +218,7 @@ public partial class MainWindow
     /// <summary>Run a command on an item (default: the one playing).</summary>
     public void RunCommand(string cmd, MediaItem? target = null)
     {
+        if (target == null && _tagPick == null && SeriesCommand(cmd)) return;
         // Several files selected in the focused list: rating, tag and remove keys act on all of them.
         if (target == null && _tagPick == null && IsItemCommand(cmd) && Playlist.FocusedFiles() is { Count: > 1 } many)
         {

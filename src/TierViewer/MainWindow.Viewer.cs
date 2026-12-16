@@ -105,6 +105,8 @@ public partial class MainWindow
         _stopped = true;
         _readItem = item;
         int generation = ++_readGeneration;
+        CloseRateCard();
+        _cardItem = null;
         _viewReady = false;
         CloseGrid();
         _reader!.ResetZoom();
@@ -130,6 +132,7 @@ public partial class MainWindow
         _readSeconds = 0;
         _readPlayCounted = _readReachedEnd = false;
         _pageSince = DateTime.Now;
+        DrawMoments();
 
         if (_homeVisible) ShowHome(false);
         VideoHost.Visibility = Visibility.Hidden;
@@ -488,7 +491,7 @@ public partial class MainWindow
             target = delta > 0 ? s.First + s.Count : SpreadOf(Math.Max(s.First - 1, 0)).First;
             if (delta < 0 && s.First == 0) target = -1;
         }
-        if (target >= _pages.Count) { Step(+1); return; }
+        if (target >= _pages.Count) { AfterLastPage(); return; }
         if (target < 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; return; }
         if (Strip) { _readDir = delta; _reader!.ScrollToPage(target, smooth: true); }
         else ShowPage(target);
@@ -500,7 +503,7 @@ public partial class MainWindow
     {
         if (!ReaderOpen || _reader == null || (_pages.Count > 0 && !_viewReady)) return;
         if (_pages.Count > 0 && _reader.CanScroll(dir)) { _readDir = dir; _reader.ScrollBy(dir, share); return; }
-        if (Strip) { if (dir > 0) Step(+1); else if (_page == 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; } return; }
+        if (Strip) { if (dir > 0) AfterLastPage(); else if (_page == 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; } return; }
         // Turning back by screens shows the end of the previous page.
         if (dir < 0 && _pages.Count > 0)
         {
@@ -941,6 +944,7 @@ public partial class MainWindow
     void CloseReader()
     {
         CloseGrid();
+        CloseRateCard();
         if (!ReaderOpen) return;
         EndReading();
         _pages = new();
@@ -954,7 +958,7 @@ public partial class MainWindow
     /// <summary>Commands that mean nothing on a page and stay quiet while reading (their keys may be viewer keys).</summary>
     /// Picture commands (zoom, rotate, brightness) and favourite pages come with later slices.
     static bool VideoOnly(string cmd) =>
-        cmd is "pause" or "skim" or "moment" or "moment:remove" or "group:first" or "group:last" ||
+        cmd is "pause" or "skim" or "group:first" or "group:last" ||
         cmd.StartsWith("seek:") || cmd.StartsWith("speed:") || cmd.StartsWith("frame:") || cmd.StartsWith("chapter:") ||
         CommandsById.GetValueOrDefault(cmd)?.Group is Groups.Audio or Groups.Subtitles or Groups.Video;
 }

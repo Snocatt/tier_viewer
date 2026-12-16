@@ -58,6 +58,8 @@ public sealed class Settings
     public string ReaderBackground { get; set; } = "black";
     /// <summary>Tiers view: a comic series shows as one line (in the tier of the series) until it is opened.</summary>
     public bool SeriesCollapse { get; set; } = true;
+    /// <summary>Comic reader: turning past the last page shows a rating card before the next volume.</summary>
+    public bool ReaderAskRating { get; set; } = true;
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public RepeatMode Repeat { get; set; } = RepeatMode.Off;
     /// <summary>Display names by stars (folder names like "1_S" don't change).</summary>

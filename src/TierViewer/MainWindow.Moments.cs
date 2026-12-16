@@ -34,6 +34,7 @@ public partial class MainWindow
 
     void AddMoment()
     {
+        if (ReaderOpen && !_homeVisible) { ToggleFavouritePage(); return; }
         if (_mpv == null || _current is not { } item) { Osd("Play something first"); return; }
         var t = Math.Round(_timePos, 2);
         var list = CentralDb.Current.MomentsOf(item).ToList();
@@ -88,6 +89,7 @@ public partial class MainWindow
 
     void RemoveNearestMoment()
     {
+        if (ReaderOpen && !_homeVisible) { RemoveNearestFavourite(); return; }
         if (_current is not { } item) return;
         var list = CentralDb.Current.MomentsOf(item).ToList();
         if (list.Count == 0) { Osd("No favourite moments in this file"); return; }
@@ -115,10 +117,11 @@ public partial class MainWindow
         int count = _current is { } now ? CentralDb.Current.MomentsOf(now).Count : 0;
         MomentButton.ToolTip = WithKey("Mark a favourite moment", "moment") + (count > 0 ? $". This file has {count}" : "");
         UpdateFileStats();
-        if (_current is not { } item || _duration <= 0) return;
         double width = SeekSlider.ActualWidth - 2 * ThumbInset;
         double mid = SeekSlider.ActualHeight / 2;
         if (width <= 0) return;
+        if (ReaderOpen) { DrawFavouritePages(width, mid); return; }
+        if (_current is not { } item || _duration <= 0) return;
         foreach (var t in CentralDb.Current.MomentsOf(item))
         {
             // A 4 px mark inside a wider see-through box, so it is easy to hit (right-click removes it).

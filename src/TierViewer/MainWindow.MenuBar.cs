@@ -36,7 +36,7 @@ public partial class MainWindow
             "view:fit=Next fit mode", "view:fitback=Previous fit mode", "view:enlarge=Enlarge small pages", "-",
             "view:zoomin=Zoom in", "view:zoomout=Zoom out", "view:zoomfit=Zoom: fit", "view:keepzoom=Keep zoom when turning pages", "-",
             "view:rotate=Rotate 90°", "view:mirror=Mirror", "view:background=Next background colour", "-",
-            "view:grid=Page grid", "view:goto=Go to page…", "<", "fullscreen=Fullscreen" }),
+            "view:grid=Page grid", "view:goto=Go to page…", "-", "view:askrate=Rating card at the end of a volume", "<", "fullscreen=Fullscreen" }),
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
             "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",

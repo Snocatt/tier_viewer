@@ -159,6 +159,16 @@ public sealed class ReaderView : UserControl
     }
 
     /// <summary>Show a layer over the pages (the page grid), or take it away (null).</summary>
+    UIElement? _cardHost;
+
+    /// <summary>The rating card over the pages (null: none).</summary>
+    public void ShowCard(UIElement? card)
+    {
+        if (_cardHost != null) _root.Children.Remove(_cardHost);
+        _cardHost = card;
+        if (card != null) _root.Children.Add(card);
+    }
+
     public void ShowGrid(UIElement? layer)
     {
         if (_gridHost != null) _root.Children.Remove(_gridHost);

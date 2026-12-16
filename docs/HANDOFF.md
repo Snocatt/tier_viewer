@@ -604,6 +604,17 @@ Done and verified in the app unless marked otherwise:
   Tested in the app on a test library: doujin name → E-Hentai exact (only the missing character tag added), "nhentai 500000" → E-Hentai
   exact, "Yotsuba to!\Yotsuba to! v01" → AniList manga exact, "[SubsPlease] Sousou no Frieren - 05" → AniList anime exact. Not tested
   in the app: MangaDex hits, hitomi numbers (API checked with curl), adult sources off, Danbooru/SauceNAO for single pictures (not built).
+- **Viewer clicks, selection and menus (2026-12-16, Sean's review)**: a click that closes any menu (ContextMenu or menu bar list) never
+  reaches the page (`ReaderView.ClickClosesMenu`, class handlers, 300 ms). Click-to-turn is an option, off by default
+  (`Settings.ReaderClickTurn`, view:clickturn); double-click fullscreen stays. Drag selects a part of a page when there is nothing to pan
+  (else pans; Shift+drag or the select tool view:select always selects); a bar under it: Copy (also Ctrl+C), Save…, Use as cover, Zoom to
+  it; Esc or a click clears it (`MainWindow.Selection.cs`, `ReaderView.SelectionOnPage` gives the slot and the part as shares, cut from a
+  full-size decode). Cover part: .tags.json volumes `coverCrop` "x,y,w,h" shares (`VolumeThumbs.Cover` crops). New commands: rotateleft,
+  actual (original size / fit), savepage, copypath, openwith (archive pages via %TEMP%\TierPlayer\pages), trashpage (folder pages only,
+  reopens the volume), info. While reading the menu bar swaps Playback/Audio/Video/Subtitles for Page and Image (`UpdateMenuBar`);
+  View › Comic reader moved there. Right-click menu got Rotate and zoom / View submenus and the file items. Tested in the app: menu
+  dismissal, no click turn, selection copy (full-res crop checked), zoom to it, cover part saved, info, Esc, menu swap back.
+  Not checked: the cropped cover drawn in the list/Insight, save dialogs, open with, trash page.
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

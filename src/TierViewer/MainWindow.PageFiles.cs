@@ -11,8 +11,13 @@ public partial class MainWindow
     static readonly string[] ReaderMenuLayout =
     {
         "@rate", "addtag=Add tag…", "-",
-        "view:copy", "view:explorer", "view:cover", "-",
+        "view:copy=Copy the page", "view:savepage=Save the page as a file…", "view:copypath=Copy the path", "view:cover=Use the page as the cover", "-",
+        "Rotate and zoom>", "view:rotate=Rotate 90° right", "view:rotateleft=Rotate 90° left", "view:mirror=Mirror", "-",
+        "view:actual=Original size", "view:zoomfit=Zoom: fit", "view:zoomin=Zoom in", "view:zoomout=Zoom out", "<",
+        "View>", "view:layout=1 page / 2 pages / vertical scroll", "view:direction=Right to left", "view:fit=Next fit mode",
+        "view:background=Next background colour", "view:select=Select tool", "view:clickturn=Click to turn pages", "<", "-",
         "view:slideshow", "skim", "view:grid", "view:goto", "-",
+        "view:explorer=Show in Explorer", "view:openwith=Open with…", "view:trashpage=Move the page to the Recycle Bin", "view:info=Image information", "-",
         "view:fullscreen",
     };
 

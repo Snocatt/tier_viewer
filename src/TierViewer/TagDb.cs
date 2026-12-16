@@ -256,6 +256,7 @@ public sealed class TagDb
                     Pages = o["pages"] is JsonValue pv && pv.TryGetValue<int>(out var pages) ? pages : null,
                     Fp = S("fp"), Path = S("path"),
                     Cover = o["cover"] is JsonValue cv && cv.TryGetValue<int>(out var cover) ? cover : null,
+                    CoverCrop = S("coverCrop"),
                 };
             }
         if (obj["lists"] is JsonArray lists)
@@ -340,6 +341,7 @@ public sealed class TagDb
                 if (v.Fp != "") j["fp"] = v.Fp;
                 if (v.Path != "") j["path"] = v.Path;
                 if (v.Cover is { } vc) j["cover"] = vc;
+                if (v.CoverCrop != "") j["coverCrop"] = v.CoverCrop;
                 volumes[key] = j;
             }
             root["volumes"] = volumes;
@@ -400,7 +402,7 @@ public sealed class TagDb
     /// fingerprints, "offered once" flags) are not.</summary>
     bool HasUserData =>
         Files.Values.Any(e => !e.IsEmpty) || Series.Values.Any(e => !e.IsEmpty) || Online.Count > 0 || Lists.Count > 0 ||
-        Volumes.Values.Any(v => v.Cover != null) ||
+        Volumes.Values.Any(v => v.Cover != null || v.CoverCrop != "") ||
         Settings.Any(kv => kv.Key is not "comicTagsOffered" && kv.Value is not null &&
                            !(kv.Value is JsonObject o && o.Count == 0) && !(kv.Value is JsonArray a && a.Count == 0));
 

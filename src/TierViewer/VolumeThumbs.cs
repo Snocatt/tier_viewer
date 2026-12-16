@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Windows;
 using System.Windows.Media.Imaging;
 
 namespace TierViewer;
@@ -29,7 +30,8 @@ public static class VolumeThumbs
 
     /// <summary>A page picture no larger than <paramref name="box"/> square device pixels. <paramref name="read"/>
     /// gives the page's bytes and its file name (only called when the picture isn't cached).</summary>
-    public static BitmapSource? Get(string key, int box, Func<(byte[]? Bytes, string Name)> read)
+    public static BitmapSource? Get(string key, int box, Func<(byte[]? Bytes, string Name)> read,
+        Func<BitmapSource, BitmapSource>? after = null, int decodeBox = 0)
     {
         if (TryCached(key, out var hit)) return hit;
         Throttle.Wait();
@@ -41,7 +43,8 @@ public static class VolumeThumbs
             if (pic == null)
             {
                 var (bytes, name) = read();
-                pic = bytes == null ? null : PageDecoder.Decode(bytes, name, box, box);
+                pic = bytes == null ? null : PageDecoder.Decode(bytes, name, decodeBox > 0 ? decodeBox : box, decodeBox > 0 ? decodeBox : box);
+                if (pic != null && after != null) pic = after(pic);
                 if (pic != null && file != null) SaveFile(pic, file);
             }
             lock (Memory)
@@ -56,7 +59,44 @@ public static class VolumeThumbs
 
     /// <summary>The cover (first page) of a volume, for lists and cards. Locked archives with no password typed
     /// this run have none.</summary>
-    public static BitmapSource? Cover(MediaItem item, int box) => Get(Key(item, item.CoverPage ?? 0, box), box, () => FirstPage(item));
+    public static BitmapSource? Cover(MediaItem item, int box)
+    {
+        if (ParseCrop(item.CoverCrop) is not { } crop)
+            return Get(Key(item, item.CoverPage ?? 0, box), box, () => FirstPage(item));
+        // A part of the page: decode the page so that the part comes out about box big, then cut it out.
+        int big = (int)Math.Min(8000, box / Math.Max(0.05, Math.Max(crop.Width, crop.Height)));
+        return Get(Key(item, item.CoverPage ?? 0, box) + "|" + item.CoverCrop, box, () => FirstPage(item), pic => Crop(pic, crop), big);
+    }
+
+    /// <summary>"x,y,w,h" shares of a picture (invariant culture), or null.</summary>
+    public static Rect? ParseCrop(string text)
+    {
+        var parts = text.Split(',');
+        if (parts.Length != 4) return null;
+        var v = new double[4];
+        for (int i = 0; i < 4; i++)
+            if (!double.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v[i])) return null;
+        var r = new Rect(v[0], v[1], v[2], v[3]);
+        r.Intersect(new Rect(0, 0, 1, 1));
+        return r.IsEmpty || r.Width <= 0 || r.Height <= 0 ? null : r;
+    }
+
+    public static string FormatCrop(Rect r) => string.Join(",", new[] { r.X, r.Y, r.Width, r.Height }
+        .Select(d => Math.Round(d, 4).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>The part <paramref name="share"/> (shares 0-1) of a picture.</summary>
+    public static BitmapSource Crop(BitmapSource pic, Rect share)
+    {
+        int x = (int)Math.Floor(share.X * pic.PixelWidth), y = (int)Math.Floor(share.Y * pic.PixelHeight);
+        int w = Math.Clamp((int)Math.Round(share.Width * pic.PixelWidth), 1, pic.PixelWidth - Math.Min(x, pic.PixelWidth - 1));
+        int h = Math.Clamp((int)Math.Round(share.Height * pic.PixelHeight), 1, pic.PixelHeight - Math.Min(y, pic.PixelHeight - 1));
+        x = Math.Min(x, pic.PixelWidth - 1); y = Math.Min(y, pic.PixelHeight - 1);
+        var cut = new CroppedBitmap(pic, new Int32Rect(x, y, w, h));
+        // A copy of its own, so the whole page isn't kept in memory behind it.
+        var copy = new WriteableBitmap(cut);
+        copy.Freeze();
+        return copy;
+    }
 
     static (byte[]?, string) FirstPage(MediaItem item)
     {

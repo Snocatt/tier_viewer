@@ -167,4 +167,6 @@ public sealed class VolumeRecord
     public string Path { get; set; } = "";
     /// <summary>The page shown as the cover (0-based), when the user picked one ("this page as cover").</summary>
     public int? Cover { get; set; }
+    /// <summary>The part of the cover page shown as the cover, as shares of the page: "x,y,w,h" (invariant, 0-1); empty = all.</summary>
+    public string CoverCrop { get; set; } = "";
 }

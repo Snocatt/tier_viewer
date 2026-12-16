@@ -31,12 +31,20 @@ public partial class MainWindow
         ("_Video", false, new[] { "@picture", "@quality", "-", "reset=Reset video settings" }),
         ("_Subtitles", false, new[] { "@subtracks", "sub:next", "sub:toggle=Show subtitles", "sub:load", "@aisubs" }),
         ("_View", false, new[] { "panel=Playlist panel", "detach=Playlist in its own window", "@panelshows", "-", "@groupby", "Saved views>", "@views", "<",
-            "Columns>", "@columns", "<", "@sort", "list:series=Comic series as one line", "Hidden groups>", "@hidden", "<", "-",
-            "Comic reader>", "view:layout=1 page / 2 pages / vertical scroll", "view:shift=Move the pairs by one page", "view:direction=Right to left",
-            "view:fit=Next fit mode", "view:fitback=Previous fit mode", "view:enlarge=Enlarge small pages", "-",
-            "view:zoomin=Zoom in", "view:zoomout=Zoom out", "view:zoomfit=Zoom: fit", "view:keepzoom=Keep zoom when turning pages", "-",
-            "view:rotate=Rotate 90°", "view:mirror=Mirror", "view:background=Next background colour", "-",
-            "view:grid=Page grid", "view:goto=Go to page…", "-", "view:askrate=Rating card at the end of a volume", "<", "fullscreen=Fullscreen" }),
+            "Columns>", "@columns", "<", "@sort", "list:series=Comic series as one line", "Hidden groups>", "@hidden", "<", "-", "fullscreen=Fullscreen" }),
+        // Shown only while reading, in place of Playback, Audio, Video and Subtitles (they do nothing on a page).
+        ("_Page", false, new[] { "view:next=Next page", "view:prev=Previous page", "view:first=First page", "view:last=Last page",
+            "view:goto=Go to page…", "-", "view:nextvol=Next volume", "view:prevvol=Previous volume", "-",
+            "view:grid=Page grid", "view:slideshow=Slideshow", "view:faster=Slideshow faster", "view:slower=Slideshow slower", "-",
+            "view:clickturn=Click the left / right half to turn pages", "view:askrate=Rating card at the end of a volume" }),
+        ("_Image", false, new[] { "view:layout=1 page / 2 pages / vertical scroll", "view:shift=Move the pairs by one page",
+            "view:direction=Right to left", "-", "view:fit=Next fit mode", "view:fitback=Previous fit mode", "view:actual=Original size",
+            "view:enlarge=Enlarge small pages", "-", "view:zoomin=Zoom in", "view:zoomout=Zoom out", "view:zoomfit=Zoom: fit",
+            "view:keepzoom=Keep zoom when turning pages", "-", "view:rotate=Rotate 90° right", "view:rotateleft=Rotate 90° left",
+            "view:mirror=Mirror", "view:background=Next background colour", "Brightness and contrast>", "brightness:up", "brightness:down",
+            "contrast:up", "contrast:down", "picture:reset", "<", "reset=Reset zoom, rotation and picture", "-",
+            "view:select=Select tool", "view:copy=Copy the page", "view:savepage=Save the page as a file…", "view:cover=Use the page as the cover",
+            "view:explorer=Show in Explorer", "view:openwith=Open with…", "view:info=Image information" }),
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
             "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
@@ -59,10 +67,24 @@ public partial class MainWindow
         "@picture", "@quality", "-", "reset=Reset video settings",
     };
 
+    /// <summary>The menu bar is built for reading (true) or for videos (false).</summary>
+    bool _menuForReader;
+    static readonly string[] VideoMenus = { "_Playback", "_Audio", "_Video", "_Subtitles" }, ReaderMenus = { "_Page", "_Image" };
+
+    /// <summary>Reading a volume shows the Page and Image menus in place of the video ones, and the other way back.</summary>
+    void UpdateMenuBar()
+    {
+        if (_menuForReader != ReaderOpen) BuildMenuBar();
+    }
+
     void BuildMenuBar()
     {
         MainMenu.Items.Clear();
-        foreach (var (header, flow, items) in MenuLayout)
+        _menuForReader = ReaderOpen;
+        var layout = MenuLayout.Where(m => !ReaderMenus.Contains(m.Header)).SelectMany(m =>
+            m.Header == "_Playback" && _menuForReader ? MenuLayout.Where(r => ReaderMenus.Contains(r.Header))
+            : VideoMenus.Contains(m.Header) && _menuForReader ? Enumerable.Empty<(string, bool, string[])>() : new[] { m });
+        foreach (var (header, flow, items) in layout)
         {
             if (header == "_Rate" || header == "_Help")
                 MainMenu.Items.Add(new Separator { Style = (Style)FindResource(ToolBar.SeparatorStyleKey), Margin = new Thickness(6, 3, 6, 3) });

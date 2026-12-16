@@ -208,6 +208,7 @@ public partial class MainWindow
         if (Keyboard.FocusedElement is TextBoxBase or ComboBox { IsEditable: true }) return;
         if (GridKey(e)) return;
         if (CardKey(e)) return;
+        if (SelectionKey(e)) return;
         // Play / pause and the file-jump keys win over a focused list or button.
         var cmd = Lookup(e);
         // While reading, page keys win too (a focused list would take arrows, Space, Home and End).

@@ -70,6 +70,8 @@ public sealed class Settings
     public bool SeriesCollapse { get; set; } = true;
     /// <summary>Comic reader: turning past the last page shows a rating card before the next volume.</summary>
     public bool ReaderAskRating { get; set; } = true;
+    /// <summary>Comic reader: a click on the left / right half turns the page (off: clicks do nothing, as in most image viewers).</summary>
+    public bool ReaderClickTurn { get; set; }
     /// <summary>Insight shows: "all", "video" or "comic".</summary>
     public string InsightKind { get; set; } = "all";
     [JsonConverter(typeof(JsonStringEnumConverter))]

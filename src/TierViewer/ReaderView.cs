@@ -54,6 +54,19 @@ public sealed class ReaderView : UserControl
     bool _edgePending;
     readonly Grid _root = new();
     UIElement? _gridHost;
+    // Selecting a part of a page: a drag on a page that fits the window (or any drag with Shift or the select tool).
+    bool _selecting;
+    readonly System.Windows.Shapes.Rectangle _selBox = new()
+    {
+        Stroke = new SolidColorBrush(Color.FromRgb(0x2F, 0x80, 0xFF)), StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 3, 2 },
+        Fill = new SolidColorBrush(Color.FromArgb(0x40, 0x2F, 0x80, 0xFF)), IsHitTestVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
+    };
+    readonly StackPanel _selBar = new()
+    {
+        Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+        Background = new SolidColorBrush(Color.FromArgb(0xE0, 0x20, 0x20, 0x20)), Visibility = Visibility.Collapsed,
+    };
 
     static TextBlock Label(HorizontalAlignment side, Thickness margin) => new()
     {
@@ -87,6 +100,24 @@ public sealed class ReaderView : UserControl
     public bool LensOn => _lens.Visibility == Visibility.Visible;
     bool Turned => Rotation % 180 != 0;
 
+    /// <summary>When a menu (right-click menu or a menu bar list) last closed. The click that closes a menu also
+    /// reaches the page; it must not act on it.</summary>
+    static long _menuClosedAt;
+    static int _menusOpen;
+
+    static ReaderView()
+    {
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((_, _) => _menusOpen++));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((_, _) => MenuClosed()));
+        EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.SubmenuOpenedEvent, new RoutedEventHandler((s, e) => { if (e.OriginalSource == s) _menusOpen++; }));
+        EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.SubmenuClosedEvent, new RoutedEventHandler((s, e) => { if (e.OriginalSource == s) MenuClosed(); }));
+    }
+
+    static void MenuClosed() { _menusOpen = Math.Max(0, _menusOpen - 1); _menuClosedAt = Environment.TickCount64; }
+
+    /// <summary>A menu is open, or closed so recently that this click is the one that closed it.</summary>
+    static bool ClickClosesMenu => _menusOpen > 0 || Environment.TickCount64 - _menuClosedAt < 300;
+
     public ReaderView()
     {
         Background = Brushes.Black;
@@ -104,17 +135,32 @@ public sealed class ReaderView : UserControl
         grid.Children.Add(_modeText);
         grid.Children.Add(_pageText);
         grid.Children.Add(_lens);
+        grid.Children.Add(_selBox);
+        grid.Children.Add(_selBar);
+        _selBar.MouseLeftButtonDown += (_, e) => e.Handled = true; // a press between the buttons does nothing
+        _selBar.MouseLeftButtonUp += (_, e) => e.Handled = true;
         Content = grid;
         _modeTimer = new DispatcherTimer(TimeSpan.FromSeconds(2.5), DispatcherPriority.Background,
             (_, _) => { _modeTimer!.Stop(); _modeText.Visibility = Visibility.Collapsed; }, Dispatcher);
-        _scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0 || e.ExtentHeightChange != 0) Scrolled?.Invoke(); };
+        _scroll.ScrollChanged += (_, e) =>
+        {
+            // The selection is drawn on the screen: anything that moves the pages takes it away.
+            if (e.VerticalChange != 0 || e.HorizontalChange != 0 || e.ExtentHeightChange != 0 || e.ExtentWidthChange != 0) ClearSelection();
+            if (e.VerticalChange != 0 || e.ExtentHeightChange != 0) Scrolled?.Invoke();
+        };
+        SizeChanged += (_, _) => ClearSelection();
 
         MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
-            if (e.ClickCount == 2) { _down = null; DoubleClicked?.Invoke(); return; }
+            // (A count left over by a menu that never reported closing costs one click at most.)
+            if (ClickClosesMenu) { _menusOpen = 0; _menuClosedAt = Environment.TickCount64; _down = null; return; }
+            if (e.ClickCount == 2) { _down = null; ClearSelection(); DoubleClicked?.Invoke(); return; }
             _down = _last = e.GetPosition(this);
             _dragged = false;
+            // Drag selects where there is nothing to pan; Shift or the select tool selects always.
+            _selecting = SelectTool || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
+                || (_scroll.ScrollableWidth < 1 && _scroll.ScrollableHeight < 1);
             CaptureMouse();
         };
         MouseMove += (_, e) =>
@@ -122,8 +168,14 @@ public sealed class ReaderView : UserControl
             var p = e.GetPosition(this);
             if (LensOn) PlaceLens(p);
             if (_down is not { } down || e.LeftButton != MouseButtonState.Pressed) return;
-            if (!_dragged && (p - down).Length > 6) { _dragged = true; StopScrolling(); Cursor = Cursors.SizeAll; }
-            if (_dragged)
+            if (!_dragged && (p - down).Length > 6)
+            {
+                _dragged = true;
+                StopScrolling();
+                if (_selecting) ClearSelection(); else Cursor = Cursors.SizeAll;
+            }
+            if (_dragged && _selecting) DrawSelection(new Rect(down, p));
+            else if (_dragged)
             {
                 _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - (p.X - _last.X));
                 _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset - (p.Y - _last.Y));
@@ -135,9 +187,12 @@ public sealed class ReaderView : UserControl
             if (_down is not { } down) return;
             _down = null;
             ReleaseMouseCapture();
-            if (_dragged) { Cursor = LensOn ? Cursors.None : null; return; }
-            Turn?.Invoke(down.X >= ActualWidth / 2 ? +1 : -1);
             e.Handled = true;
+            if (_dragged && _selecting) { FinishSelection(); return; }
+            if (_dragged) { Cursor = LensOn ? Cursors.None : null; return; }
+            // A click with a selection shown only takes the selection away.
+            if (HasSelection) { ClearSelection(); return; }
+            Turn?.Invoke(down.X >= ActualWidth / 2 ? +1 : -1);
         };
         PreviewMouseWheel += (_, e) =>
         {
@@ -210,6 +265,7 @@ public sealed class ReaderView : UserControl
     /// <summary>Turn the page area by <paramref name="rotation"/> degrees and mirror it left to right.</summary>
     public void SetTurn(int rotation, bool mirrored)
     {
+        ClearSelection();
         Rotation = ((rotation % 360) + 360) % 360;
         Mirrored = mirrored;
         _rotate.Angle = Rotation;
@@ -341,6 +397,7 @@ public sealed class ReaderView : UserControl
 
     public void ShowPaged(IReadOnlyList<BitmapSource?> pics, ReaderFit fit, bool enlarge, bool rtl, int from)
     {
+        ClearSelection();
         StopAnimation();
         _strip = false;
         _rtl = rtl;
@@ -397,6 +454,7 @@ public sealed class ReaderView : UserControl
     /// each <paramref name="heightOf"/> tall until its picture comes (<see cref="SetStripPage"/>).</summary>
     public void ShowStrip(int count, double width, Func<int, double> heightOf)
     {
+        ClearSelection();
         StopAnimation();
         _strip = true;
         _rtl = false;
@@ -580,8 +638,107 @@ public sealed class ReaderView : UserControl
         _modeTimer.Start();
     }
 
+    // ---------------- selecting a part of a page ----------------
+
+    /// <summary>The select tool: every drag selects (else a drag on a page bigger than the window pans).</summary>
+    public bool SelectTool { get; set; }
+    public bool HasSelection => _selBox.Visibility == Visibility.Visible && _selection.Width > 0;
+    Rect _selection;
+    /// <summary>A part of a page was selected; the owner fills the bar with <see cref="SetSelectionActions"/>.</summary>
+    public event Action? Selected;
+
+    void DrawSelection(Rect r)
+    {
+        var pages = PagesBounds();
+        r.Intersect(pages.IsEmpty ? new Rect(0, 0, ActualWidth, ActualHeight) : pages);
+        if (r.IsEmpty) { _selBox.Visibility = Visibility.Collapsed; return; }
+        _selection = r;
+        _selBox.Margin = new Thickness(r.X, r.Y, 0, 0);
+        _selBox.Width = r.Width;
+        _selBox.Height = r.Height;
+        _selBox.Visibility = Visibility.Visible;
+    }
+
+    void FinishSelection()
+    {
+        if (!HasSelection || _selection.Width < 8 || _selection.Height < 8) { ClearSelection(); return; }
+        Selected?.Invoke();
+    }
+
+    /// <summary>The buttons shown under the selection.</summary>
+    public void SetSelectionActions(IEnumerable<(string Text, string Tip, Action Run)> actions)
+    {
+        _selBar.Children.Clear();
+        foreach (var (text, tip, run) in actions)
+        {
+            var button = new Button
+            {
+                Content = text, ToolTip = tip, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(2), Focusable = false,
+                Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
+            };
+            button.Click += (_, _) => run();
+            _selBar.Children.Add(button);
+        }
+        _selBar.Visibility = Visibility.Visible;
+        _selBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = _selBar.DesiredSize;
+        double x = Math.Clamp(_selection.X, 0, Math.Max(0, ActualWidth - size.Width));
+        double y = _selection.Bottom + 6 + size.Height <= ActualHeight ? _selection.Bottom + 6 : Math.Max(0, _selection.Y - size.Height - 6);
+        _selBar.Margin = new Thickness(x, y, 0, 0);
+    }
+
+    public void ClearSelection()
+    {
+        if (_selBox.Visibility == Visibility.Collapsed && _selBar.Visibility == Visibility.Collapsed) return;
+        _selBox.Visibility = Visibility.Collapsed;
+        _selBar.Visibility = Visibility.Collapsed;
+        _selection = Rect.Empty;
+    }
+
+    /// <summary>The selection on the page it covers most: the picture slot (screen order, or the page index in vertical
+    /// scroll) and the part as shares (0-1) of that picture, before rotation and mirroring.</summary>
+    public (int Slot, Rect Part)? SelectionOnPage()
+    {
+        if (!HasSelection) return null;
+        (int Slot, Rect Part)? best = null;
+        double bestArea = 0;
+        for (int i = 0; i < _pages.Children.Count; i++)
+        {
+            if (_pages.Children[i] is not Image image || image.Source == null || image.ActualWidth <= 0) continue;
+            var toScreen = image.TransformToAncestor(this);
+            var bounds = toScreen.TransformBounds(new Rect(0, 0, image.ActualWidth, image.ActualHeight));
+            var hit = Rect.Intersect(bounds, _selection);
+            if (hit.IsEmpty || hit.Width * hit.Height <= bestArea) continue;
+            if (toScreen.Inverse is not { } back) continue;
+            var local = back.TransformBounds(hit);
+            local.Intersect(new Rect(0, 0, image.ActualWidth, image.ActualHeight));
+            if (local.IsEmpty) continue;
+            bestArea = hit.Width * hit.Height;
+            best = (i, new Rect(local.X / image.ActualWidth, local.Y / image.ActualHeight,
+                local.Width / image.ActualWidth, local.Height / image.ActualHeight));
+        }
+        return best;
+    }
+
+    /// <summary>The zoom that makes the selection fill the window, and its middle (for <see cref="SetZoom"/>).</summary>
+    public (double Zoom, Point Middle)? SelectionZoom()
+    {
+        if (!HasSelection) return null;
+        double f = Math.Min(ActualWidth / _selection.Width, ActualHeight / _selection.Height);
+        var middle = new Point(_selection.X + _selection.Width / 2, _selection.Y + _selection.Height / 2);
+        return (Zoom * f, middle);
+    }
+
+    /// <summary>Scroll so that <paramref name="p"/> (a point on the screen) comes to the middle.</summary>
+    public void CenterOn(Point p)
+    {
+        _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset + p.X - ActualWidth / 2);
+        _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + p.Y - ActualHeight / 2);
+    }
+
     public void Clear()
     {
+        ClearSelection();
         StopScrolling();
         StopAnimation();
         ShowLens(false);

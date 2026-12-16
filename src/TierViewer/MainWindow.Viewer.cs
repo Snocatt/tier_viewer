@@ -63,6 +63,8 @@ public partial class MainWindow
         _reader.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowReaderMenu(); };
         _reader.Turn += side =>
         {
+            _beforeClick = null;
+            if (!Settings.Current.ReaderClickTurn) return; // an option, off by default
             _beforeClick = (_page, _reader.VerticalOffset);
             ScreenStep(Rtl ? -side : side); // right to left: the left half goes on
         };
@@ -81,6 +83,7 @@ public partial class MainWindow
         _reader.Scrolled += StripScrolled;
         _reader.ZoomWheel += (d, at) => ZoomStep(d, at);
         _reader.MiddleClicked += () => CycleFit(+1);
+        InitSelection();
         _reader.SetBackground(Settings.Current.ReaderBackground);
         _reader.SizeChanged += (_, _) =>
         {
@@ -121,6 +124,7 @@ public partial class MainWindow
         _stopped = true;
         _readItem = item;
         if (_library != null) _library.Playing = item; // moves of an open volume wait until it closes
+        UpdateMenuBar();
         int generation = ++_readGeneration;
         CloseRateCard();
         _cardItem = null;
@@ -982,6 +986,7 @@ public partial class MainWindow
         if (_reader != null) _reader.Visibility = Visibility.Collapsed;
         if (!_homeVisible) VideoHost.Visibility = Visibility.Visible;
         UpdateTime();
+        UpdateMenuBar();
     }
 
     /// <summary>Commands that mean nothing on a page and stay quiet while reading (their keys may be viewer keys).</summary>

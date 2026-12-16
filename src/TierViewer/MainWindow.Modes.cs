@@ -127,7 +127,8 @@ public partial class MainWindow
         _skim = on;
         UpdateModes();
         ResetSkim();
-        Osd(on ? $"Quick skim: {Settings.Current.SkimSeconds:0.#} s at 5 points of each file" : "Quick skim: off");
+        if (ReaderOpen) Osd(on ? L.F("viewer.skimOn", "Quick skim: {0} pages of each volume", SkimPages) : L.T("viewer.skimOff", "Quick skim: off"));
+        else Osd(on ? $"Quick skim: {Settings.Current.SkimSeconds:0.#} s at 5 points of each file" : "Quick skim: off");
     }
 
     void ResetSkim()

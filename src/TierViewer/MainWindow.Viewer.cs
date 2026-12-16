@@ -507,6 +507,10 @@ public partial class MainWindow
             target = delta > 0 ? s.First + s.Count : SpreadOf(Math.Max(s.First - 1, 0)).First;
             if (delta < 0 && s.First == 0) target = -1;
         }
+        // Skim: only 8 spread pages (the strip's page, or the spread's last / first page, counts as where we are).
+        var here = SpreadOf(_page);
+        int current = Strip ? _reader!.StripPage() : delta > 0 ? here.First + here.Count - 1 : here.First;
+        if (SkimTarget(delta, current) is { } skim) target = skim;
         if (target >= _pages.Count) { AfterLastPage(); return; }
         if (target < 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; return; }
         if (Strip) { _readDir = delta; _reader!.ScrollToPage(target, smooth: true); }
@@ -959,6 +963,7 @@ public partial class MainWindow
     /// <summary>Close the reader (q, a video starts, the window closes).</summary>
     void CloseReader()
     {
+        StopSlideshow();
         CloseGrid();
         CloseRateCard();
         if (!ReaderOpen) return;
@@ -974,7 +979,7 @@ public partial class MainWindow
     /// <summary>Commands that mean nothing on a page and stay quiet while reading (their keys may be viewer keys).</summary>
     /// Picture commands (zoom, rotate, brightness) and favourite pages come with later slices.
     static bool VideoOnly(string cmd) =>
-        cmd is "pause" or "skim" or "group:first" or "group:last" ||
+        cmd is "pause" or "group:first" or "group:last" ||
         cmd.StartsWith("seek:") || cmd.StartsWith("speed:") || cmd.StartsWith("frame:") || cmd.StartsWith("chapter:") ||
         CommandsById.GetValueOrDefault(cmd)?.Group is Groups.Audio or Groups.Subtitles or Groups.Video;
 }

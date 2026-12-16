@@ -482,6 +482,16 @@ public sealed class ReaderView : UserControl
         StartScrolling();
     }
 
+    /// <summary>Auto-scroll step (slideshow in vertical scroll): moves dy at once unless a smooth scroll is under way.
+    /// False at the bottom.</summary>
+    public bool Creep(double dy)
+    {
+        if (!double.IsNaN(_targetY)) return true;
+        if (_scroll.VerticalOffset >= _scroll.ScrollableHeight - 0.5) return false;
+        ScrollYNow(_scroll.VerticalOffset + dy);
+        return true;
+    }
+
     void ScrollYNow(double y)
     {
         _targetY = double.NaN;

@@ -109,6 +109,9 @@ public partial class MainWindow
         Cmd("view:mirror", "Mirror left ↔ right (screen only)", Groups.Viewer, Ks(), w => w.MirrorReader(), w => w._reader?.Mirrored == true),
         Cmd("view:background", "Background colour: black, gray, white, page edge", Groups.Viewer, Ks(), w => w.CycleBackground()),
         Cmd("view:askrate", "Ask for a rating at the end of a volume", Groups.Viewer, Ks(), w => w.ToggleAskRating(), w => Settings.Current.ReaderAskRating),
+        Cmd("view:slideshow", "Slideshow on / off (vertical scroll: scrolls by itself)", Groups.Viewer, Ks("S"), w => w.ToggleSlideshow(), w => w._slideshow),
+        Cmd("view:slower", "Slideshow slower", Groups.Viewer, Ks(","), w => w.SlidePace(-1)),
+        Cmd("view:faster", "Slideshow faster", Groups.Viewer, Ks("."), w => w.SlidePace(+1)),
         Cmd("view:grid", "Page grid (all pages as pictures)", Groups.Viewer, Ks("g"), w => w.TogglePageGrid()),
         Cmd("view:goto", "Go to page number…", Groups.Viewer, Ks("Ctrl+g"), w => w.GoToPage()),
         Cmd("view:fullscreen", "Fullscreen on / off (reader)", Groups.Viewer, Ks("ENTER"), w => w.SetFullscreen(!w._fullscreen)),
@@ -409,6 +412,7 @@ public partial class MainWindow
     void Osd(string text)
     {
         StatusText.Text = text.Replace('\n', ' ');
+        if (ReaderOpen && _reader != null) { _reader.ShowMode(text.Replace('\n', ' ')); return; } // mpv's picture is hidden while reading
         try { _mpv?.Command("show-text", text, "2000"); } catch (InvalidOperationException) { }
     }
 

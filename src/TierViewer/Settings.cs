@@ -44,6 +44,9 @@ public sealed class Settings
 
     /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
     public double SkimSeconds { get; set; } = 4;
+    /// <summary>Reader slideshow: seconds per page; in vertical scroll, scroll speed in DIP per second.</summary>
+    public double SlideSeconds { get; set; } = 5;
+    public double ScrollSpeed { get; set; } = 90;
     /// <summary>Continue a file where it was left. Off by default.</summary>
     public bool Resume { get; set; }
     /// <summary>Comic reader: the view used for volumes with no settings of their own or of their series (the last

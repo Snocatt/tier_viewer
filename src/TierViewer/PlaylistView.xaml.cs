@@ -277,6 +277,7 @@ public partial class PlaylistView : UserControl
     {
         var selected = List.SelectedItem as Row;
         var picked = List.SelectedItems.Cast<Row>().ToList();
+        bool hadFocus = List.IsKeyboardFocusWithin;
         bool allPicked = picked.Count > 1 && picked.Count == List.Items.Count;
         _groupCache = null;
         var rows = new List<Row>();
@@ -303,6 +304,8 @@ public partial class PlaylistView : UserControl
             if (allPicked) List.SelectAll();
             else if (picked.Count > 1) Reselect(rows, picked);
             else if (selected != null && rows.FirstOrDefault(r => Same(r, selected)) is { } again) List.SelectedItem = again;
+            // New rows mean new row containers: the focused one is gone, so keys would no longer reach the list.
+            if (hadFocus) Dispatcher.BeginInvoke(KeepListFocus, System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         int count = Shown.Count();

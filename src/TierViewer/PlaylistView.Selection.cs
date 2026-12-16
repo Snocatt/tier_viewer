@@ -96,6 +96,19 @@ public partial class PlaylistView
         _boxTimer?.Stop();
         SelectionBox.Visibility = Visibility.Collapsed;
         if (dragged && List.IsMouseCaptured) List.ReleaseMouseCapture();
+        if (dragged) KeepListFocus();
+    }
+
+    /// <summary>
+    /// Put the keyboard focus back on the list (its first selected row if on screen; never scrolls), so Del, rating and tag keys act on
+    /// all selected rows. Needed after a drag that began below the last row or scrolled the pressed row away, and
+    /// after a rebuild that replaced the rows: otherwise the keys fall back to the playing file.
+    /// </summary>
+    void KeepListFocus()
+    {
+        var first = List.SelectedItems.Cast<Row>().FirstOrDefault();
+        if (first != null && List.ItemContainerGenerator.ContainerFromItem(first) is ListViewItem c && c.IsVisible) c.Focus();
+        else List.Focus();
     }
 
     /// <summary>While dragging: Esc restores the old selection; near the edges the list scrolls.</summary>

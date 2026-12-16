@@ -27,8 +27,8 @@ public sealed class SubtitleQueueWindow : Window
     readonly CheckBox _ko = new() { Content = "Korean" }, _en = new() { Content = "English" };
     readonly CheckBox _sounds = new() { Content = "Leave moans and other wordless sounds out of the translations" };
     readonly CheckBox _skip = new() { Content = "Skip videos that already have these subtitles", IsChecked = true };
-    readonly RadioButton _fast = new() { Content = "Fast (about 5 minutes for a 4-hour video on an RTX 5080)" };
-    readonly RadioButton _careful = new() { Content = "Careful (one line at a time: about 7 times slower, less graphics memory)" };
+    readonly RadioButton _fast = new() { Content = L.T("subs.fast", "Fast (about 5 minutes for a 4-hour video on an RTX 5080; misses quiet lines)") };
+    readonly RadioButton _careful = new() { Content = L.T("subs.careful", "Careful (more accurate: also hears whispers and short words, makes up less; several times slower)") };
     readonly TextBlock _estimate = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
     readonly Button _add = new() { Content = "Add to the list", MinWidth = 120, IsDefault = true };
     readonly ListBox _list = new() { SelectionMode = SelectionMode.Extended, BorderThickness = new Thickness(1) };
@@ -208,12 +208,12 @@ public sealed class SubtitleQueueWindow : Window
         return items.Where(i => !langs.All(l => File.Exists(Srt.PathFor(i.FullPath, l)))).ToList();
     }
 
-    /// <summary>A rough time for a video: listening (measured: about 50x play speed fast, 7x careful, plus loading)
+    /// <summary>A rough time for a video: listening (measured: about 50x play speed fast, 4x careful (2026-12-16, lower speech threshold), plus loading)
     /// and translating (about 300x per language with a local 12b model).</summary>
     double Seconds(Pick i, int langs)
     {
         double len = i.Duration?.TotalSeconds ?? 1800;
-        return len / (_fast.IsChecked == true ? 50 : 7) + 30 + langs * len / 300;
+        return len / (_fast.IsChecked == true ? 50 : 4) + 30 + langs * len / 300;
     }
 
     void ShowEstimate()

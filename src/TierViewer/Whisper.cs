@@ -29,6 +29,15 @@ public static class Whisper
     /// <summary>A line Whisper prints while it works: "[01:02.340 --> 01:04.000]  text" (hours when needed).</summary>
     static readonly Regex Segment = new(@"^\s*\[((?:\d+:)?\d+:\d+(?:\.\d+)?)\s*-->\s*((?:\d+:)?\d+:\d+(?:\.\d+)?)\]\s*(.*)$");
     static readonly Regex Starting = new(@"Starting to process:.*?piece(\d+)\.mka");
+    /// <summary>The model is fetched on its first use (large-v3-turbo: 1.6 GB): "model.bin:  42%|####  | 0.68G/1.62G ...".</summary>
+    static readonly Regex Download = new(@"model\.bin:\s*(\d+)%");
+
+    /// <summary>Lines Whisper makes up from silence, music or moans (learned from video endings): never real dialogue here.</summary>
+    static readonly string[] MadeUp =
+    {
+        "æ¬¡ã®å‹•ç”»ã§ãŠä¼šã„ã—ã¾ã—ã‚‡ã†", "ã”è¦–è´ã‚ã‚ŠãŒã¨ã†ã”ã–ã„ã¾ã—ãŸ", "ãƒãƒ£ãƒ³ãƒãƒ«ç™»éŒ²", "æœ€å¾Œã¾ã§ã”è¦–è´", "å­—å¹•è¦–è´ã‚ã‚ŠãŒã¨ã†ã”ã–ã„ã¾ã—ãŸ",
+    };
+    static bool IsMadeUp(string text) => MadeUp.Any(m => text.Contains(m));
 
     static TimeSpan Stamp(string s)
     {
@@ -109,6 +118,11 @@ public static class Whisper
                 "-l", "ja", "-m", Settings.Current.WhisperModel, "-d", "cuda", "-ct", "float16",
                 "--vad_filter", "True", "--sentence", "--output_format", "srt", "--output_dir", outDir, "--beep_off",
             }) psi.ArgumentList.Add(a);
+            // One by one (Careful): a lower speech threshold also hears whispers, breaths and short words, and not
+            // feeding the last line back in stops one wrong line from turning into a loop. Compared on three real
+            // clips (2026-12-16): heard whole dialogue stretches that batched mode skipped, no "é¸æ‰‹æ¨©?" x40 loops.
+            if (run.Batch <= 1)
+                foreach (var a in new[] { "--condition_on_previous_text", "False", "--vad_threshold", "0.3" }) psi.ArgumentList.Add(a);
             if (run.Batch > 1) { psi.ArgumentList.Add("--batched"); psi.ArgumentList.Add("--batch_size"); psi.ArgumentList.Add(run.Batch.ToString()); }
             psi.Environment["PYTHONIOENCODING"] = "utf-8";
             psi.Environment["PYTHONUNBUFFERED"] = "1";
@@ -147,6 +161,11 @@ public static class Whisper
                     if (index > at) { at = index; Deliver(index); }
                     return;
                 }
+                if (Download.Match(line) is { Success: true } d)
+                {
+                    run.Progress?.Invoke(run.First * Piece.TotalSeconds, $"downloading the speech model ({Settings.Current.WhisperModel}), {d.Groups[1].Value}%");
+                    return;
+                }
                 if (Segment.Match(line) is { Success: true } m)
                     run.Progress?.Invoke((count == 1 ? 0 : inputs[at].Piece * Piece.TotalSeconds) + Stamp(m.Groups[2].Value).TotalSeconds, "");
             }
@@ -183,6 +202,9 @@ public static class Whisper
             // Whisper sometimes gets stuck and repeats one line dozens of times: keep three in a row at most.
             c.Text = SubtitleTranslator.Tidy(c.Text);
             if (heard.Count >= 3 && heard[^1].Text == c.Text && heard[^2].Text == c.Text && heard[^3].Text == c.Text) continue;
+            // ...also when it takes turns with another line ("é¸æ‰‹æ¨©?" "æˆ¦ã†?" "é¸æ‰‹æ¨©?" ...): at most 3 times in 15 seconds.
+            if (heard.Skip(Math.Max(0, heard.Count - 10)).Count(h => h.Text == c.Text && c.Start - h.Start < TimeSpan.FromSeconds(15)) >= 3) continue;
+            if (IsMadeUp(c.Text)) continue;
             heard.Add(c);
         }
     }

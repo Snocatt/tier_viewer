@@ -295,6 +295,12 @@ Done and verified in the app unless marked otherwise:
   `--batched --batch_size 8 --sentence` by default (`Settings.WhisperBatch`, 0 = one by one). Measured on the RTX 5080 with a 4-hour
   video: one by one ~8x play speed / 5.7 GB VRAM, batch 8 ~60x / 7 GB, batch 16 ~80x / 9.3 GB. Batched output is 20-second blocks
   unless `--sentence` splits it, and only the .srt has the split lines (the printed lines are used for progress only).
+  Careful (batch 0) adds `--condition_on_previous_text False --vad_threshold 0.3` (2026-12-16, Sean: moans/whispers/short words missed or
+  made up). Compared on 3 real clips: batched mode skipped whole dialogue stretches and looped (a word x40, "戻ってきました" x5,
+  "おやすみなさい"/"次の動画でお会いしましょう" on music); Careful heard them; ~4x play speed (20-min clip in 314 s).
+  `Merge` also drops a line seen 3 times in 15 s (alternating loops) and known made-up lines (`MadeUp`). The first use of a model
+  downloads it (large-v3-turbo 1.6 GB): progress shows as "downloading the speech model, N%" (before, it looked stuck at 0%).
+  large-v3-turbo works once downloaded, but made up more on moans than large-v2 Careful.
   `--clip_timestamps` is NOT used: it switches VAD off and batched mode ignores it. Whisper (and ffmpeg) are tied to their parent with a
   job object (`ChildProcesses`), so none is left running: before this an orphan Whisper kept the GPU busy and halved the speed.
   GPU care (`GpuStatus.cs`, nvidia-smi): status shows load/VRAM/temperature; Whisper is frozen (NtSuspendProcess) at

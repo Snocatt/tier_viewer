@@ -20,7 +20,7 @@ public sealed partial class PreferencesWindow
         .ToList();
     readonly ComboBox _subModel = new() { Width = 220, IsEditable = true, Text = Settings.Current.AiFeatureModels.GetValueOrDefault("subtitles") ?? "" };
     readonly ComboBox _whisperModel = new() { Width = 220, IsEditable = true, Text = Settings.Current.WhisperModel };
-    readonly ComboBox _whisperSpeed = Choice(300, new[] { "Fast (8 lines at once)", "Careful (one at a time, less graphics memory)" },
+    readonly ComboBox _whisperSpeed = Choice(300, new[] { L.T("prefs.subs.fast", "Fast (8 lines at once)"), L.T("prefs.subs.careful", "Careful (more accurate, several times slower)") },
         Settings.Current.WhisperBatch > 1 ? 0 : 1);
     readonly TextBox _gpuLimit = Num(Settings.Current.GpuTempLimit);
 

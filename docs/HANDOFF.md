@@ -522,8 +522,8 @@ Done and verified in the app unless marked otherwise:
   page number. Not done: chapter ticks / favourite dots / read ranges on the slider (slices 7-8), "this page as cover" (slice 11).
 
 - **Slices 7-10 (2026-12-16, branch claude/project-thread-xgtlcq, commits d0dd093, 9e9893f, c7e5328, bd43328)**: built while Sean was
-  away, so **none of it has been checked in the running app yet** (only builds, plus a console test of the parser, series tree,
-  ratings, inheritance and undo against the built dll). Not installed until that check passes.
+  away; checked in the installed app afterwards (series line, series rating and tags, inherited chips, rating card, next volume, Insight Read section, comic tag offer). Not checked on screen:
+  e on a volume, Insight kind switch (needs a mixed list), Read % column, Missing Volumes. Installed 2026-12-16.
   - 7 series: `Library.Series.cs` (`SeriesNode`: every folder between the root and a volume, tier folders and hold folder skipped;
     key = lowercased path from the top folder; `.tags.json` "series" {key: {tier, tags}}; volumes inherit tags: `MediaItem.Tags` = own +
     inherited, `Inherited` lists the inherited ones, dashed chips in the info area, removable only on the series; `RateSeries`,
@@ -551,7 +551,7 @@ Done and verified in the app unless marked otherwise:
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comic reader: slices 1-6 done; RAR page reading untested (see slice 3); slices 7-10 built but not yet checked in the app;
+- Comic reader: slices 1-6 done; RAR page reading untested (see slice 3); slices 7-10 done and installed;
   the plan is a separate thread.
 
 ## Backlog / ideas

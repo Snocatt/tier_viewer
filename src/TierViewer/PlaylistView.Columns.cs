@@ -12,14 +12,58 @@ public partial class PlaylistView
 
     void BuildColumns()
     {
+        PlaylistColumns.SyncCategories();
+        EnsureColumns();
+        ShowColumns(PlaylistColumns.DefaultOrder());
+    }
+
+    /// <summary>A GridViewColumn for every registry column that has none yet.</summary>
+    void EnsureColumns()
+    {
         foreach (var def in PlaylistColumns.All)
         {
+            if (_columns.ContainsKey(def.Id)) continue;
             var col = new GridViewColumn { Header = def.Header, Width = def.Width };
             if (def.Template != null) col.CellTemplate = (DataTemplate)FindResource(def.Template);
+            else if (def.Tip != null) col.CellTemplate = TipCell(def.Id);
             else col.DisplayMemberBinding = new Binding(def.Bind ?? $"[{def.Id}]");
             _columns[def.Id] = col;
         }
-        ShowColumns(PlaylistColumns.DefaultOrder());
+    }
+
+    /// <summary>Plain text with a tooltip (<c>[tip:id]</c>), trimmed like the other cells.</summary>
+    static DataTemplate TipCell(string id)
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding($"[{id}]"));
+        text.SetBinding(FrameworkElement.ToolTipProperty, new Binding($"[tip:{id}]"));
+        text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        return new DataTemplate { VisualTree = text };
+    }
+
+    /// <summary>Tag categories changed (added, renamed, removed): update the category columns. A visible column whose
+    /// category was renamed (one gone, one new) keeps its place and width under the new name.</summary>
+    void SyncCategoryColumns()
+    {
+        if (!PlaylistColumns.SyncCategories()) return;
+        var gone = _columns.Keys.Where(id => PlaylistColumns.Get(id) == null).ToList();
+        var fresh = PlaylistColumns.All.Select(d => d.Id).Where(id => !_columns.ContainsKey(id)).ToList();
+        EnsureColumns();
+        if (gone.Count == 1 && fresh.Count == 1)
+        {
+            var (old, now) = (_columns[gone[0]], _columns[fresh[0]]);
+            now.Width = old.Width;
+            int at = Grid.Columns.IndexOf(old);
+            if (at >= 0) Grid.Columns[at] = now;
+            if (_sortKey == gone[0]) _sortKey = fresh[0];
+        }
+        foreach (var id in gone)
+        {
+            Grid.Columns.Remove(_columns[id]);
+            _columns.Remove(id);
+            if (_sortKey == id) _sortKey = "number";
+        }
+        MarkSort();
     }
 
     string? IdOf(GridViewColumn? col) => col == null ? null : _columns.FirstOrDefault(kv => kv.Value == col).Key;
@@ -77,6 +121,7 @@ public partial class PlaylistView
     /// </summary>
     public void AddColumnItems(ItemCollection items, GridViewColumn? clicked = null)
     {
+        SyncCategoryColumns();
         var visible = VisibleColumns;
         foreach (var (group, en) in PlaylistColumns.Groups)
         {
@@ -127,12 +172,13 @@ public partial class PlaylistView
 
     void ResetColumns()
     {
-        foreach (var def in PlaylistColumns.All) _columns[def.Id].Width = def.Width;
+        foreach (var def in PlaylistColumns.All) if (_columns.TryGetValue(def.Id, out var c)) c.Width = def.Width;
         ShowColumns(PlaylistColumns.DefaultOrder());
     }
 
     void MoreColumns()
     {
+        SyncCategoryColumns();
         var visible = VisibleColumns;
         var entries = visible.Concat(PlaylistColumns.All.Select(d => d.Id).Where(id => !visible.Contains(id)))
             .Select(id => new ColumnsWindow.Entry(id, PlaylistColumns.Get(id)!.Header, visible.Contains(id), ColWidth(id)))
@@ -152,6 +198,7 @@ public partial class PlaylistView
     {
         if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
         PlaylistColumns.Migrate(s);
+        EnsureColumns();
         _sortKey = s.SortKey;
         _sortDescending = s.SortDescending;
         foreach (var (id, col) in _columns)

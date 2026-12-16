@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 
 namespace TierViewer;
 
@@ -12,6 +13,7 @@ namespace TierViewer;
 /// <param name="Bind">Binding path on the row for cells that must follow live item changes (e.g. "Item.DurationText");
 /// null = the row indexer <c>[id]</c>, refreshed by <see cref="Row.Refresh"/>.</param>
 /// <param name="Template">Resource key of a DataTemplate in PlaylistView.xaml for special cells.</param>
+/// <param name="Tip">Cell tooltip (bound as <c>[tip:id]</c>); null = none.</param>
 public sealed record ColumnDef(
     string Id,
     string En,
@@ -22,19 +24,23 @@ public sealed record ColumnDef(
     Func<MediaItem, string> Text,
     bool DescFirst = false,
     string? Bind = null,
-    string? Template = null)
+    string? Template = null,
+    Func<MediaItem, string>? Tip = null)
 {
-    /// <summary>Header text, through the string system.</summary>
-    public string Header => L.T("col." + Id, En);
+    /// <summary>Header text, through the string system (tag category columns show the category as the user wrote it).</summary>
+    public string Header => Id.StartsWith(PlaylistColumns.CategoryPrefix, StringComparison.Ordinal) ? En : L.T("col." + Id, En);
 }
 
-/// <summary>The column registry: every playlist column in its default order.</summary>
+/// <summary>The column registry: every playlist column in its default order, then one column per tag category.</summary>
 public static class PlaylistColumns
 {
     static CentralDb.Usage? U(MediaItem i) => CentralDb.Current.UsageOf(i);
     static bool HasMatches(MediaItem i) => U(i) is { } u && u.Wins + u.Losses > 0;
 
-    public static readonly IReadOnlyList<ColumnDef> All = new ColumnDef[]
+    /// <summary>The open library (for the Folder column and the folder: search word); set by the playlist.</summary>
+    public static Library? Library { get; set; }
+
+    static readonly ColumnDef[] Fixed =
     {
         new("number", "#", "file", 52, true, i => i.Number, i => i.Number.ToString("00"), Template: "NumberCell"),
         new("tier", "Rating", "rating", 64, true, i => -(i.Stars ?? Config.UnratedRank), i => i.RatingText, Template: "TierCell"),
@@ -43,8 +49,7 @@ public static class PlaylistColumns
         new("subs", "Subs", "file", 64, false, i => SubtitleInfo.Text(i), i => SubtitleInfo.Text(i)),
         new("time", "Time", "file", 60, true, i => i.Duration ?? TimeSpan.Zero, i => i.DurationText, true, Bind: "Item.DurationText"),
         new("size", "Size", "file", 72, true, i => i.Size, i => i.SizeText, true, Bind: "Item.SizeText"),
-        new("modified", "Modified", "file", 100, true, i => i.Modified,
-            i => i.Modified.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture), true),
+        new("modified", "Modified", "file", 100, true, i => i.Modified, i => Date(i.Modified), true),
         new("plays", "Plays", "watching", 46, true, i => U(i)?.Plays ?? 0, i => (U(i)?.Plays ?? 0).ToString(), true),
         new("watched", "Watched", "watching", 64, true, i => U(i)?.Seconds ?? 0, i => PlaylistView.Watched(U(i)?.Seconds ?? 0), true),
         new("marks", "Marks", "watching", 48, true, i => CentralDb.Current.MomentsOf(i).Count,
@@ -55,9 +60,102 @@ public static class PlaylistColumns
         new("elo", "Elo", "arena", 46, true, i => U(i)?.Elo, i => U(i)?.Elo is { } e ? e.ToString("0") : "", true),
         new("skips", "Skips", "watching", 44, true, i => U(i)?.Skips ?? 0, i => U(i) is { Skips: > 0 } u ? u.Skips.ToString() : "", true),
         new("finish", "Finish %", "watching", 60, true, i => U(i)?.FinishRate, i => U(i)?.FinishRate is { } f ? $"{f:0}%" : "", true),
+
+        // Off by default (2026-12-16): from data the app already has, plus Date added and Resolution.
+        new("added", "Date added", "file", 96, false, i => CentralDb.Current.AddedOf(i), i => CentralDb.Current.AddedOf(i) is { } t ? Date(t) : "", true,
+            Tip: i => CentralDb.Current.AddedOf(i) is { } t ? t.ToString("g") : ""),
+        new("created", "Created", "file", 96, false, i => i.IsOnline ? null : i.Created, i => i.IsOnline ? "" : Date(i.Created), true,
+            Tip: i => i.IsOnline ? "" : i.Created.ToString("g")),
+        new("resolution", "Resolution", "file", 72, false, i => Picture(i)?.Lines, i => Picture(i) is { } p ? Lines(p) : "", true,
+            Tip: i => Picture(i) is { } p ? $"{p.W} × {p.H}" + (p.Fps > 0 ? $", {p.Fps:0.##} fps" : "") : ""),
+        new("bitrate", "Bitrate", "file", 72, false, i => Mbps(i), i => Mbps(i) is { } m ? (m < 1 ? $"{m:0.00} Mbps" : $"{m:0.0} Mbps") : "", true),
+        new("ext", "Type", "file", 52, false, i => Ext(i), i => Ext(i)),
+        new("folder", "Folder", "file", 140, false, i => Folder(i), i => Folder(i), Tip: i => Folder(i)),
+        new("path", "Path", "file", 220, false, i => i.FullPath, i => i.FullPath, Tip: i => i.FullPath),
+        new("tiersince", "In tier since", "rating", 90, false, i => LastChange(i)?.At, i => LastChange(i) is { } c ? Ago(c.At) : "", true,
+            Tip: i => LastChange(i) is { } c ? c.At.ToLocalTime().ToString("g") : ""),
+        new("tiermove", "Last move", "rating", 80, false, i => LastMove(i)?.At,
+            i => LastMove(i) is { } m ? (m.Up ? "↑ " : "↓ ") + Ago(m.At) : "", true,
+            Tip: i => LastMove(i) is { } m ? m.At.ToLocalTime().ToString("g") : ""),
+        new("lastplayed", "Last played", "watching", 90, false, i => U(i)?.LastPlayed, i => U(i)?.LastPlayed is { } t ? Ago(t.ToUniversalTime()) : "", true,
+            Tip: i => U(i)?.LastPlayed is { } t ? t.ToString("g") : ""),
+        new("opens", "Opens", "watching", 48, false, i => U(i)?.Opens ?? 0, i => U(i) is { Opens: > 0 } u ? u.Opens.ToString() : "", true),
+        new("matches", "Matches", "arena", 58, false, i => Matches(i), i => Matches(i) is var n && n > 0 ? n.ToString() : "", true),
+        new("tagcount", "Tag count", "tags", 64, false, i => i.Tags.Count, i => i.Tags.Count > 0 ? i.Tags.Count.ToString() : "", true),
+        new("channel", "Channel", "online", 120, false, i => i.IsOnline ? i.Channel : null, i => i.Channel),
     };
 
-    static readonly Dictionary<string, ColumnDef> ById = All.ToDictionary(c => c.Id);
+    // ---------------- values shared with the search words ----------------
+
+    public static string Date(DateTime t) => t.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>"today", "3 d ago", then a date (<paramref name="utc"/> is a UTC time).</summary>
+    static string Ago(DateTime utc)
+    {
+        var days = (DateTime.UtcNow - utc).TotalDays;
+        return days < 1 ? L.T("list.today", "today") : days < 60 ? L.F("list.daysAgo", "{0} d ago", (int)days) : Date(utc.ToLocalTime());
+    }
+
+    public static CentralDb.Picture? Picture(MediaItem i) => CentralDb.Current.PictureOf(i) is { W: > 0, H: > 0 } p ? p : null;
+
+    static string Lines(CentralDb.Picture p) => p.Lines >= 2160 && p.Lines < 2400 ? "4K" : $"{p.Lines}p";
+
+    /// <summary>Average bitrate in Mbps: size ÷ play time (files only).</summary>
+    public static double? Mbps(MediaItem i) =>
+        i.IsOnline || i.Duration is not { TotalSeconds: > 1 } d ? null : i.Size * 8 / d.TotalSeconds / 1_000_000;
+
+    public static string Ext(MediaItem i) => i.IsOnline ? "" : Path.GetExtension(i.FullPath).TrimStart('.').ToLowerInvariant();
+
+    public static string Folder(MediaItem i) => Library?.RelativeFolder(i) ?? Path.GetDirectoryName(i.FullPath) ?? "";
+
+    public static int Matches(MediaItem i) => U(i) is { } u ? u.Wins + u.Losses : 0;
+
+    /// <summary>The change that gave the item its current tier.</summary>
+    public static CentralDb.TierChange? LastChange(MediaItem i) => CentralDb.Current.TierHistoryOf(i).LastOrDefault();
+
+    static int Rank(string? folder) => Config.StarsOf(folder) ?? int.MinValue;
+
+    /// <summary>The last promotion or demotion (UTC time).</summary>
+    public static (bool Up, DateTime At)? LastMove(MediaItem i) =>
+        CentralDb.Current.TierHistoryOf(i).LastOrDefault(c => Rank(c.To) != Rank(c.From)) is { } c ? (Rank(c.To) > Rank(c.From), c.At) : null;
+
+    // ---------------- tag category columns ----------------
+
+    public const string CategoryPrefix = "cat:";
+
+    static IReadOnlyList<ColumnDef> _all = Fixed;
+    static Dictionary<string, ColumnDef> ById = Fixed.ToDictionary(c => c.Id);
+    static string _categories = "";
+
+    /// <summary>Every column: the fixed ones, then one per tag category in use. Call <see cref="SyncCategories"/> first
+    /// where categories may have changed.</summary>
+    public static IReadOnlyList<ColumnDef> All => _all;
+
+    /// <summary>Category names in use (as first written), sorted.</summary>
+    static List<string> Categories() =>
+        Settings.Current.TagCategories.Values.Where(v => !string.IsNullOrWhiteSpace(v))
+            .GroupBy(v => v.Trim(), StringComparer.OrdinalIgnoreCase).Select(g => g.Key)
+            .OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>Rebuild the category columns when categories were added, removed or renamed. Returns whether they changed.</summary>
+    public static bool SyncCategories()
+    {
+        var names = Categories();
+        var sig = string.Join("\n", names);
+        if (sig == _categories) return false;
+        _categories = sig;
+        _all = Fixed.Concat(names.Select(CategoryColumn)).ToList();
+        ById = _all.ToDictionary(c => c.Id);
+        return true;
+    }
+
+    static ColumnDef CategoryColumn(string name)
+    {
+        IEnumerable<string> In(MediaItem i) =>
+            i.Tags.Where(t => string.Equals(TagStyle.CategoryOf(t)?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        return new ColumnDef(CategoryPrefix + name.ToLowerInvariant(), name, "tags", 110, false,
+            i => In(i).FirstOrDefault(), i => string.Join(", ", In(i)), Tip: i => string.Join(", ", In(i)));
+    }
 
     public static ColumnDef? Get(string id) => ById.GetValueOrDefault(id);
 
@@ -66,8 +164,7 @@ public static class PlaylistColumns
         { ("file", "File"), ("rating", "Rating"), ("watching", "Watching"), ("arena", "Arena"), ("tags", "Tags"), ("online", "Online") };
 
     /// <summary>Visible ids for a fresh install.</summary>
-    public static List<string> DefaultOrder() => All.Where(c => c.Default).Select(c => c.Id).ToList();
-
+    public static List<string> DefaultOrder() => Fixed.Where(c => c.Default).Select(c => c.Id).ToList();
     /// <summary>Old settings stored header text; map it to ids (2026-12-16).</summary>
     static readonly Dictionary<string, string> OldHeaders = new()
     {
@@ -86,10 +183,11 @@ public static class PlaylistColumns
     /// </summary>
     public static void Migrate(Settings.PlaylistState s)
     {
+        SyncCategories();
         if (s.Columns.Count == 0)
         {
             // Subs (2026-12-15) stayed hidden until the user turned it on, which also saved its width.
-            s.Columns = All.Where(c => c.Id == "name" || !(s.HiddenColumns.Any(h => IdOf(h) == c.Id)
+            s.Columns = All.Where(c => c.Id == "name" || (c.Default || c.Id == "subs") && !(s.HiddenColumns.Any(h => IdOf(h) == c.Id)
                                        || (c.Id == "subs" && !s.ColumnWidths.ContainsKey("Subs") && !s.ColumnWidths.ContainsKey("subs"))))
                            .Select(c => c.Id).ToList();
         }

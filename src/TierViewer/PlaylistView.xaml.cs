@@ -29,7 +29,10 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
 
     /// <summary>Cell text of a registry column (PlaylistColumns); bound as <c>[id]</c>.</summary>
     [System.Runtime.CompilerServices.IndexerName("Cell")]
-    public string this[string id] => Item != null && PlaylistColumns.Get(id) is { } c ? c.Text(Item) : "";
+    public string this[string id] =>
+        Item == null ? ""
+        : id.StartsWith("tip:", StringComparison.Ordinal) ? PlaylistColumns.Get(id[4..])?.Tip?.Invoke(Item) ?? ""
+        : PlaylistColumns.Get(id) is { } c ? c.Text(Item) : "";
 }
 
 public sealed class RowStyleSelector : StyleSelector
@@ -92,6 +95,7 @@ public partial class PlaylistView : UserControl
         {
             if (_library != null) Settings.Current.Playlist.Folded = _folded.ToList(); // carry folds to the next library
             _library = value;
+            PlaylistColumns.Library = value;
             Scope.Clear();
             Hidden.Clear();
             _folded.Clear();
@@ -264,6 +268,12 @@ public partial class PlaylistView : UserControl
     // ---------------- rows ----------------
 
     public void Rebuild()
+    {
+        SyncCategoryColumns();
+        RebuildRows();
+    }
+
+    void RebuildRows()
     {
         var selected = List.SelectedItem as Row;
         var picked = List.SelectedItems.Cast<Row>().ToList();

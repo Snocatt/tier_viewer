@@ -216,36 +216,54 @@ public partial class MainWindow
         });
     }
 
-    /// <summary>Play times: cached in the database, else read from Windows in the background.</summary>
+    /// <summary>Play times (cached in .tags.json) and picture sizes (cached in the central database): what is
+    /// missing is read from Windows in one background pass. Also notes first-seen dates of new files.</summary>
     void LoadDurations(Library library)
     {
         _durationScan?.Cancel();
         var cts = _durationScan = new CancellationTokenSource();
-        var missing = new List<MediaItem>();
+        library.NoteAdded();
+        var missing = new List<(MediaItem Item, bool Time, bool Picture)>();
         foreach (var item in library.Items)
         {
+            bool time = false;
             if (library.CachedSeconds(item) is { } secs) item.Duration = TimeSpan.FromSeconds(secs);
-            else if (!item.IsOnline) missing.Add(item); // online videos get theirs from the site or from mpv
+            else time = true;
+            // Online videos get their time from the site or from mpv, and have no file to read.
+            if (!item.IsOnline && (time || CentralDb.Current.PictureOf(item) == null))
+                missing.Add((item, time, CentralDb.Current.PictureOf(item) == null));
         }
+        CentralDb.Current.SaveIfChanged();
         if (missing.Count == 0) return;
 
         Task.Run(() =>
         {
-            var found = new List<(MediaItem, TimeSpan)>();
-            foreach (var item in missing)
+            var found = new List<(MediaItem Item, bool Time, bool Picture, (bool Ok, TimeSpan? Duration, int W, int H, double Fps) R)>();
+            foreach (var m in missing)
             {
                 if (cts.IsCancellationRequested) return;
-                if (ShellDuration.Get(item.FullPath) is { } d) found.Add((item, d));
+                found.Add((m.Item, m.Time, m.Picture, ShellDuration.Read(m.Item.FullPath, m.Picture)));
             }
             Dispatcher.BeginInvoke(() =>
             {
                 if (cts.IsCancellationRequested) return;
-                foreach (var (item, d) in found)
+                bool pictures = false;
+                foreach (var (item, time, picture, r) in found)
                 {
-                    item.Duration = d;
-                    library.CacheSeconds(item, d.TotalSeconds);
+                    if (time && r.Duration is { } d)
+                    {
+                        item.Duration = d;
+                        library.CacheSeconds(item, d.TotalSeconds);
+                    }
+                    if (picture && r.Ok)
+                    {
+                        CentralDb.Current.SetPicture(item, new CentralDb.Picture(r.W, r.H, Math.Round(r.Fps, 3)));
+                        pictures = true;
+                    }
                 }
                 library.SaveMetaIfChanged();
+                CentralDb.Current.SaveIfChanged();
+                if (pictures) Playlist.Rebuild();
             });
         });
     }

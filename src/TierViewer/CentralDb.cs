@@ -385,6 +385,47 @@ public sealed class CentralDb
         return true;
     }
 
+
+    // ---------------- date added, picture size ----------------
+
+    /// <summary>When a file first appeared in any library (UTC), by the same id as <see cref="Stats"/>.
+    /// Files the app knew before this was kept (2026-12-16) got their file creation time once.</summary>
+    public Dictionary<string, DateTime> Added { get; set; } = new(StringComparer.Ordinal);
+
+    public DateTime? AddedOf(MediaItem item) =>
+        item.Online is { } rec ? rec.Added
+        : Added.TryGetValue(StatsId(item), out var t) || (item.Fingerprint != null && Added.TryGetValue("key:" + item.Key, out t)) ? t.ToLocalTime()
+        : null;
+
+    /// <summary>Remember the first-seen time of a file not seen before (<paramref name="known"/>: the app already
+    /// knew it, so use its creation time instead of now).</summary>
+    public void NoteAdded(MediaItem item, bool known)
+    {
+        if (item.IsOnline || AddedOf(item) != null) return;
+        Added[StatsId(item)] = known ? item.Created.ToUniversalTime() : DateTime.UtcNow;
+        _dirty = true;
+    }
+
+    /// <summary>Picture size and frame rate read from Windows; 0×0 = Windows has none (kept so it isn't read again).</summary>
+    public sealed record Picture(int W, int H, double Fps)
+    {
+        /// <summary>The shorter side, as in "1080p" (also for portrait videos).</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public int Lines => Math.Min(W, H);
+    }
+
+    public Dictionary<string, Picture> Pictures { get; set; } = new(StringComparer.Ordinal);
+
+    public Picture? PictureOf(MediaItem item) =>
+        Pictures.GetValueOrDefault(StatsId(item)) ?? (item.Fingerprint != null ? Pictures.GetValueOrDefault("key:" + item.Key) : null);
+
+    public void SetPicture(MediaItem item, Picture p)
+    {
+        // Identical copies share an id: a copy Windows can't read (odd extension) must not wipe a known size.
+        if (p.W == 0 && PictureOf(item) is { W: > 0 }) return;
+        Pictures[StatsId(item)] = p;
+        _dirty = true;
+    }
+
     public static CentralDb Current { get; } = Load();
 
     static CentralDb Load()
@@ -403,6 +444,8 @@ public sealed class CentralDb
                     db.TierHistory = new(db.TierHistory ?? new(), StringComparer.Ordinal);
                     db.Daily = new(db.Daily ?? new(), StringComparer.Ordinal);
                     db.HallOfFame = new(db.HallOfFame ?? new(), StringComparer.Ordinal);
+                    db.Added = new(db.Added ?? new(), StringComparer.Ordinal);
+                    db.Pictures = new(db.Pictures ?? new(), StringComparer.Ordinal);
                     if (db.Tags != null) db.Tags = new(db.Tags, StringComparer.Ordinal);
                     db.TagRenames = new(db.TagRenames ?? new(), StringComparer.Ordinal);
                     return db;

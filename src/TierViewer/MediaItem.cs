@@ -14,6 +14,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         var info = new FileInfo(path);
         Size = info.Length;
         Modified = info.LastWriteTime;
+        Created = info.CreationTime;
         SetPath(path);
     }
 
@@ -24,6 +25,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         Video = video;
         Online = rec;
         Modified = rec.Added;
+        Created = rec.Added;
         FullPath = video.Url;
         Name = rec.Title == "" ? video.Url : rec.Title;
         Key = video.Key;
@@ -50,6 +52,8 @@ public sealed class MediaItem : INotifyPropertyChanged
     public int Number { get; }
     public long Size { get; }
     public DateTime Modified { get; }
+    /// <summary>File creation time (online items: when added).</summary>
+    public DateTime Created { get; }
 
     public string FullPath { get; private set; } = "";
     public string Name { get; private set; } = "";

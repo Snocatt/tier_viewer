@@ -11,7 +11,7 @@ public partial class PlaylistView
 {
 
     static readonly System.Text.RegularExpressions.Regex RuleRx =
-        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size|up|down|tierdays)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
+        new(@"^(plays|watched|marks|w|l|win|elo|skips|finish|days|len|size|up|down|tierdays|opens|matches|tags|created|added|mbps|res)(<=|>=|<|>|=)(\d+(?:\.\d+)?)$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static bool WordMatches(MediaItem item, string word)
@@ -31,6 +31,10 @@ public partial class PlaylistView
         if (word.Length > 5 && word.StartsWith("subs:", StringComparison.OrdinalIgnoreCase)) return SubtitleInfo.HasLanguage(item, word[5..]);
         if (word.Equals("held", StringComparison.OrdinalIgnoreCase))
             return HoldDir != null && item.FullPath.StartsWith(HoldDir + "\\", StringComparison.OrdinalIgnoreCase);
+        // folder:clips, ext:mkv, channel:name = text in that column.
+        if (Prefixed(word, "folder:") is { } folder) return PlaylistColumns.Folder(item).Contains(folder, StringComparison.OrdinalIgnoreCase);
+        if (Prefixed(word, "ext:") is { } ext) return PlaylistColumns.Ext(item).Equals(ext.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
+        if (Prefixed(word, "channel:") is { } channel) return item.Channel.Contains(channel, StringComparison.OrdinalIgnoreCase);
         if (word.Length > 1 && word[0] == '#') return item.Tags.Any(t => t.Equals(word[1..], StringComparison.OrdinalIgnoreCase));
         if (RuleRx.Match(word) is { Success: true } m)
         {
@@ -67,6 +71,13 @@ public partial class PlaylistView
             "len" => item.Duration?.TotalMinutes,
             "size" => item.Size / 1048576.0,
             "up" or "down" or "tierdays" => TierDays(item, what),
+            "opens" => u?.Opens ?? 0,
+            "matches" => PlaylistColumns.Matches(item),
+            "tags" => item.Tags.Count,
+            "created" => item.IsOnline ? null : (DateTime.Now - item.Created).TotalDays,
+            "added" => CentralDb.Current.AddedOf(item) is { } t ? (DateTime.Now - t).TotalDays : null,
+            "mbps" => PlaylistColumns.Mbps(item),
+            "res" => PlaylistColumns.Picture(item)?.Lines,
             _ => null,
         };
     }
@@ -92,6 +103,9 @@ public partial class PlaylistView
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return items.Count(i => words.All(w => WordMatches(i, w)));
     }
+
+    static string? Prefixed(string word, string prefix) =>
+        word.Length > prefix.Length && word.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? word[prefix.Length..] : null;
 
     static bool TextHit(MediaItem item, string word) =>
         item.Name.Contains(word, StringComparison.OrdinalIgnoreCase) ||

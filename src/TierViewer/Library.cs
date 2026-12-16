@@ -1056,6 +1056,14 @@ public sealed partial class Library
 
     // ---------------- play times ----------------
 
+    /// <summary>Remember first-seen times of files new to the central database. Call before play times are cached:
+    /// a cached play time, an entry or watch stats mean the app knew the file before dates were kept.</summary>
+    public void NoteAdded()
+    {
+        foreach (var item in Items)
+            CentralDb.Current.NoteAdded(item, known: Db.Meta.ContainsKey(item.Key) || Db.Get(item.Key) != null || CentralDb.Current.UsageOf(item) != null);
+    }
+
     public double? CachedSeconds(MediaItem item) => Db.Meta.TryGetValue(item.Key, out var s) ? s : null;
 
     public void CacheSeconds(MediaItem item, double seconds)

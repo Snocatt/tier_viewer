@@ -118,6 +118,14 @@ public sealed class Settings
     /// <summary>Old name of <see cref="TagSearchPick"/>, read once from older settings files (ThePornDB was 6, online video 7). Never written.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TagSearchSource { get => 0; set => TagSearchPick = value == 6 ? 0 : value == 7 ? 6 : value; }
+    /// <summary>Tag search source last picked for videos, by key (auto, tmdb, anilist, r18, r34, r34v, stash, online); "" = read the old number.</summary>
+    public string TagSearchKey { get; set; } = "";
+    /// <summary>Tag search source last picked for comics (auto, eh, anilist, mangadex).</summary>
+    public string ComicSearchKey { get; set; } = "";
+    /// <summary>Tag search shows sources for adult content (Preferences › Tags). Null = never chosen: on for people who used
+    /// the app before these were hidden (they had them), off for new installs.</summary>
+    public bool? AdultSources { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool ShowAdultSources => AdultSources ?? Existing;
     /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
     /// <summary>Show Download for every site, not only free-licensed videos (off by default: the user's call and responsibility).</summary>

@@ -582,6 +582,28 @@ Done and verified in the app unless marked otherwise:
     online video/list, cover, folder unit, removed/held items; caches such as play times and page counts alone never create it);
     .tags.json and .bak are saved with the Hidden attribute (cleared for the swap, set again after), for videos and comics alike.
 
+- **Slice 12, online tags (2026-12-16)**: `ComicLookup.cs` (`ComicRefs`, `EHentaiProvider`, `AniListProvider`, `MangaDexProvider`),
+  `PoliteHttp.cs` (per-host one-at-a-time with spacing, answers cached for the run, 429/503/509/403 → host rests 5 min doubling to 60,
+  Retry-After honoured). e on a volume (`ComicTagSearch`): name + info files are added first (slice 10), then the tag search opens in
+  comic mode; online results only fill gaps (Artist/Circle/Series/Language the volume already has start unticked, `Adjust`); exact
+  matches add their ticked tags and close as for videos. E-Hentai: gallery address / gallery-dl gid+token → `gdata` API (exact);
+  `nhentai:N` (API v2 `nhentai.net/api/v2/galleries/N`) and `hitomi:N` (`ltn.gold-usergeneratedcontent.net/galleries/N.js`, then
+  ltn.hitomi.la) give title, language and page count, then E-Hentai is searched by title: same title core + language = exact (several:
+  the one with the same page count); the source's own gallery is listed last with its tags. Numbers come from the name ("nhentai 123",
+  "hitomi-123", addresses) or info files; a bare-number name (≤6 digits nhentai, else hitomi) is used only when the page count agrees.
+  Title search: the public search page (only gallery ids are read; it answers 451 with the listing from Australia, which is accepted),
+  then `gdata`; same title + same page count = exact. Namespaces: artist→Artist, group→Circle, parody→Series, character→Character,
+  language→Language (ticked); female/male/other/plain → Content, category → Format (unticked). AniList (GraphQL, no key, 30/min →
+  2.1 s spacing): anime for videos (`AnimeTitle`: "[Group] Title - 05 (1080p) [hash]" → "Title"; `LooksLikeAnime` makes Auto try AniList
+  first and start on Auto), manga for comics (series folder name when the volume name is "v03"/"03"); Series = romaji title, genres,
+  studios, Story/Art staff → Artist, tags rank ≥60 as Keyword (ticked ≥80, no spoilers); a single hit whose title equals the query is
+  exact. MangaDex: title, author/artist, genre/theme tags; never chapters or pages. `isAdult:false` / content ratings safe+suggestive
+  unless adult sources are on. **Adult sources** (`Settings.AdultSources`, Preferences › Tags "Show sources for adult content (18+)";
+  null = on for existing installs, off for new): hides E-Hentai, R18.dev, Rule34, Rule34video, StashDB. Sources are keyed now
+  (`TagSearchKey`, `ComicSearchKey`; old `TagSearchPick` number read once). AniDB skipped (client registration + strict limits).
+  Tested in the app on a test library: doujin name → E-Hentai exact (only the missing character tag added), "nhentai 500000" → E-Hentai
+  exact, "Yotsuba to!\Yotsuba to! v01" → AniList manga exact, "[SubsPlease] Sousou no Frieren - 05" → AniList anime exact. Not tested
+  in the app: MangaDex hits, hitomi numbers (API checked with curl), adult sources off, Danbooru/SauceNAO for single pictures (not built).
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

@@ -5,8 +5,8 @@ namespace TierViewer;
 /// <summary>Tags from comic names and info files (image viewer slice 10): e on a volume, the Tag menu for all, and a one-time offer on opening.</summary>
 public partial class MainWindow
 {
-    /// <summary>e on a volume: what its name and info files say is added at once (no guessing involved).</summary>
-    async void ReadComicTags(MediaItem item)
+    /// <summary>e on a volume, first step: what its name and info files say is added at once (no guessing involved).</summary>
+    async Task ReadComicTags(MediaItem item)
     {
         if (_library is not { } lib) return;
         var plan = await Task.Run(() => lib.PlanComicTags(new[] { item }));
@@ -35,5 +35,13 @@ public partial class MainWindow
             plan.Count, preview);
         if (MessageBox.Show(this, text, L.T("comictags.title", "Tags from comic names"), MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
             lib.ApplyComicTags(plan, L.T("comictags.allWhat", "Tags from comic names"));
+    }
+
+    /// <summary>e on a volume: its name and info files first (added at once), then the online search for what is still missing.</summary>
+    async void ComicTagSearch(MediaItem item)
+    {
+        await ReadComicTags(item);
+        if (_current != item) return;
+        LookUpTags(item, 0, 0, null);
     }
 }

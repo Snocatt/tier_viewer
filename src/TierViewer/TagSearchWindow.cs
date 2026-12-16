@@ -24,6 +24,32 @@ public sealed class TagSearchWindow : Window
     readonly OnlineVideoProvider _online = new();
     readonly string _onlineQuery;
     readonly string _sceneQuery;
+    readonly AniListProvider _anime = new(manga: false);
+    readonly AniListProvider _manga = new(manga: true);
+    readonly EHentaiProvider _eh = new();
+    readonly MangaDexProvider _mdex = new();
+    readonly string _animeQuery;
+    readonly string _ehQuery = "";
+    readonly string _comicTitle = "";
+    /// <summary>Comics: categories the volume already has from its name and info files; online tags there start unticked.</summary>
+    readonly HashSet<string> _filled = new(StringComparer.OrdinalIgnoreCase);
+    readonly bool _comic;
+
+    /// <summary>One entry of the source list: which sites it asks, in order, and the query it starts with.</summary>
+    sealed record Source(string Key, string Label, Func<string, ITagProvider[]> Order, Func<string> Query);
+    readonly List<Source> _sources = new();
+    Source Current => _sources[Math.Clamp(_source.SelectedIndex, 0, _sources.Count - 1)];
+
+    string DefaultFor(ITagProvider p) =>
+        p == _tmdb ? _parsed.Title : p == _r18 ? _parsed.Code ?? _parsed.Title : p == _r34 ? _r34Query : p == _r34v ? _r34vQuery
+        : p == _stash ? _sceneQuery : p == _online ? _onlineQuery : p == _anime ? _animeQuery : p == _eh ? _ehQuery : _comicTitle;
+
+    static readonly string[] GapCategories = { "Artist", "Circle", "Series", "Language" };
+
+    /// <summary>Comics: online results only fill gaps, so a name category the volume already has starts unticked.</summary>
+    List<TagSuggestion> Adjust(List<TagSuggestion> tags) => !_comic ? tags : tags.Select(t =>
+        t.Checked && _filled.Contains(t.Category) && GapCategories.Contains(t.Category, StringComparer.OrdinalIgnoreCase)
+            ? t with { Checked = false } : t).ToList();
     readonly TextBox _query = new() { MinWidth = 300, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 3, 4, 3) };
     readonly ComboBox _source = new() { Width = 190, Margin = new Thickness(8, 0, 8, 0) };
     readonly ListBox _hits = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
@@ -50,10 +76,13 @@ public sealed class TagSearchWindow : Window
     public bool StopBatch { get; private set; }
     readonly bool _batch;
 
-    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height, string? batch = null)
+    public TagSearchWindow(MediaItem item, IReadOnlyCollection<string> currentTags, IEnumerable<string> artistHints, int width, int height, string? batch = null, string? seriesName = null)
     {
         _parsed = ParsedName.From(item.Name);
         _have = currentTags;
+        _comic = item.IsVolume;
+        if (_comic)
+            foreach (var t in currentTags) if (TagStyle.CategoryOf(t) is { } cat) _filled.Add(cat);
         _batch = batch != null;
         Title = (batch != null ? $"Tag search {batch} · " : "Tag search · ") + item.Name;
         Width = 820;
@@ -68,32 +97,77 @@ public sealed class TagSearchWindow : Window
         _status.Foreground = muted;
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
-        _source.Items.Add("Auto");
-        _source.Items.Add(_tmdb.Name);
-        _source.Items.Add(_r18.Name);
-        _source.Items.Add(_r34.Name);
+        bool adult = Settings.Current.ShowAdultSources;
+        _anime.Adult = _manga.Adult = _mdex.Adult = adult;
         _r34.Width = width;
         _r34.Height = height;
         _r34Query = Rule34Provider.QueryFor(item.Name, artistHints);
-        _source.Items.Add(_r34v.Name);
         _r34v.Length = item.Duration;
         _r34vQuery = Rule34VideoProvider.QueryFor(item.Name);
         _r34v.FileKey = Rule34VideoProvider.Norm(_r34vQuery);
-        _source.Items.Add(_stash.Name);
         _stash.FilePath = item.FullPath;
         _stash.Length = item.Duration;
         _sceneQuery = SceneTags.QueryFor(item.Name);
-        _source.Items.Add(_online.Name);
         _online.FilePath = item.IsOnline ? "" : item.FullPath;
         _online.Known = item.Video ?? VideoRef.FromFile(item.FullPath);
         _online.Length = item.Duration;
         _onlineQuery = _online.QueryFor(item.Name);
-        // A file that came from YouTube / Dailymotion starts there: its id is an exact match.
-        _source.SelectedIndex = _online.Known != null ? 0 : Math.Clamp(Settings.Current.TagSearchPick, 0, 6);
-        _query.Text = _online.Known != null || _source.SelectedIndex == 6 ? _onlineQuery : _source.SelectedIndex >= 5 ? _sceneQuery : _source.SelectedIndex == 4 ? _r34vQuery
-            : _source.SelectedIndex == 3 || _r34Query.StartsWith("md5:") ? _r34Query : _parsed.Code ?? _parsed.Title;
+        _animeQuery = AniListProvider.AnimeTitle(item.Name);
         _tmdb.Year = _parsed.Year;
         _tmdb.TvHint = _parsed.Tv;
+        string auto = L.T("lookup.auto", "Auto");
+        if (_comic)
+        {
+            // Comics: a gallery number or address goes to E-Hentai; a doujin-style name tries it first; else AniList, MangaDex.
+            var galleryRef = ComicRefs.Find(item, out var guessed);
+            _eh.Pages = item.Pages;
+            _eh.Guessed = guessed;
+            _ehQuery = galleryRef ?? ComicRefs.Title(item.Name);
+            // A volume named "Series v03" or "03" is looked up by its series folder.
+            _comicTitle = seriesName != null && ComicRefs.IsVolumeName(item.Name) ? ComicRefs.Title(seriesName) : ComicRefs.Title(item.Name);
+            bool doujin = System.Text.RegularExpressions.Regex.IsMatch(System.IO.Path.GetFileNameWithoutExtension(item.Name), @"^\s*(\([^)]*\)\s*)?\[[^\]]+\]");
+            _sources.Add(new("auto", auto,
+                q => !adult ? new ITagProvider[] { _manga, _mdex }
+                    : galleryRef != null && q == _ehQuery || q.Contains("hentai.org/g/") || q.StartsWith("nhentai:") || q.StartsWith("hitomi:") ? new ITagProvider[] { _eh }
+                    : doujin ? new ITagProvider[] { _eh, _manga, _mdex } : new ITagProvider[] { _manga, _mdex, _eh },
+                () => adult && (galleryRef != null || doujin) ? _ehQuery : _comicTitle));
+            if (adult) _sources.Add(new("eh", _eh.Name, _ => new ITagProvider[] { _eh }, () => _ehQuery));
+            _sources.Add(new("anilist", _manga.Name, _ => new ITagProvider[] { _manga }, () => _comicTitle));
+            _sources.Add(new("mangadex", _mdex.Name, _ => new ITagProvider[] { _mdex }, () => _comicTitle));
+        }
+        else
+        {
+            bool anime = AniListProvider.LooksLikeAnime(item.Name);
+            // Auto: an address → its site; md5 name → rule34.xxx; product code → R18.dev, then TMDB; "[Group] Title - 05" → AniList, then TMDB.
+            _sources.Add(new("auto", auto,
+                q => VideoRef.FromUrl(q) != null ? new ITagProvider[] { _online }
+                    : adult && q.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) ? new ITagProvider[] { _r34 }
+                    : anime ? new ITagProvider[] { _anime, _tmdb }
+                    : adult && ParsedName.FindCode(q) != null ? new ITagProvider[] { _r18, _tmdb }
+                    : new ITagProvider[] { _tmdb },
+                () => _online.Known != null ? _onlineQuery : adult && _r34Query.StartsWith("md5:") ? _r34Query
+                    : anime ? _animeQuery : adult && _parsed.Code != null ? _parsed.Code : _parsed.Title));
+            _sources.Add(new("tmdb", _tmdb.Name, _ => new ITagProvider[] { _tmdb }, () => _parsed.Title));
+            _sources.Add(new("anilist", _anime.Name, _ => new ITagProvider[] { _anime }, () => _animeQuery));
+            if (adult)
+            {
+                _sources.Add(new("r18", _r18.Name, _ => new ITagProvider[] { _r18 }, () => _parsed.Code ?? _parsed.Title));
+                _sources.Add(new("r34", _r34.Name, _ => new ITagProvider[] { _r34 }, () => _r34Query));
+                // rule34.xxx only while rule34video is refusing lookups
+                _sources.Add(new("r34v", _r34v.Name, _ => new ITagProvider[] { _r34v, _r34 }, () => _r34vQuery));
+                _sources.Add(new("stash", _stash.Name, _ => new ITagProvider[] { _stash }, () => _sceneQuery));
+            }
+            _sources.Add(new("online", _online.Name, _ => new ITagProvider[] { _online }, () => _onlineQuery));
+        }
+        foreach (var s in _sources) _source.Items.Add(s.Label);
+        // A file that came from YouTube / Dailymotion starts on Auto: its id is an exact match.
+        var saved = _comic ? Settings.Current.ComicSearchKey
+            : Settings.Current.TagSearchKey is { Length: > 0 } k ? k
+            : new[] { "auto", "tmdb", "r18", "r34", "r34v", "stash", "online" }[Math.Clamp(Settings.Current.TagSearchPick, 0, 6)];
+        // An anime release name also starts on Auto (AniList), whatever was picked for other files.
+        if (!_comic && AniListProvider.LooksLikeAnime(item.Name) && saved != "anilist") saved = "auto";
+        _source.SelectedIndex = _online.Known != null && !_comic ? 0 : Math.Max(0, _sources.FindIndex(s => s.Key == saved));
+        _query.Text = Current.Query();
 
         var search = new Button { Content = "Search", MinWidth = 80 };
         search.Click += (_, _) => Search();
@@ -105,15 +179,11 @@ public sealed class TagSearchWindow : Window
         _source.SelectionChanged += (_, _) =>
         {
             if (!IsLoaded) return;
-            // Switching source swaps the query to what that source wants.
-            Settings.Current.TagSearchPick = _source.SelectedIndex;
+            if (_comic) Settings.Current.ComicSearchKey = Current.Key; else Settings.Current.TagSearchKey = Current.Key;
             Settings.Current.Save();
-            if (_source.SelectedIndex == 3) _query.Text = _r34Query;
-            else if (_source.SelectedIndex == 4) _query.Text = _r34vQuery;
-            else if (_source.SelectedIndex == 6) _query.Text = _onlineQuery;
-            else if (_source.SelectedIndex >= 5) _query.Text = _sceneQuery;
-            else if (_source.SelectedIndex == 2 && _parsed.Code != null) _query.Text = _parsed.Code;
-            else if (_query.Text == _r34Query || _query.Text == _r34vQuery || _query.Text == _sceneQuery || _query.Text == _onlineQuery || (_source.SelectedIndex == 1 && _query.Text == _parsed.Code)) _query.Text = _parsed.Code != null && _source.SelectedIndex == 0 ? _parsed.Code : _parsed.Title;
+            // Switching source swaps the query to what that source wants, unless the user typed their own.
+            var defaults = _sources.Select(s => s.Query()).Append(_parsed.Code ?? "").Append(_parsed.Title);
+            if (defaults.Contains(_query.Text.Trim())) _query.Text = Current.Query();
             Search();
         };
         _hits.SelectionChanged += (_, _) => ShowHit();
@@ -202,31 +272,17 @@ public sealed class TagSearchWindow : Window
         if (query == "") { Status("Type a title or a product code."); return; }
 
         // Auto: a product code goes to R18.dev first; nothing found (or no code) falls back to TMDB.
-        var order = _source.SelectedIndex switch
-        {
-            1 => new ITagProvider[] { _tmdb },
-            2 => new ITagProvider[] { _r18 },
-            3 => new ITagProvider[] { _r34 },
-            4 => new ITagProvider[] { _r34v, _r34 }, // rule34.xxx only while rule34video is refusing lookups
-            5 => new ITagProvider[] { _stash },
-            6 => new ITagProvider[] { _online },
-            _ when VideoRef.FromUrl(query) != null => new ITagProvider[] { _online },
-            _ when query.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) => new ITagProvider[] { _r34 },
-            _ => ParsedName.FindCode(query) != null ? new ITagProvider[] { _r18, _tmdb } : new ITagProvider[] { _tmdb },
-        };
+        var src = Current;
+        var order = src.Order(query);
         var notes = new List<string>();
-        foreach (var p in order)
+        for (int i = 0; i < order.Length; i++)
         {
-            // A code typed alone falls back to the file's title; typed text keeps its words minus the code.
-            var q = p == _tmdb && order.Length > 1
-                ? (query == _parsed.Code ? _parsed.Title : System.Text.RegularExpressions.Regex.Replace(query, @"[A-Za-z]{2,6}[-_]?\d{2,5}", " ").Trim())
+            var p = order[i];
+            // The source's own query is turned into what each site wants; typed text goes as it is (minus a code for TMDB).
+            var q = query == src.Query() ? (i == 0 && src.Key != "auto" ? query : DefaultFor(p))
+                : p == _tmdb && i > 0 ? System.Text.RegularExpressions.Regex.Replace(query, @"[A-Za-z]{2,6}[-_]?\d{2,5}", " ").Trim()
                 : query;
-            if (p == _r34 && order[0] == _r34v)
-            {
-                if (!Rule34VideoProvider.Blocked) continue;
-                // The typed text is a rule34video title search; rule34.xxx gets its own default unless the user edited it.
-                q = query == _r34vQuery ? _r34Query : query;
-            }
+            if (p == _r34 && order[0] == _r34v && !Rule34VideoProvider.Blocked) continue;
             if (q == "") { notes.Add($"{p.Name}: no title to search."); continue; }
             if (p.Unavailable is { } why) { notes.Add(why); continue; }
             Status($"Searching {p.Name} for \"{q}\"…");
@@ -275,7 +331,7 @@ public sealed class TagSearchWindow : Window
         try
         {
             if (c.Tags == null) _tagPanel.Children.Add(new TextBlock { Text = "Loading tags…", Foreground = _status.Foreground });
-            tags = TagCleanup.Clean(await c.Provider.TagsAsync(c, _cts?.Token ?? default));
+            tags = Adjust(TagCleanup.Clean(await c.Provider.TagsAsync(c, _cts?.Token ?? default)));
         }
         catch (Exception ex)
         {
@@ -324,7 +380,7 @@ public sealed class TagSearchWindow : Window
     {
         try
         {
-            var tags = TagCleanup.Clean(await c.Provider.TagsAsync(c, ct));
+            var tags = Adjust(TagCleanup.Clean(await c.Provider.TagsAsync(c, ct)));
             if (ct.IsCancellationRequested || !IsVisible) return;
             Chosen.Clear();
             Chosen.AddRange(tags.Where(t => t.Checked && !_have.Any(h => TagCleanup.Key(h) == TagCleanup.Key(t.Name))));

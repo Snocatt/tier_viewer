@@ -12,6 +12,11 @@ public sealed partial class PreferencesWindow
     readonly TextBox _r34User = new() { Text = Settings.Current.Rule34UserId, Width = 120 };
     readonly TextBox _r34Key = new() { Text = Settings.Current.Rule34ApiKey, Width = 380 };
     readonly TextBox _stashKey = new() { Text = Settings.Current.StashDbKey, Width = 380 };
+    readonly CheckBox _adultSources = new()
+    {
+        Content = L.T("prefs.adultSources", "Show sources for adult content (18+) in tag search"),
+        IsChecked = Settings.Current.ShowAdultSources,
+    };
 
     static readonly int[] QualityChoices = { 0, 2160, 1440, 1080, 720, 480, 360 };
     readonly ComboBox _quality = Choice(160, QualityChoices.Select(MainWindow.QualityLabel),
@@ -31,6 +36,8 @@ public sealed partial class PreferencesWindow
         page.Children.Add(_tagKeys);
 
         page.Children.Add(Section("Tag search"));
+        page.Children.Add(Ui.Spaced(_adultSources));
+        page.Children.Add(Ui.Note(L.T("prefs.adultSourcesNote", "Anime and manga (AniList, MangaDex) need no key. Comic doujinshi (E-Hentai, also found by a hitomi.la or nhentai number in the name) and the adult video sources below are listed only with this on. Only titles and tags are read, never pages.")));
         page.Children.Add(Ui.Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
             "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
         page.Children.Add(Ui.Row("TMDB API key", _tmdbKey));
@@ -83,6 +90,7 @@ public sealed partial class PreferencesWindow
         s.Rule34UserId = _r34User.Text.Trim();
         s.Rule34ApiKey = _r34Key.Text.Trim();
         s.StashDbKey = _stashKey.Text.Trim();
+        s.AdultSources = _adultSources.IsChecked == true;
     }
 
     void SaveStreaming(Settings s)

@@ -179,6 +179,9 @@ public static class ComicTags
         return found;
     }
 
+    /// <summary>The text of each info file of a volume (for gallery numbers and addresses).</summary>
+    public static IEnumerable<string> InfoTexts(MediaItem item) => InfoFiles(item).Select(f => f.Text);
+
     static bool IsInfo(string name) => Path.GetFileName(name.Replace('\\', '/')).ToLowerInvariant() is "comicinfo.xml" or "info.json" or "info.txt";
 
     /// <summary>The info files of a volume (name, text). Locked and solid archives are skipped.</summary>

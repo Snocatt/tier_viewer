@@ -216,7 +216,7 @@ public partial class MainWindow
     void OpenTagSearch()
     {
         if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
-        if (item.IsVolume) { ReadComicTags(item); return; }
+        if (item.IsVolume) { ComicTagSearch(item); return; }
         int.TryParse(_mpv?.GetString("width"), out var w);
         int.TryParse(_mpv?.GetString("height"), out var h);
         LookUpTags(item, w, h, null);
@@ -249,7 +249,7 @@ public partial class MainWindow
             && !Config.Tiers.Any(t => string.Equals(t.Folder, folderName, StringComparison.OrdinalIgnoreCase))
             && !string.Equals(folderName, Settings.Current.HoldFolder, StringComparison.OrdinalIgnoreCase))
             hints.Add(folderName);
-        var win = new TagSearchWindow(item, item.Tags, hints, w, h, batch) { Owner = this };
+        var win = new TagSearchWindow(item, item.Tags, hints, w, h, batch, item.IsVolume && hints.Count > 0 && hints[^1] == folderName ? folderName : null) { Owner = this };
         if (win.ShowDialog() != true || win.Chosen.Count == 0) return win;
         // Categories only for tags that don't have one yet (the user's own choice wins).
         foreach (var t in win.Chosen)

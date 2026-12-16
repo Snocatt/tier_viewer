@@ -119,6 +119,7 @@ public partial class MainWindow
         _current = item;
         _stopped = true;
         _readItem = item;
+        if (_library != null) _library.Playing = item; // moves of an open volume wait until it closes
         int generation = ++_readGeneration;
         CloseRateCard();
         _cardItem = null;
@@ -405,6 +406,7 @@ public partial class MainWindow
         _shownSpread = spread;
         var order = Rtl ? Enumerable.Reverse(pics).ToList() : pics;
         _reader!.ShowPaged(order, TurnedFit, Settings.Current.ReaderEnlarge, Rtl, from);
+        StartAnimation(spread, order);
         var failed = pics.Select((p, k) => (p, k)).Where(x => x.p == null).Select(x => Path.GetFileName(_pages[spread.First + x.k])).ToList();
         _reader.ShowText(PageLabel(), failed.Count > 0 ? L.F("viewer.cantRead", "Can't show this page: {0}", string.Join(", ", failed)) : null);
     }
@@ -925,6 +927,8 @@ public partial class MainWindow
         CentralDb.Current.AddSession(_readItem, skipped: false, finished: _readReachedEnd);
         CentralDb.Current.SaveIfChanged();
         _readSeconds = 0;
+        // The volume is free now: a move waiting for it (tier folders) can run.
+        if (_library != null && _library.Playing == _readItem) { _library.Playing = null; _library.ProcessPending(); }
         _readItem = null;
         _readGeneration++;
         _pageCache.Clear();

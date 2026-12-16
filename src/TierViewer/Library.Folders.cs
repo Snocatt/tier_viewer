@@ -52,11 +52,18 @@ public sealed partial class Library
     public List<FolderMove> PlanFolders(FolderOptions opt, string mother, string? holdDir)
     {
         var plan = new List<FolderMove>();
+        // Folders that hold an item somewhere below them.
+        var holders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var it in Items.Where(i => !i.IsOnline))
+            for (var d = Path.GetDirectoryName(it.FullPath); d != null && d.Length >= Root.Length && holders.Add(d); d = Path.GetDirectoryName(d)) { }
         var segments = opt.Template.Split('/', '\\').Select(s => s.Trim()).Where(s => s != "").ToList();
         foreach (var item in Items)
         {
             if (item.IsOnline || !IsUnder(item.FullPath, Root)) continue;
             if (holdDir != null && IsUnder(item.FullPath, holdDir)) continue;
+            // A folder volume moves whole; one that also holds other items (its sub-folders are volumes of their own)
+            // would carry them along, so it stays where it is.
+            if (item.IsFolder && holders.Contains(item.FullPath)) continue;
             var m = new FolderMove { Item = item, From = Path.GetRelativePath(Root, item.FullPath), Base = mother };
             var dirs = new List<string>();
             foreach (var seg in segments)
@@ -74,7 +81,7 @@ public sealed partial class Library
             if (opt.NamePattern.Trim() != "")
             {
                 var stem = Tidy(Fill(opt.NamePattern, item, m, keepEmpty: true));
-                if (stem != "") name = stem + Path.GetExtension(item.Name);
+                if (stem != "") name = item.IsFolder ? stem : stem + Path.GetExtension(item.Name);
             }
             m.To = Path.Combine(dirs.Append(name).ToArray());
             plan.Add(m);
@@ -116,7 +123,7 @@ public sealed partial class Library
         {
             var full = m.ToFull;
             m.Conflict = m.Include && !m.Unchanged &&
-                         (used[full] > 1 || (File.Exists(full) && !planned.Contains(full)));
+                         (used[full] > 1 || ((File.Exists(full) || Directory.Exists(full)) && !planned.Contains(full)));
         }
     }
 
@@ -197,7 +204,7 @@ public sealed partial class Library
         var oldDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var fm in plan.Where(p => p.Include && !p.Unchanged))
         {
-            if (fm.Item == Playing || !File.Exists(fm.Item.FullPath)) { skipped++; continue; }
+            if (fm.Item == Playing || !(File.Exists(fm.Item.FullPath) || fm.Item.IsFolder && Directory.Exists(fm.Item.FullPath))) { skipped++; continue; }
             var to = fm.ToFull;
             var move = new Move { Item = fm.Item, From = fm.Item.FullPath, ToDir = Path.GetDirectoryName(to)!, Db = Db, NewName = Path.GetFileName(to) };
             if (DoMove(move, out _))
@@ -289,14 +296,24 @@ public sealed partial class Library
             var (from, to) = (log.Moves[i][0], log.Moves[i][1]);
             var item = Items.FirstOrDefault(x => Same(x.FullPath, to));
             if (item != null && item == Playing) { failed++; continue; }
+            bool folder = Directory.Exists(to); // a folder volume
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(from)!);
-                File.Move(to, from);
+                if (folder) Directory.Move(to, from); else File.Move(to, from);
                 newDirs.Add(Path.GetDirectoryName(to)!);
                 restored++;
             }
             catch (Exception) { failed++; continue; }
+            if (item != null) UnitFollows(item, to, from);
+            if (folder)
+            {
+                if (item == null) continue;
+                var movedKey = item.Key;
+                item.SetPath(from);
+                if (movedKey != item.Key && Db.Files.Remove(movedKey, out var fe)) Db.Files[item.Key] = fe;
+                continue;
+            }
             // Renamed files change their database key back.
             var size = new FileInfo(from).Length;
             var newKey = TagDb.AsciiLower(Path.GetFileName(to)) + "|" + size;

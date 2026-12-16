@@ -1071,11 +1071,13 @@ public sealed partial class Library
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(m.From)!);
-            File.Move(m.To!, m.From);
+            if (m.Item.IsFolder) Directory.Move(m.To!, m.From); else File.Move(m.To!, m.From);
         }
         catch (Exception) { return false; }
-        if (m.NewKey != null && m.Db.Files.Remove(m.NewKey, out var e)) m.Db.Files[TagDb.FileKey(m.From)] = e;
+        if (m.NewKey != null && m.Db.Files.Remove(m.NewKey, out var e))
+            m.Db.Files[m.Item.IsFolder ? Volumes.FolderKey(m.From, m.Item.Size) : TagDb.FileKey(m.From)] = e;
         m.Item.SetPath(m.From);
+        UnitFollows(m.Item, m.To!, m.From);
         m.Done = false;
         return true;
     }
@@ -1112,10 +1114,12 @@ public sealed partial class Library
                 e0.Tier = ft.Folder;
                 m.Db.Set(oldKey, e0);
             }
-            File.Move(m.From, dest);
+            if (m.Item.IsFolder) Directory.Move(m.From, dest); // a folder volume moves whole, never page by page
+            else File.Move(m.From, dest);
             m.To = dest;
             m.Done = true;
             m.Item.SetPath(dest);
+            UnitFollows(m.Item, m.From, dest);
             if (m.Item.Key != oldKey)
             {
                 if (m.Db.Files.Remove(oldKey, out var e)) m.Db.Files[m.Item.Key] = e;
@@ -1141,7 +1145,7 @@ public sealed partial class Library
         for (int i = 1; i < 1000; i++)
         {
             dest = Path.Combine(dir, $"{stem} ({i}){ext}");
-            if (!File.Exists(dest)) return dest;
+            if (!File.Exists(dest) && !Directory.Exists(dest)) return dest;
         }
         throw new IOException("Too many files with the same name");
     }

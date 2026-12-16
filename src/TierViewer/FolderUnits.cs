@@ -52,3 +52,29 @@ public static class FolderUnits
         return null;
     }
 }
+
+public sealed partial class Library
+{
+    /// <summary>A moved item keeps its folder's rating unit: a picture rated on its own makes its new folder a
+    /// pictures-one-by-one folder too; a joined volume stays joined under its new name.</summary>
+    void UnitFollows(MediaItem item, string from, string to)
+    {
+        if (item.IsFolder)
+        {
+            if (FolderUnits.Of(from) != FolderUnits.Merged) return;
+            FolderUnits.Set(Db, Root, from, null);
+            FolderUnits.Set(Db, Root, to, FolderUnits.Merged);
+        }
+        else if (Volumes.IsImage(to) && Path.GetDirectoryName(from) is { } oldDir && Path.GetDirectoryName(to) is { } newDir
+                 && FolderUnits.Of(oldDir) == FolderUnits.Images)
+        {
+            if (FolderUnits.Of(newDir) == null) FolderUnits.Set(Db, Root, newDir, FolderUnits.Images);
+            // The last picture left: the old folder's entry goes (it comes back with an undo).
+            bool left;
+            try { left = Directory.Exists(oldDir) && Directory.EnumerateFiles(oldDir).Any(Volumes.IsImage); } catch (Exception) { left = true; }
+            if (!left) FolderUnits.Set(Db, Root, oldDir, null);
+        }
+        else return;
+        Save();
+    }
+}

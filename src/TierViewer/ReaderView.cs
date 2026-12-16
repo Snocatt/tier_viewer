@@ -313,8 +313,35 @@ public sealed class ReaderView : UserControl
     /// (and the reading side) of a page that doesn't fit, +1 its bottom (turning back), 0 keeps the part shown now
     /// (the same pages decoded again, sharper). Turned a quarter, the fit mode reads the window sideways; the zoom
     /// enlarges the result.</summary>
+    System.Windows.Threading.DispatcherTimer? _animTimer;
+
+    /// <summary>Plays frames in a loop in a page slot (moving pictures). Stops with the next page shown.</summary>
+    public void Animate(int slot, IReadOnlyList<BitmapSource> frames, IReadOnlyList<int> delays)
+    {
+        StopAnimation();
+        if (_strip || slot >= _images.Count || frames.Count < 2) return;
+        var image = _images[slot];
+        int at = 0;
+        _animTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render)
+            { Interval = TimeSpan.FromMilliseconds(delays[0]) };
+        _animTimer.Tick += (_, _) =>
+        {
+            at = (at + 1) % frames.Count;
+            image.Source = frames[at];
+            _animTimer!.Interval = TimeSpan.FromMilliseconds(delays[at]);
+        };
+        _animTimer.Start();
+    }
+
+    public void StopAnimation()
+    {
+        _animTimer?.Stop();
+        _animTimer = null;
+    }
+
     public void ShowPaged(IReadOnlyList<BitmapSource?> pics, ReaderFit fit, bool enlarge, bool rtl, int from)
     {
+        StopAnimation();
         _strip = false;
         _rtl = rtl;
         StopScrolling();
@@ -370,6 +397,7 @@ public sealed class ReaderView : UserControl
     /// each <paramref name="heightOf"/> tall until its picture comes (<see cref="SetStripPage"/>).</summary>
     public void ShowStrip(int count, double width, Func<int, double> heightOf)
     {
+        StopAnimation();
         _strip = true;
         _rtl = false;
         StopScrolling();
@@ -555,6 +583,7 @@ public sealed class ReaderView : UserControl
     public void Clear()
     {
         StopScrolling();
+        StopAnimation();
         ShowLens(false);
         foreach (var image in _images) image.Source = null;
         _pages.Children.Clear();

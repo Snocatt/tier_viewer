@@ -179,10 +179,10 @@ public partial class PlaylistView
     public MenuItem SortMenu()
     {
         var sort = Sub("Sort by", Glyph.Up);
-        foreach (var key in SortKeys)
+        foreach (var def in PlaylistColumns.All)
         {
-            var k = key;
-            var mi = MenuItem(k == "#" ? "List order (#)" : k, () => SortBy(k, toggle: false));
+            var k = def.Id;
+            var mi = MenuItem(k == "number" ? L.T("list.listOrder", "List order (#)") : def.Header, () => SortBy(k, toggle: false));
             mi.IsChecked = _sortKey == k;
             sort.Items.Add(mi);
         }
@@ -192,9 +192,6 @@ public partial class PlaylistView
         sort.Items.Add(rev);
         return sort;
     }
-
-    static readonly string[] SortKeys =
-        { "#", "Rating", "Name", "Tags", "Subs", "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Skips", "Finish %", "Elo" };
 
     /// <summary>Unfold the item's group if needed, then select and scroll to it.</summary>
     void RevealItem(MediaItem item)

@@ -126,9 +126,38 @@
 
         <local:RowStyleSelector x:Key="RowStyles" ItemStyle="{StaticResource ItemRowStyle}"
                                 HeaderStyle="{StaticResource HeaderRowStyle}" />
-    </UserControl.Resources>
+    <!-- Special list cells (PlaylistColumns Template). -->
+        <DataTemplate x:Key="NumberCell">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="Marker" Text="▶" Foreground="{StaticResource AccentBrush}" Width="14"
+                           Visibility="Hidden" />
+                <TextBlock Text="{Binding Item.Number, StringFormat=00}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Item.IsPlaying}" Value="True">
+                    <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="TierCell">
+            <!-- Outlined tier letter: tier-coloured border and letter on a faint tint. -->
+            <Grid x:Name="Badge" Width="22" Height="22" HorizontalAlignment="Left" ToolTip="{Binding Item.RatingText}">
+                <Border CornerRadius="4" Opacity="0.16"
+                        Background="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
+                <Border CornerRadius="4" BorderThickness="1"
+                        BorderBrush="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
+                <TextBlock Text="{Binding Item.TierLabel}" FontWeight="Bold" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Item.Stars}" Value="{x:Null}">
+                    <Setter TargetName="Badge" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+</UserControl.Resources>
 
-    <DockPanel>
+<DockPanel>
         <!-- Playlist / Insight switch (Insight content is set by the main window). -->
         <StackPanel x:Name="ModeTabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,8,0">
             <RadioButton x:Name="PlaylistMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="Playlist" FontSize="13" IsChecked="True" Checked="Mode_Checked" />
@@ -194,58 +223,6 @@
                     <GridView.ColumnHeaderContextMenu>
                         <ContextMenu x:Name="ColumnMenu" />
                     </GridView.ColumnHeaderContextMenu>
-                    <GridViewColumn x:Name="ColNumber" Header="#" Width="52">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="Marker" Text="▶" Foreground="{StaticResource AccentBrush}" Width="14"
-                                               Visibility="Hidden" />
-                                    <TextBlock Text="{Binding Item.Number, StringFormat=00}" />
-                                </StackPanel>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Item.IsPlaying}" Value="True">
-                                        <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn x:Name="ColRating" Header="Rating" Width="64">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <!-- Outlined tier letter: tier-coloured border and letter on a faint tint. -->
-                                <Grid x:Name="Badge" Width="22" Height="22" HorizontalAlignment="Left" ToolTip="{Binding Item.RatingText}">
-                                    <Border CornerRadius="4" Opacity="0.16"
-                                            Background="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
-                                    <Border CornerRadius="4" BorderThickness="1"
-                                            BorderBrush="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
-                                    <TextBlock Text="{Binding Item.TierLabel}" FontWeight="Bold" HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" Foreground="{Binding Item.Stars, Converter={StaticResource TierBrush}}" />
-                                </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Item.Stars}" Value="{x:Null}">
-                                        <Setter TargetName="Badge" Property="Visibility" Value="Hidden" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn x:Name="ColName" Header="Name" Width="200" DisplayMemberBinding="{Binding Item.Name}" />
-                    <GridViewColumn x:Name="ColTags" Header="Tags" Width="80" DisplayMemberBinding="{Binding Item.TagsText}" />
-                    <GridViewColumn x:Name="ColSubs" Header="Subs" Width="64" DisplayMemberBinding="{Binding SubsText}" />
-                    <GridViewColumn x:Name="ColTime" Header="Time" Width="60" DisplayMemberBinding="{Binding Item.DurationText}" />
-                    <GridViewColumn x:Name="ColSize" Header="Size" Width="72" DisplayMemberBinding="{Binding Item.SizeText}" />
-                    <GridViewColumn x:Name="ColModified" Header="Modified" Width="100"
-                                    DisplayMemberBinding="{Binding Item.Modified, StringFormat=MMM dd\, yyyy}" />
-                    <GridViewColumn x:Name="ColPlays" Header="Plays" Width="46" DisplayMemberBinding="{Binding PlaysText}" />
-                    <GridViewColumn x:Name="ColWatched" Header="Watched" Width="64" DisplayMemberBinding="{Binding WatchedText}" />
-                    <GridViewColumn x:Name="ColMarks" Header="Marks" Width="48" DisplayMemberBinding="{Binding MarksText}" />
-                    <GridViewColumn x:Name="ColWins" Header="W" Width="34" DisplayMemberBinding="{Binding WinsText}" />
-                    <GridViewColumn x:Name="ColLosses" Header="L" Width="34" DisplayMemberBinding="{Binding LossesText}" />
-                    <GridViewColumn x:Name="ColWinRate" Header="Win %" Width="52" DisplayMemberBinding="{Binding WinRateText}" />
-                    <GridViewColumn x:Name="ColElo" Header="Elo" Width="46" DisplayMemberBinding="{Binding EloText}" />
-                    <GridViewColumn x:Name="ColSkips" Header="Skips" Width="44" DisplayMemberBinding="{Binding SkipsText}" />
-                    <GridViewColumn x:Name="ColFinish" Header="Finish %" Width="60" DisplayMemberBinding="{Binding FinishText}" />
                 </GridView>
             </ListView.View>
         </ListView>
@@ -253,6 +230,11 @@
             <Border x:Name="SelectionBox" Visibility="Collapsed" BorderThickness="1" CornerRadius="2"
                     BorderBrush="{StaticResource AccentBrush}" Background="#33D4A63F" />
         </Canvas>
+        <!-- "+" at the right end of the header row: the same menu as a header right-click (nobody finds that). -->
+        <Button x:Name="ColumnsButton" Style="{StaticResource IconButton}" Content="&#xE710;" FontSize="11"
+                Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,2,0"
+                Foreground="{StaticResource MutedBrush}" Background="{StaticResource PanelBrush}"
+                ToolTip="{local:T list.columnsButton, En=Add or remove columns}" Click="ColumnsButton_Click" />
         </Grid>
     </DockPanel>
         </Grid>

@@ -163,11 +163,14 @@ public sealed class Settings
         public bool Visible { get; set; } = true;
         public bool Detached { get; set; }
         public string View { get; set; } = "tiers";
-        public string SortKey { get; set; } = "#";
+        public string SortKey { get; set; } = "number";
         public bool SortDescending { get; set; }
         public List<string> Folded { get; set; } = new();
-        /// <summary>Column header -> width.</summary>
+        /// <summary>Visible column ids in display order (PlaylistColumns). Empty = not migrated yet.</summary>
+        public List<string> Columns { get; set; } = new();
+        /// <summary>Column id -> width (header text before 2026-12-16).</summary>
         public Dictionary<string, double> ColumnWidths { get; set; } = new();
+        /// <summary>Old (header texts); only read once to build <see cref="Columns"/>.</summary>
         public List<string> HiddenColumns { get; set; } = new();
     }
 

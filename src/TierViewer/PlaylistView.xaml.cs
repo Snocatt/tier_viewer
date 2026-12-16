@@ -27,19 +27,9 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public string Arrow => Folded ? "\uE76C" : "\uE70D"; // chevron right / down
     public bool IsHeader => GroupId != null && Item == null;
 
-    // Watch and tournament numbers (central DB), for sorting out files that never get watched or always lose.
-    CentralDb.Usage? Usage => Item != null ? CentralDb.Current.UsageOf(Item) : null;
-    bool HasMatches => Usage is { } u && u.Wins + u.Losses > 0;
-    public string PlaysText => Item == null ? "" : (Usage?.Plays ?? 0).ToString();
-    public string WatchedText => Item == null ? "" : PlaylistView.Watched(Usage?.Seconds ?? 0);
-    public string MarksText => Item != null && CentralDb.Current.MomentsOf(Item).Count is var n && n > 0 ? n.ToString() : "";
-    public string WinsText => Item != null && HasMatches ? Usage!.Wins.ToString() : "";
-    public string LossesText => Item != null && HasMatches ? Usage!.Losses.ToString() : "";
-    public string WinRateText => Item != null && PlaylistView.WinRate(Item) is { } r ? $"{r:0}%" : "";
-    public string SkipsText => Item != null && Usage is { Skips: > 0 } u ? u.Skips.ToString() : "";
-    public string FinishText => Item != null && Usage?.FinishRate is { } f ? $"{f:0}%" : "";
-    public string EloText => Item != null && Usage?.Elo is { } e ? e.ToString("0") : "";
-    public string SubsText => Item == null ? "" : SubtitleInfo.Text(Item);
+    /// <summary>Cell text of a registry column (PlaylistColumns); bound as <c>[id]</c>.</summary>
+    [System.Runtime.CompilerServices.IndexerName("Cell")]
+    public string this[string id] => Item != null && PlaylistColumns.Get(id) is { } c ? c.Text(Item) : "";
 }
 
 public sealed class RowStyleSelector : StyleSelector
@@ -60,7 +50,7 @@ public partial class PlaylistView : UserControl
 
     Library? _library;
     string _view = "tiers";
-    string _sortKey = "#";
+    string _sortKey = "number";
     bool _sortDescending;
     string[] _filter = Array.Empty<string>();
     readonly HashSet<string> _folded = new();
@@ -82,8 +72,8 @@ public partial class PlaylistView : UserControl
     public PlaylistView()
     {
         InitializeComponent();
-        AddColumnItems(ColumnMenu.Items);
-        ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items); };
+        BuildColumns();
+        ColumnMenu.Opened += (_, _) => { ColumnMenu.Items.Clear(); AddColumnItems(ColumnMenu.Items, (ColumnMenu.PlacementTarget as GridViewColumnHeader)?.Column); };
     }
 
     public bool IsDetached
@@ -133,28 +123,15 @@ public partial class PlaylistView : UserControl
     IEnumerable<MediaItem> SortedItems()
     {
         var items = Shown;
-        IOrderedEnumerable<MediaItem> sorted = _sortKey switch
-        {
-            "Rating" => Order(items, i => -(i.Stars ?? Config.UnratedRank)),
-            "Name" => Order(items, i => i.NameSortKey),
-            "Tags" => Order(items, i => i.TagsText),
-            "Subs" => Order(items, i => SubtitleInfo.Text(i)),
-            "Time" => Order(items, i => i.Duration ?? TimeSpan.Zero),
-            "Size" => Order(items, i => i.Size),
-            "Modified" => Order(items, i => i.Modified),
-            "Plays" => Order(items, i => CentralDb.Current.UsageOf(i)?.Plays ?? 0),
-            "Watched" => Order(items, i => CentralDb.Current.UsageOf(i)?.Seconds ?? 0),
-            "Marks" => Order(items, i => CentralDb.Current.MomentsOf(i).Count),
-            "W" => Order(items, i => CentralDb.Current.UsageOf(i)?.Wins ?? 0),
-            "L" => Order(items, i => CentralDb.Current.UsageOf(i)?.Losses ?? 0),
-            // Files without matches go last either way.
-            "Win %" => _sortDescending ? items.OrderByDescending(i => WinRate(i) ?? -1) : items.OrderBy(i => WinRate(i) ?? 101),
-            "Skips" => Order(items, i => CentralDb.Current.UsageOf(i)?.Skips ?? 0),
-            "Finish %" => _sortDescending ? items.OrderByDescending(i => CentralDb.Current.UsageOf(i)?.FinishRate ?? -1) : items.OrderBy(i => CentralDb.Current.UsageOf(i)?.FinishRate ?? 101),
-            "Elo" => _sortDescending ? items.OrderByDescending(i => CentralDb.Current.UsageOf(i)?.Elo ?? -1) : items.OrderBy(i => CentralDb.Current.UsageOf(i)?.Elo ?? 99999),
-            _ => Order(items, i => i.Number),
-        };
-        return sorted.ThenBy(i => i.Number);
+        if (PlaylistColumns.Get(_sortKey) is not { } col || _sortKey == "number")
+            return _sortDescending ? items.OrderByDescending(i => i.Number) : items.OrderBy(i => i.Number);
+        // Files without a value (no matches, no Elo…) go last in both directions; ties keep list order.
+        var keyed = items.Select(i => (Item: i, Key: col.Sort(i))).ToList();
+        var has = keyed.Where(x => x.Key != null);
+        var sorted = _sortDescending ? has.OrderByDescending(x => x.Key, Comparer<IComparable?>.Default)
+                                     : has.OrderBy(x => x.Key, Comparer<IComparable?>.Default);
+        return sorted.ThenBy(x => x.Item.Number).Concat(keyed.Where(x => x.Key == null).OrderBy(x => x.Item.Number))
+                     .Select(x => x.Item);
     }
 
     public static double? WinRate(MediaItem item) =>
@@ -166,9 +143,6 @@ public partial class PlaylistView : UserControl
         var t = TimeSpan.FromSeconds(seconds);
         return t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}m" : t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes}m" : $"{t.Seconds}s";
     }
-
-    IOrderedEnumerable<MediaItem> Order<T>(IEnumerable<MediaItem> items, Func<MediaItem, T> key) =>
-        _sortDescending ? items.OrderByDescending(key) : items.OrderBy(key);
 
     // Groups are kept until the current burst of work ends (or the next Rebuild), so n/p, group jumps and
     // the rebuild that follows a rating sort the library once instead of several times.
@@ -697,79 +671,5 @@ public partial class PlaylistView : UserControl
         if (IsLoaded) Rebuild();
     }
 
-    void Header_Click(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is not GridViewColumnHeader { Column.Header: string header }) return;
-        SortBy(header, toggle: true);
-    }
-
-    // Number and date columns start largest/newest first, like Explorer; text columns start A to Z.
-    static readonly HashSet<string> DescFirst = new() { "Time", "Size", "Modified", "Plays", "Watched", "Marks", "W", "L", "Win %", "Elo", "Skips", "Finish %" };
-
-    /// <summary>Sort by a column. <paramref name="toggle"/>: the same column again reverses it. "#" is list order.</summary>
-    void SortBy(string key, bool toggle)
-    {
-        _sortDescending = key == "#" ? false
-            : toggle && _sortKey == key ? !_sortDescending
-            : DescFirst.Contains(key);
-        _sortKey = key;
-        Rebuild();
-    }
-
-    /// <summary>The arrow on the sorted column's header (none for list order).</summary>
-    void MarkSort() =>
-        ColumnSort.Mark(AllColumns, _sortKey == "#" ? null : AllColumns.FirstOrDefault(c => c.Header as string == _sortKey), _sortDescending);
-
     void DetachButton_Click(object sender, RoutedEventArgs e) => DetachToggleRequested?.Invoke();
-
-    // ---------------- columns ----------------
-
-    /// <summary>One check per column (Name is always shown), for the column-header menu and View › Columns.</summary>
-    public void AddColumnItems(ItemCollection items)
-    {
-        var all = AllColumns;
-        foreach (var col in all.Where(c => c != ColName))
-        {
-            bool shown = Grid.Columns.Contains(col);
-            items.Add(Menus.Item((string)col.Header, () =>
-            {
-                if (shown) Grid.Columns.Remove(col);
-                // Put it back at its usual position among the visible columns.
-                else Grid.Columns.Insert(all.Take(Array.IndexOf(all, col)).Count(Grid.Columns.Contains), col);
-            }, shown));
-        }
-    }
-
-    GridViewColumn[] AllColumns => new[] { ColNumber, ColRating, ColName, ColTags, ColSubs, ColTime, ColSize, ColModified, ColPlays, ColWatched, ColMarks, ColWins, ColLosses, ColWinRate, ColElo, ColSkips, ColFinish };
-
-    // ---------------- remembered layout ----------------
-
-    /// <summary>View, sort, folded groups and columns as they were at the last close.</summary>
-    public void LoadState(Settings.PlaylistState s)
-    {
-        if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
-        _sortKey = s.SortKey;
-        _sortDescending = s.SortDescending;
-        foreach (var col in AllColumns)
-        {
-            if (col.Header is not string h) continue;
-            if (s.ColumnWidths.TryGetValue(h, out var w) && w >= 16) col.Width = w;
-            // Subs is new (2026-12-15): hidden until the user turns it on.
-            if (col != ColName && (s.HiddenColumns.Contains(h) || (col == ColSubs && !s.ColumnWidths.ContainsKey(h))))
-            {
-                Grid.Columns.Remove(col);
-            }
-        }
-    }
-
-    public void SaveState(Settings.PlaylistState s)
-    {
-        s.View = _view;
-        s.SortKey = _sortKey;
-        s.SortDescending = _sortDescending;
-        if (_library != null) s.Folded = _folded.ToList();
-        s.ColumnWidths = AllColumns.Where(c => c.Header is string && !double.IsNaN(c.Width))
-            .ToDictionary(c => (string)c.Header, c => Math.Round(c.Width));
-        s.HiddenColumns = AllColumns.Where(c => !Grid.Columns.Contains(c)).Select(c => (string)c.Header).ToList();
-    }
 }

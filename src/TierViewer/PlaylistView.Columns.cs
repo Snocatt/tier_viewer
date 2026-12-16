@@ -1,0 +1,167 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+
+namespace TierViewer;
+
+/// <summary>Columns from the registry (PlaylistColumns): building, sorting by a header, the chooser menu, layout memory.</summary>
+public partial class PlaylistView
+{
+    /// <summary>Every registry column, made once; Grid.Columns holds the visible ones in display order.</summary>
+    readonly Dictionary<string, GridViewColumn> _columns = new();
+
+    void BuildColumns()
+    {
+        foreach (var def in PlaylistColumns.All)
+        {
+            var col = new GridViewColumn { Header = def.Header, Width = def.Width };
+            if (def.Template != null) col.CellTemplate = (DataTemplate)FindResource(def.Template);
+            else col.DisplayMemberBinding = new Binding(def.Bind ?? $"[{def.Id}]");
+            _columns[def.Id] = col;
+        }
+        ShowColumns(PlaylistColumns.DefaultOrder());
+    }
+
+    string? IdOf(GridViewColumn? col) => col == null ? null : _columns.FirstOrDefault(kv => kv.Value == col).Key;
+
+    /// <summary>Visible column ids in display order (after any header drags).</summary>
+    public List<string> VisibleColumns => Grid.Columns.Select(c => IdOf(c)).OfType<string>().ToList();
+
+    void ShowColumns(IEnumerable<string> ids)
+    {
+        Grid.Columns.Clear();
+        foreach (var id in ids)
+            if (_columns.TryGetValue(id, out var col) && !Grid.Columns.Contains(col)) Grid.Columns.Add(col);
+        MarkSort();
+    }
+
+    // ---------------- sorting ----------------
+
+    void Header_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not GridViewColumnHeader { Column: { } col } || IdOf(col) is not { } id) return;
+        SortBy(id, toggle: true);
+    }
+
+    /// <summary>Sort by a column id. <paramref name="toggle"/>: the same column again reverses it. "number" is list order.</summary>
+    void SortBy(string id, bool toggle)
+    {
+        _sortDescending = id == "number" ? false
+            : toggle && _sortKey == id ? !_sortDescending
+            : PlaylistColumns.Get(id)?.DescFirst ?? false;
+        _sortKey = id;
+        Rebuild();
+    }
+
+    /// <summary>The arrow on the sorted column's header (none for list order).</summary>
+    void MarkSort() =>
+        ColumnSort.Mark(_columns.Values, _sortKey == "number" ? null : _columns.GetValueOrDefault(_sortKey), _sortDescending);
+
+    // ---------------- chooser ----------------
+
+    void ColumnsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = ColumnsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        AddColumnItems(menu.Items);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>
+    /// Ticks per section (Name is always shown), then sizing, reset and More columns. Used by the header right-click,
+    /// the "+" button and View › Columns. <paramref name="clicked"/>: the header that was right-clicked, if any.
+    /// </summary>
+    public void AddColumnItems(ItemCollection items, GridViewColumn? clicked = null)
+    {
+        var visible = VisibleColumns;
+        foreach (var (group, en) in PlaylistColumns.Groups)
+        {
+            var defs = PlaylistColumns.All.Where(d => d.Group == group).ToList();
+            if (defs.Count == 0) continue;
+            items.Add(SectionTitle(L.T("colgroup." + group, en)));
+            foreach (var def in defs)
+            {
+                var id = def.Id;
+                items.Add(Menus.Item(def.Header, () => ToggleColumn(id), visible.Contains(id), enabled: id != "name"));
+            }
+        }
+        items.Add(new Separator());
+        if (clicked != null && IdOf(clicked) != null)
+            items.Add(Menus.Item(L.T("list.sizeColumn", "Size this column to fit"), () => SizeToFit(clicked)));
+        items.Add(Menus.Item(L.T("list.sizeAllColumns", "Size all columns to fit"), () => { foreach (var c in Grid.Columns) SizeToFit(c); }));
+        items.Add(Menus.Item(L.T("list.resetColumns", "Reset columns"), ResetColumns));
+        items.Add(Menus.Item(L.T("list.moreColumns", "More columns…"), MoreColumns));
+    }
+
+    static MenuItem SectionTitle(string text) => new()
+    {
+        Header = new TextBlock { Text = text.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Ui.MutedBrush },
+        IsHitTestVisible = false, Focusable = false,
+    };
+
+    void ToggleColumn(string id)
+    {
+        var col = _columns[id];
+        if (Grid.Columns.Contains(col)) { Grid.Columns.Remove(col); return; }
+        // Put it back after the nearest visible column that comes before it in the registry.
+        var order = PlaylistColumns.All.Select(d => d.Id).ToList();
+        int at = 0;
+        for (int i = 0; i < Grid.Columns.Count; i++)
+            if (IdOf(Grid.Columns[i]) is { } other && order.IndexOf(other) < order.IndexOf(id)) at = i + 1;
+        Grid.Columns.Insert(at, col);
+        MarkSort();
+    }
+
+    /// <summary>Fit the width to the rows shown now (virtualised lists only measure those), then keep it fixed.</summary>
+    void SizeToFit(GridViewColumn col)
+    {
+        if (double.IsNaN(col.Width)) col.Width = col.ActualWidth;
+        col.Width = double.NaN;
+        Dispatcher.BeginInvoke(() => { if (double.IsNaN(col.Width)) col.Width = Math.Max(24, Math.Ceiling(col.ActualWidth)); },
+            System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    void ResetColumns()
+    {
+        foreach (var def in PlaylistColumns.All) _columns[def.Id].Width = def.Width;
+        ShowColumns(PlaylistColumns.DefaultOrder());
+    }
+
+    void MoreColumns()
+    {
+        var visible = VisibleColumns;
+        var entries = visible.Concat(PlaylistColumns.All.Select(d => d.Id).Where(id => !visible.Contains(id)))
+            .Select(id => new ColumnsWindow.Entry(id, PlaylistColumns.Get(id)!.Header, visible.Contains(id), ColWidth(id)))
+            .ToList();
+        var win = new ColumnsWindow(entries) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() != true) return;
+        foreach (var e in win.Result) _columns[e.Id].Width = e.Width;
+        ShowColumns(win.Result.Where(e => e.Visible).Select(e => e.Id));
+    }
+
+    double ColWidth(string id) => _columns[id] is var c && !double.IsNaN(c.Width) ? c.Width : Math.Round(c.ActualWidth);
+
+    // ---------------- remembered layout ----------------
+
+    /// <summary>View, sort, folded groups and columns as they were at the last close.</summary>
+    public void LoadState(Settings.PlaylistState s)
+    {
+        if (Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (t.Tag as string) == s.View) is { } tab) tab.IsChecked = true;
+        PlaylistColumns.Migrate(s);
+        _sortKey = s.SortKey;
+        _sortDescending = s.SortDescending;
+        foreach (var (id, col) in _columns)
+            if (s.ColumnWidths.TryGetValue(id, out var w) && w >= 16) col.Width = w;
+        ShowColumns(s.Columns);
+    }
+
+    public void SaveState(Settings.PlaylistState s)
+    {
+        s.View = _view;
+        s.SortKey = _sortKey;
+        s.SortDescending = _sortDescending;
+        if (_library != null) s.Folded = _folded.ToList();
+        s.Columns = VisibleColumns;
+        s.ColumnWidths = _columns.Keys.Select(id => (id, w: ColWidth(id))).Where(x => x.w >= 16)
+            .ToDictionary(x => x.id, x => Math.Round(x.w));
+    }
+}

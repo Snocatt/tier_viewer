@@ -569,7 +569,9 @@ Done and verified in the app unless marked otherwise:
     on frames). Tested GIF and WebP. Not mpv (its window would take the keys away from the viewer layer).
   - `MainWindow.PageFiles.cs`: reader right-click menu, Ctrl+C copies the page (picture + file), show in Explorer, "Use this page as
     the cover" (`VolumeRecord.Cover`, `MediaItem.CoverPage`, used by `VolumeThumbs.Cover`).
-  - Open question for Sean: opening one picture from Explorer in a folder with no .tags.json above creates one there (same as videos).
+  - .tags.json (2026-12-16, Sean): written only once the folder has user data (`TagDb.HasUserData`: a rating, tag, series entry,
+    online video/list, cover, folder unit, removed/held items; caches such as play times and page counts alone never create it);
+    .tags.json and .bak are saved with the Hidden attribute (cleared for the swap, set again after), for videos and comics alike.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

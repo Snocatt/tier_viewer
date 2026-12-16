@@ -313,18 +313,54 @@ public sealed class TagDb
         if (Lists.Count > 0)
             root["lists"] = new JsonArray(Lists.Values.Select(l => JsonSerializer.SerializeToNode(l)).ToArray());
 
+        // A folder only opened (nothing rated, tagged or chosen) gets no file: play times and page counts are
+        // just caches and are read again next time.
+        if (!File.Exists(Path) && !HasUserData) return true;
+
         var tmp = Path + ".tmp";
         var bak = Path + ".bak";
         try
         {
+            // The files are hidden so they don't clutter the user's folders. Windows refuses to overwrite a hidden
+            // file by creating it anew, so the old ones are made plain for the swap and hidden again after.
+            Unhide(tmp);
+            File.Delete(tmp);
             File.WriteAllText(tmp, root.ToJsonString(WriteOptions), new UTF8Encoding(false));
-            if (File.Exists(Path)) File.Replace(tmp, Path, bak, ignoreMetadataErrors: true);
+            if (File.Exists(Path))
+            {
+                Unhide(Path);
+                Unhide(bak);
+                File.Replace(tmp, Path, bak, ignoreMetadataErrors: true);
+            }
             else File.Move(tmp, Path);
+            Hide(Path);
+            Hide(bak);
             return true;
         }
         catch (Exception)
         {
             return false;
         }
+    }
+
+    /// <summary>Something the user made or chose: a rating or tag (file or series), online videos and lists, a picked
+    /// cover, folder units, items taken out of the list, held files. Caches alone (play times, page counts,
+    /// fingerprints, "offered once" flags) are not.</summary>
+    bool HasUserData =>
+        Files.Values.Any(e => !e.IsEmpty) || Series.Values.Any(e => !e.IsEmpty) || Online.Count > 0 || Lists.Count > 0 ||
+        Volumes.Values.Any(v => v.Cover != null) ||
+        Settings.Any(kv => kv.Key is not "comicTagsOffered" && kv.Value is not null &&
+                           !(kv.Value is JsonObject o && o.Count == 0) && !(kv.Value is JsonArray a && a.Count == 0));
+
+    static void Unhide(string file)
+    {
+        try { if (File.Exists(file)) File.SetAttributes(file, File.GetAttributes(file) & ~(FileAttributes.Hidden | FileAttributes.ReadOnly)); }
+        catch (Exception) { }
+    }
+
+    static void Hide(string file)
+    {
+        try { if (File.Exists(file)) File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.Hidden); }
+        catch (Exception) { }
     }
 }

@@ -545,6 +545,31 @@ Done and verified in the app unless marked otherwise:
     info.json, info.txt (offline); `Library.ComicTags.cs` plans/applies (volume tags one undo step; series folder name tags go to the
     series, no undo). e on a volume applies at once; Tag menu "Tags from comic names and info files…" previews for all; offered once
     per library on opening (.tags.json settings comicTagsOffered).
+- **Slice 11, Windows and tidy-up (2026-12-16, commits 1127530, 13c1251, 1bc6499, d79aa46, 875517a; installed)**:
+  - Explorer menu (`ExplorerMenu.cs`) also on pictures and all archive types (no AI subtitles there); `Sync` adds them to an older menu.
+    Default apps (`FileAssociations.cs`): ProgIds `TierPlayer.Image` / `TierPlayer.Comic`, offered only when Preferences › General ticks
+    "Also for pictures" / "Also for comic archives (.cbz .cbr .cb7)" (`Settings.AssocImages/AssocComics`); plain .zip/.rar/.7z never.
+  - A picture passed in (`OpenArgs`) opens its folder as a volume at that page (`_openAtFile`, `OpenedPicture`); the only picture in a
+    folder opens as itself; a chapter picture of a joined volume opens that volume at that page. No tag offers for picture opens
+    (`_quietReopen`). Light start: launched with pictures/archives only, mpv starts 1.5 s later or when a video plays (`StartMpv()`,
+    idempotent; `Play` calls it; `_loaded` replaces the old `_mpv == null` checks in opening paths).
+  - `MainWindow.Slideshow.cs`: reader skim (k = 8 evenly spread pages, `SkimTarget` in `TurnPage`), slideshow S (Shift+S) with , / . for
+    pace (`Settings.SlideSeconds`, vertical scroll: `ScrollSpeed` px/s via `ReaderView.Creep`); waits while the rating card / grid is open
+    or the window is inactive. `Osd` shows on the reader's mode line while reading (mpv's text is hidden there).
+  - `FolderUnits.cs`: .tags.json settings.units {relpath: "images" | "merged"}, loaded in `Library.Open` before listing. "images": each
+    picture an item (`MediaItem.IsPicture`: Kind Volume, file key name|size, 1 page, no rating card); "merged": `Volumes.FolderPages`
+    adds sub-folder pages (`Chapters`), grey chapter ticks on the slider. Menus: volume row (pictures one by one / join with sub-folders /
+    read parent as one / back), series line ("Read the series folder as one volume"); `ChangeUnit` reopens the list (`Library.Opened`).
+    Units follow moves (`UnitFollows`). While reading, rating keys always rate the open volume (`SeriesCommand` checks `ReaderOpen`).
+  - Reorganize/auto-move: folder volumes `Directory.Move` whole (`DoMove`, `MoveBack`, `UndoFolders`); a folder volume that also holds
+    other items is left out of the plan; the open volume is `Library.Playing` so its moves wait until reading ends. Tested: plan, move,
+    undo on a test library. Not done: "move a series together" option.
+  - `AnimatedPages.cs`: animated GIF / WebP / APNG / AVIF (header check) decoded with Magick at the shown size, looped by
+    `ReaderView.Animate` (paged layouts; first animated page of a spread; vertical scroll keeps the first frame; no brightness/contrast
+    on frames). Tested GIF and WebP. Not mpv (its window would take the keys away from the viewer layer).
+  - `MainWindow.PageFiles.cs`: reader right-click menu, Ctrl+C copies the page (picture + file), show in Explorer, "Use this page as
+    the cover" (`VolumeRecord.Cover`, `MediaItem.CoverPage`, used by `VolumeThumbs.Cover`).
+  - Open question for Sean: opening one picture from Explorer in a folder with no .tags.json above creates one there (same as videos).
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

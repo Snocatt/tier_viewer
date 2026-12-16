@@ -521,12 +521,37 @@ Done and verified in the app unless marked otherwise:
   Home/End, Enter/click open, Esc/g/q or a click on the background close; it takes every key while open via `GridKey`), Ctrl+G asks a
   page number. Not done: chapter ticks / favourite dots / read ranges on the slider (slices 7-8), "this page as cover" (slice 11).
 
+- **Slices 7-10 (2026-12-16, branch claude/project-thread-xgtlcq, commits d0dd093, 9e9893f, c7e5328, bd43328)**: built while Sean was
+  away, so **none of it has been checked in the running app yet** (only builds, plus a console test of the parser, series tree,
+  ratings, inheritance and undo against the built dll). Not installed until that check passes.
+  - 7 series: `Library.Series.cs` (`SeriesNode`: every folder between the root and a volume, tier folders and hold folder skipped;
+    key = lowercased path from the top folder; `.tags.json` "series" {key: {tier, tags}}; volumes inherit tags: `MediaItem.Tags` = own +
+    inherited, `Inherited` lists the inherited ones, dashed chips in the info area, removable only on the series; `RateSeries`,
+    `ToggleSeriesTag`, `AddSeriesTags` with `SeriesUndo`; tier history id "series:<key>"). `PlaylistView.Series.cs`: tiers view shows a
+    series with 2+ volumes as one line (`SeriesRowStyle`) in the tier of the series (own, else the rounded average, dashed badge);
+    its volumes are listed AND played in that group (`TierOf`), open with arrow/→, Enter/double-click reads the first unfinished
+    volume, right-click menu (rate, tags per part, folder, history). A selected series line takes 1-5, 0, Shift+↑↓, t and quick
+    tags (`MainWindow.Series.cs`). `Settings.SeriesCollapse` (View › Comic series as one line). Not done: unit changes per folder
+    (single images / merge chapter folders) → slice 11; renamed series folders are not followed yet.
+  - 8 (`MainWindow.ReadEnd.cs`): moment keys mark favourite pages while reading (stored as 1-based page numbers in Moments; gold dots
+    on the page slider, click goes there, right-click removes). Past the last page: rating card (`ReaderView.ShowCard`), digits rate,
+    Tab volume ↔ series (series first on the last volume), t tags, a page turn goes on to the next volume of the series
+    (`Reading.InOrder`), Esc closes. `Settings.ReaderAskRating` (View › Comic reader).
+  - 9: `Reading.cs` (pages read, Read %, unread / in progress, volume numbers from names, missing numbers), Insight section "Read"
+    (`Insight.Reading.cs`: Continue Reading, Next Volume, New Volumes, Missing Volumes), All / Videos / Comics switch when both kinds
+    are listed (`Settings.InsightKind`), columns Pages and Read % (rule words pages, read), words kind:comic|video, unread, reading,
+    series:name. Not done: per-row progress bar in the list.
+  - 10: `ComicTags.cs` reads names ("(Event) [Circle (Artist)] Title (Original) [Language]", lone [Name] = artist), ComicInfo.xml,
+    info.json, info.txt (offline); `Library.ComicTags.cs` plans/applies (volume tags one undo step; series folder name tags go to the
+    series, no undo). e on a volume applies at once; Tag menu "Tags from comic names and info files…" previews for all; offered once
+    per library on opening (.tags.json settings comicTagsOffered).
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.
 - Skip/finish recording and Elo values have not been watched end to end.
 - Files with W/L records from before Elo existed show no Elo until their next match.
-- Comic reader: slices 1-6 done; RAR page reading untested (see slice 3); slices 7+ of docs/image-viewer are not built yet;
+- Comic reader: slices 1-6 done; RAR page reading untested (see slice 3); slices 7-10 built but not yet checked in the app;
   the plan is a separate thread.
 
 ## Backlog / ideas

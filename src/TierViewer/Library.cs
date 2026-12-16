@@ -331,7 +331,7 @@ public sealed partial class Library
     {
         var d = start;
         for (int i = 0; i < 8 && d != null; i++, d = Path.GetDirectoryName(d))
-            if (File.Exists(Path.Combine(d, TagDb.FileName))) return Trim(d);
+            if (TagDb.Exists(d)) return Trim(d);
         var parent = Path.GetDirectoryName(start);
         if (parent != null && Config.StarsOf(Path.GetFileName(start)) != null) return Trim(parent);
         return Trim(start);
@@ -837,7 +837,7 @@ public sealed partial class Library
             Db.Set(key, entry);
             changed = true;
         }
-        if (changed && !Db.Save()) Say("Failed to save tag DB: " + Db.Path);
+        if (changed && !Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
         central.RegisterTags(Db.Files.Values.Concat(Db.Series.Values).SelectMany(e => e.Tags));
         central.SaveIfChanged();
     }
@@ -1220,7 +1220,7 @@ public sealed partial class Library
         if (!_saveDirty) return;
         _saveDirty = false;
         SyncVideos();
-        if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
+        if (!Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
         MirrorToCentral();
     }
 
@@ -1279,7 +1279,7 @@ public sealed partial class Library
         }
         if (restored > 0)
         {
-            if (!Db.Save()) Say("Failed to save tag DB: " + Db.Path);
+            if (!Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
             Say(restored == 1 ? "Found 1 rating for a renamed or moved file"
                               : $"Found {restored} ratings for renamed or moved files");
             RaiseChanged();

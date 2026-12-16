@@ -75,6 +75,9 @@ public partial class MainWindow
 
         Modes.ClearJumpList();
         if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
+        if (CentralDb.Recovered is { } recovered)
+            Dispatcher.BeginInvoke(() => MessageBox.Show(this, recovered, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning),
+                System.Windows.Threading.DispatcherPriority.Background);
         if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
         else ReopenLast();
         RestoreDetached();

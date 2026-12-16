@@ -93,6 +93,43 @@ public sealed class TagDb
     {
         Root = root;
         Path = System.IO.Path.Combine(root, FileName);
+        StorePath = StoreFile(root);
+    }
+
+    /// <summary>Where folder databases go when Preferences says not to write .tags.json into folders.</summary>
+    public static string StoreDir { get; } = System.IO.Path.Combine(AppInfo.DataDir, "folders");
+
+    /// <summary>This library's database in <see cref="StoreDir"/>: same format as .tags.json, named by a hash of the
+    /// folder path (no folder names in %APPDATA%).</summary>
+    public string StorePath { get; }
+
+    static string StoreFile(string root)
+    {
+        var norm = System.IO.Path.GetFullPath(root).TrimEnd('\\', '/').ToLowerInvariant();
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(norm)))[..16].ToLowerInvariant();
+        return System.IO.Path.Combine(StoreDir, hash + ".json");
+    }
+
+    /// <summary>The folder has a database: its .tags.json or one kept in this PC.</summary>
+    public static bool Exists(string dir) =>
+        File.Exists(System.IO.Path.Combine(dir, FileName)) || File.Exists(StoreFile(dir));
+
+    /// <summary>The file saves go to now.</summary>
+    public string SavePath => TierViewer.Settings.Current.NoFolderDb ? StorePath : Path;
+
+    /// <summary>Of the folder's .tags.json and the copy kept in this PC, the newer one (the option may have been
+    /// switched since either was written).</summary>
+    string? Source()
+    {
+        bool f = File.Exists(Path), s = File.Exists(StorePath);
+        if (f && s) return File.GetLastWriteTimeUtc(StorePath) > File.GetLastWriteTimeUtc(Path) ? StorePath : Path;
+        return f ? Path : s ? StorePath : null;
+    }
+
+    static JsonObject? Read(string file)
+    {
+        try { return JsonNode.Parse(File.ReadAllText(file, Encoding.UTF8)) as JsonObject; }
+        catch (Exception) { return null; }
     }
 
     /// <summary>Lowercase ASCII letters only, exactly like Lua's string.lower, so existing keys still match.</summary>
@@ -163,11 +200,9 @@ public sealed class TagDb
     public static TagDb Load(string root)
     {
         var db = new TagDb(root);
-        if (!File.Exists(db.Path)) return db;
-        JsonNode? data;
-        try { data = JsonNode.Parse(File.ReadAllText(db.Path, Encoding.UTF8)); }
-        catch (Exception) { return db; }
-        if (data is not JsonObject obj) return db;
+        if (db.Source() is not { } file) return db;
+        // A damaged file falls back to its .bak (the save before), so one bad write doesn't lose the folder's ratings.
+        if ((Read(file) ?? Read(file + ".bak")) is not { } obj) return db;
 
         // Lua writes an empty table as [] or {}; only an object carries settings.
         if (obj["settings"] is JsonObject settings) db.Settings = (JsonObject)settings.DeepClone();
@@ -315,7 +350,24 @@ public sealed class TagDb
 
         // A folder only opened (nothing rated, tagged or chosen) gets no file: play times and page counts are
         // just caches and are read again next time.
-        if (!File.Exists(Path) && !HasUserData) return true;
+        if (!File.Exists(Path) && !File.Exists(StorePath) && !HasUserData) return true;
+
+        if (TierViewer.Settings.Current.NoFolderDb)
+        {
+            // Kept in this PC only: a plain file in %APPDATA%, with the folder it belongs to for a person reading it.
+            if (CentralDb.Frozen) return true; // a restore is putting these back; the app restarts
+            root["root"] = Root;
+            try
+            {
+                Directory.CreateDirectory(StoreDir);
+                var t = StorePath + ".tmp";
+                File.WriteAllText(t, root.ToJsonString(WriteOptions), new UTF8Encoding(false));
+                if (File.Exists(StorePath)) File.Replace(t, StorePath, StorePath + ".bak", ignoreMetadataErrors: true);
+                else File.Move(t, StorePath);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
 
         var tmp = Path + ".tmp";
         var bak = Path + ".bak";

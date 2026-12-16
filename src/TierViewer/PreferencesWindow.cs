@@ -54,6 +54,8 @@ public sealed partial class PreferencesWindow : Window
         AddPage("Library and Insight", "라이브러리 인사이트 홈 보류 명예의 전당 열기 추가 재생목록 home hold hall of fame trophy cover open add playlist", BuildLibrary());
         AddPage("Streaming", "스트리밍 다운로드 화질 youtube download quality", BuildStreaming());
         AddPage("AI", "인공지능 모델 키 서버 ollama gemini grok openai model provider", BuildAi());
+        AddPage("Data and backup", "백업 복원 데이터 데이터베이스 저장 폴더 tags.json backup restore database data folder", BuildData(),
+            L.T("prefs.page.data", "Data and backup"));
         AddPage("Shortcuts", "단축키 키 바꾸기 hotkeys keys keyboard", BuildShortcuts());
         _pages.Children.Add(_noMatch);
         LinkSubtitleModel();
@@ -95,13 +97,14 @@ public sealed partial class PreferencesWindow : Window
 
     // ---------------- pages and search ----------------
 
-    void AddPage(string name, string words, StackPanel panel)
+    /// <param name="shown">The name shown (translated); <paramref name="name"/> stays the id for links.</param>
+    void AddPage(string name, string words, StackPanel panel, string? shown = null)
     {
-        panel.Children.Insert(0, Ui.Heading(name, top: 0, bottom: 4, size: 20));
+        panel.Children.Insert(0, Ui.Heading(shown ?? name, top: 0, bottom: 4, size: 20));
         int index = _pageList.Count;
         var nav = new Button
         {
-            Content = new TextBlock { Text = name, Width = 180 }, Style = (Style)FindResource("FlatButton"),
+            Content = new TextBlock { Text = shown ?? name, Width = 180 }, Style = (Style)FindResource("FlatButton"),
             Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(4, 0, 4, 1), FontSize = 13,
         };
         nav.Click += (_, _) => { _search.Text = ""; Show(index); };
@@ -219,13 +222,14 @@ public sealed partial class PreferencesWindow : Window
     {
         _error.Text = "";
         var s = Settings.Current;
-        if (!CheckPlayback() || !CheckTags() || !CheckLibrary() || !CheckSubtitles()) return;
+        if (!CheckPlayback() || !CheckTags() || !CheckLibrary() || !CheckSubtitles() || !CheckData()) return;
         if (!SaveTiers(s) || !SaveAi(s)) return;
         SavePlayback(s);
         SaveLibrary(s);
         SaveSubtitles(s);
         SaveTags(s);
         SaveStreaming(s);
+        SaveData(s);
 
         Config.Apply(s);
         s.Save();

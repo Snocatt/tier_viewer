@@ -42,6 +42,13 @@ public sealed class Settings
     /// <summary>Tag pairs ("a|b", lowercase) the user said are not the same: not suggested for merging again.</summary>
     public HashSet<string> IgnoredMerges { get; set; } = new();
 
+    /// <summary>A daily backup of library.json (and the folder databases kept in this PC); see <see cref="Backups"/>.</summary>
+    public bool BackupAuto { get; set; } = true;
+    /// <summary>How many backups to keep (newest first).</summary>
+    public int BackupKeep { get; set; } = 7;
+    /// <summary>Keep each library's database in %APPDATA% instead of writing .tags.json into the folder (<see cref="TagDb.StoreDir"/>).</summary>
+    public bool NoFolderDb { get; set; }
+
     /// <summary>Quick skim: seconds shown at each of five points of a file.</summary>
     public double SkimSeconds { get; set; } = 4;
     /// <summary>Reader slideshow: seconds per page; in vertical scroll, scroll speed in DIP per second.</summary>

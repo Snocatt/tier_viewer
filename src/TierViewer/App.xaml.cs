@@ -6,6 +6,7 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        Backups.WaitForPrevious(e.Args); // a restart after a restore waits for the old copy to close
         // The uninstaller runs "tierp --unregister" to take the default-player entries out of Windows.
         if (e.Args.Length == 1 && e.Args[0] == "--unregister")
         {

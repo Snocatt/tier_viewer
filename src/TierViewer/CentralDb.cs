@@ -480,13 +480,58 @@ public sealed class CentralDb
 
     public static CentralDb Current { get; } = Load();
 
+    /// <summary>Set by a restore: nothing is saved for the rest of this run (the app restarts).</summary>
+    public static bool Frozen { get; set; }
+
+    /// <summary>Why library.json was replaced on start (it couldn't be read), for a message; null = it was fine.</summary>
+    public static string? Recovered { get; private set; }
+
     static CentralDb Load()
+    {
+        if (!File.Exists(FilePath)) return new CentralDb();
+        string? text = null;
+        for (int i = 0; i < 5 && text == null; i++) // a virus scanner or sync tool may hold it for a moment
+        {
+            try { text = File.ReadAllText(FilePath, Encoding.UTF8); }
+            catch (Exception) { Thread.Sleep(200); }
+        }
+        if (text != null && Parse(text) is { } db)
+        {
+            Backups.MaybeDaily(text);
+            return db;
+        }
+
+        // Damaged or unreadable: keep it aside (the next save would push it over the good .bak), then take the
+        // newest copy that reads: the .bak, else the backups.
+        var broken = System.IO.Path.Combine(AppInfo.DataDir, $"library.broken-{DateTime.Now:yyyy-MM-dd_HHmmss}.json");
+        try { File.Copy(FilePath, broken, overwrite: true); } catch (Exception) { broken = ""; }
+        var sources = new List<(string Name, Func<string?> Read)>
+        {
+            (L.T("backup.fromBak", "the previous save (library.json.bak)"), () => File.Exists(FilePath + ".bak") ? File.ReadAllText(FilePath + ".bak", Encoding.UTF8) : null),
+        };
+        foreach (var b in Backups.List())
+            sources.Add((L.F("backup.fromZip", "the backup of {0}", b.Made.ToString("g")), () => Backups.ReadCentral(b.Path)));
+        foreach (var (name, read) in sources)
+        {
+            string? t = null;
+            try { t = read(); } catch (Exception) { }
+            if (t == null || Parse(t) is not { } good) continue;
+            try { File.WriteAllText(FilePath, t, new UTF8Encoding(false)); } catch (Exception) { good._dirty = true; }
+            Recovered = L.F("backup.recovered", "The library database (library.json) could not be read, so Tier Player restored {0}.", name)
+                + (broken != "" ? "\n\n" + L.F("backup.keptBroken", "The damaged file was kept as {0}.", broken) : "");
+            return good;
+        }
+        Recovered = L.T("backup.lost", "The library database (library.json) could not be read and no backup could be read either, so Tier Player started with an empty one. Ratings and tags in your folders' .tags.json files are still there.")
+            + (broken != "" ? "\n\n" + L.F("backup.keptBroken", "The damaged file was kept as {0}.", broken) : "");
+        return new CentralDb();
+    }
+
+    static CentralDb? Parse(string text)
     {
         try
         {
-            if (File.Exists(FilePath))
             {
-                var db = JsonSerializer.Deserialize<CentralDb>(File.ReadAllText(FilePath, Encoding.UTF8), Json);
+                var db = JsonSerializer.Deserialize<CentralDb>(text, Json);
                 if (db != null)
                 {
                     db.Items = new(db.Items, StringComparer.Ordinal);
@@ -504,8 +549,8 @@ public sealed class CentralDb
                 }
             }
         }
-        catch (Exception) { /* unreadable: start empty; the .bak keeps the last good copy */ }
-        return new CentralDb();
+        catch (Exception) { }
+        return null;
     }
 
     // ---------------- fingerprints ----------------
@@ -546,15 +591,17 @@ public sealed class CentralDb
     /// <summary>Atomic: write .tmp, keep .bak, then replace.</summary>
     public void SaveIfChanged()
     {
-        if (!_dirty) return;
+        if (!_dirty || Frozen) return;
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
             var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json), new UTF8Encoding(false));
+            var text = JsonSerializer.Serialize(this, Json);
+            File.WriteAllText(tmp, text, new UTF8Encoding(false));
             if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak", ignoreMetadataErrors: true);
             else File.Move(tmp, FilePath);
             _dirty = false;
+            Backups.MaybeDaily(text);
         }
         catch (Exception) { /* tried again on the next change */ }
     }

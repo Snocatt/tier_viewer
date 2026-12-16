@@ -55,6 +55,15 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
 ## Data
 - `<library root>/.tags.json` is the primary DB. Keys are `lowercased name|size`. Writes are atomic
   (.tmp, then .bak, then rename). Never write tags into the media files.
+- **Backups** (`Backups.cs`, Preferences › Data and backup, 2026-12-16): once a day (on start and after a save, from the
+  text just read/written) `backups\library-<date>.zip` holds library.json + `folders\*.json`; newest `BackupKeep` (7) kept,
+  `BackupAuto` on by default. "Back up now", "Restore the selected backup…" (first a `-before-restore` backup, then
+  `CentralDb.Frozen` stops saves and the app restarts itself with `--after=<pid>`, which waits for the old copy to exit).
+  A library.json that won't parse is copied to `library.broken-<date>.json` and replaced by the .bak or the newest readable
+  backup, with a message on start (`CentralDb.Recovered`). A damaged .tags.json falls back to its .bak.
+- **No .tags.json in folders** (`Settings.NoFolderDb`, off by default): TagDb saves to `%APPDATA%\TierPlayer\folders\<sha1 of
+  path, 16 hex>.json` (same format plus `root`). Load reads the newer of the folder file and the stored one, so switching
+  either way carries data over; `TagDb.Exists` (both) is used for finding a library root.
 - `%APPDATA%\TierPlayer\library.json` (CentralDb) is keyed by content fingerprint (partial hash), so
   ratings survive renames and moves. It also holds the global **tag registry** (`Tags`: every tag in
   any library, kept with 0 files until deleted) and `TagRenames` (renames/deletes applied to other

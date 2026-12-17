@@ -139,7 +139,7 @@ public partial class MainWindow
 
     /// <summary>Files and folders open as a library; web addresses are added as online videos.
     /// A picture opens its folder as a volume, at that picture.</summary>
-    void OpenArgs(string[] args, OpenChoice? choice = null)
+    async void OpenArgs(string[] args, OpenChoice? choice = null)
     {
         _openAtFile = null;
         for (int i = 0; i < args.Length; i++)
@@ -153,8 +153,7 @@ public partial class MainWindow
         args = args.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var paths = args.Where(a => !a.Contains("://")).ToArray();
         // A picture opened from Explorer is a quick look: no tag offers popping up over it.
-        _quietReopen = _openAtFile != null;
-        try { if (paths.Length > 0) OpenPaths(paths, choice: choice); } finally { _quietReopen = false; }
+        if (paths.Length > 0) await OpenPathsAsync(paths, choice: choice, quiet: _openAtFile != null);
         foreach (var url in args.Where(a => a.Contains("://"))) OpenAddress(url);
     }
 

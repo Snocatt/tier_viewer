@@ -54,6 +54,8 @@ public sealed class Mpv : IDisposable
         SetOption("osc", "no");
         SetOption("idle", "yes");
         SetOption("keep-open", "no");
+        // Decode on the graphics card when it can (it falls back to the CPU for formats it can't do safely).
+        SetOption("hwdec", "auto-safe");
         // TierViewer handles drops itself (folders become a library, not a bare mpv playlist).
         SetOption("drag-and-drop", "no");
         // Embedded: a click must not start dragging the window, or double-clicks never arrive.

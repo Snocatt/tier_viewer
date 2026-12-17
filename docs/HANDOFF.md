@@ -33,6 +33,11 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
   `Get-Process tierp | ? Path -like '*Programs\TierPlayer*' | Stop-Process`.
 - Test library (scratchpad, may be gone): `...\Temp\claude\s\294714368084\scratchpad\lib`.
 - Computer-use can't send right Ctrl, number pad keys, or injected key events.
+- Stability (2026-12-17): `Crash.cs` catches unhandled errors (UI, background, tasks), writes `%APPDATA%\TierPlayer\crash.log`
+  (rotates to crash.old.log at 1 MB) and shows a dialog (UI errors: keep going or close). Use `Crash.Log("what", ex)` in
+  catches around saves and file moves. Debug builds: env `TIERP_TEST_CRASH=ui|bg` throws a test error 4 s after start.
+- Folder opening scans off the UI thread (`MainWindow.Scan.cs`, `Library.Prepare/Scan/Open`), with a progress box and
+  Cancel after 0.4 s; inaccessible and system folders are skipped. The main mpv uses `hwdec=auto-safe` (Mpv.cs).
 
 ## Versions
 Sean (2026-12-12): first installer = 1.0.0-alpha (GitHub release/tag v1.0), the build he had installed = 1.0.0-beta,

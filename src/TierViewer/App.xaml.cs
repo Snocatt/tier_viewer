@@ -6,6 +6,7 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        Crash.Install(this); // unexpected errors: crash.log and a dialog instead of a silent close
         Backups.WaitForPrevious(e.Args); // a restart after a restore waits for the old copy to close
         // The uninstaller runs "tierp --unregister" to take the default-player entries out of Windows.
         if (e.Args.Length == 1 && e.Args[0] == "--unregister")
@@ -47,6 +48,13 @@ public partial class App : Application
             return;
         }
 #if DEBUG
+        // Test aid: TIERP_TEST_CRASH=ui throws on the UI thread a few seconds after start, =bg on a background thread.
+        if (Environment.GetEnvironmentVariable("TIERP_TEST_CRASH") is { Length: > 0 } crash)
+            _ = Task.Delay(4000).ContinueWith(_ =>
+            {
+                if (crash == "bg") new Thread(() => throw new InvalidOperationException("Test crash (background)")).Start();
+                else Dispatcher.BeginInvoke(new Action(() => throw new InvalidOperationException("Test crash (UI)")));
+            });
         // Test aid: "tierp --shot-subtitles <png> [seconds]" draws the AI subtitle helper into a picture and leaves.
         if (e.Args.Length >= 2 && e.Args[0] == "--shot-subtitles")
         {

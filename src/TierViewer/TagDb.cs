@@ -368,7 +368,7 @@ public sealed class TagDb
                 else File.Move(t, StorePath);
                 return true;
             }
-            catch (Exception) { return false; }
+            catch (Exception ex) { Crash.Log("saving " + StorePath, ex); return false; }
         }
 
         var tmp = Path + ".tmp";
@@ -391,8 +391,9 @@ public sealed class TagDb
             Hide(bak);
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Crash.Log("saving " + Path, ex);
             return false;
         }
     }

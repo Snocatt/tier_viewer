@@ -71,7 +71,7 @@ public static class Volumes
 
     /// <summary>Folder volumes in and under <paramref name="root"/> (the root itself included).
     /// Folders whose name starts with "." are skipped, like for videos.</summary>
-    public static List<string> FindFolders(string root)
+    public static List<string> FindFolders(string root, CancellationToken cancel = default, Action? seen = null)
     {
         var found = new List<string>();
         // Inside a folder read as one volume (a chapter folder opened from Explorer): that whole volume.
@@ -80,6 +80,8 @@ public static class Volumes
         stack.Push(root);
         while (stack.Count > 0)
         {
+            cancel.ThrowIfCancellationRequested();
+            seen?.Invoke(); // progress: folders count as looked at too
             var dir = stack.Pop();
             int images = 0;
             bool video = false;

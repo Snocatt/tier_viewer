@@ -603,6 +603,6 @@ public sealed class CentralDb
             _dirty = false;
             Backups.MaybeDaily(text);
         }
-        catch (Exception) { /* tried again on the next change */ }
+        catch (Exception ex) { Crash.Log("saving the central database", ex); /* tried again on the next change */ }
     }
 }

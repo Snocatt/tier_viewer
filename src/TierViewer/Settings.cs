@@ -281,7 +281,7 @@ public sealed class Settings
             if (File.Exists(FilePath)) File.Replace(tmp, FilePath, FilePath + ".bak");
             else File.Move(tmp, FilePath);
         }
-        catch { /* preferences are not worth crashing over */ }
+        catch (Exception ex) { Crash.Log("saving settings", ex); /* preferences are not worth crashing over */ }
     }
 
     public double? GetPosition(string key) => Positions.FindLast(p => p.Key == key)?.Seconds;

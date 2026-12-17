@@ -92,7 +92,11 @@ public partial class MainWindow
 
     /// <summary>Open any mix of folders (scanned recursively) and media files, and start playing.</summary>
     /// <param name="choice">From the Explorer menu: New (Play) opens a new list and plays it, Add adds to the open list.</param>
-    void OpenPaths(IReadOnlyList<string> paths, bool ask = true, OpenChoice? choice = null)
+    /// <param name="quiet">A quick look (one picture from Explorer): no tag offers popping up over it.</param>
+    async void OpenPaths(IReadOnlyList<string> paths, bool ask = true, OpenChoice? choice = null) =>
+        await OpenPathsAsync(paths, ask, choice); // async void: an error reaches the crash handler instead of vanishing
+
+    async Task OpenPathsAsync(IReadOnlyList<string> paths, bool ask = true, OpenChoice? choice = null, bool quiet = false)
     {
         if (!_loaded) return;
         // A list is already open: add to it or open as a new list (Preferences can remember the answer).
@@ -105,9 +109,15 @@ public partial class MainWindow
                 _ => OpenChoiceDialog.Ask(this, paths),
             };
             if (choice == OpenChoice.Cancel) return;
-            if (choice == OpenChoice.Add) { AddPaths(open, paths); return; }
+            if (choice == OpenChoice.Add) { await AddPaths(open, paths); return; }
         }
-        var library = Library.Open(paths);
+        var (root, db) = Library.Prepare(paths);
+        // The slow part (listing every file under the folders) runs in the background.
+        var items = await ScanAsync(paths, (seen, cancel) => Library.Scan(paths, seen, cancel));
+        var library = items == null ? null : Library.Open(paths, root, db, items);
+        if (library == null && _scan == null && _library is { IsStreaming: false } cur)
+            FolderUnits.Load(cur.Root, cur.Db.Settings); // Prepare loaded the other folder's units: back to the open list's
+        if (items == null) return; // cancelled or failed (logged)
         if (library == null)
         {
             StatusText.Text = L.F("main.opening.No videos found in {}", "No videos found in {0}", (paths.Count == 1 ? paths[0] : $"{paths.Count} items"));
@@ -119,13 +129,16 @@ public partial class MainWindow
         // A file opened directly plays at once; a folder shows Insight first unless Preferences say otherwise.
         var play = choice == OpenChoice.New || Settings.Current.PlayOnOpen || !paths.Any(Directory.Exists) || _openAtFile != null;
         if (!play) Stop(); // the old video must not keep playing behind the new list
-        UseLibrary(library, library.Root, play);
+        _quietReopen = quiet;
+        try { UseLibrary(library, library.Root, play); } finally { _quietReopen = false; }
     }
 
     /// <summary>Add folders and files to the open list; what is playing keeps playing.</summary>
-    void AddPaths(Library library, IReadOnlyList<string> paths)
+    async Task AddPaths(Library library, IReadOnlyList<string> paths)
     {
-        var added = library.AddFiles(paths);
+        var files = await ScanAsync(paths, (seen, cancel) => Library.MediaFiles(paths, seen, cancel));
+        if (files == null || _library != library) return; // cancelled, failed, or another list was opened meanwhile
+        var added = library.AddFiles(paths, files);
         library.Opened.AddRange(paths);
         if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd(L.T("main.opening.Nothing new to add: those videos are already in", "Nothing new to add: those videos are already in the list")); return; }
         if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

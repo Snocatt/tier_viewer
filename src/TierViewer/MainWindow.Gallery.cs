@@ -84,11 +84,11 @@ public partial class MainWindow
     }
 
     /// <summary>Show the fetched gallery: in the open list (a saved one is remembered like any opened folder), else as a new list.</summary>
-    Task Finish(string dir, bool save)
+    async Task Finish(string dir, bool save)
     {
         if (_library is { IsStreaming: false } lib)
         {
-            if (save) AddPaths(lib, new[] { dir });
+            if (save) await AddPaths(lib, new[] { dir });
             else
             {
                 lib.AddFiles(new[] { dir }); // read only: not added to recent or last opened
@@ -97,9 +97,8 @@ public partial class MainWindow
             Playlist.Rebuild();
             if (lib.Items.FirstOrDefault(i => string.Equals(i.FullPath, dir, StringComparison.OrdinalIgnoreCase)) is { } item) Play(item);
         }
-        else OpenPaths(new[] { dir }, ask: false, OpenChoice.New);
+        else await OpenPathsAsync(new[] { dir }, ask: false, OpenChoice.New);
         if (!save) Osd(L.T("gallery.notSaved", "Reading without saving: the pages are removed when Tier Player closes"));
-        return Task.CompletedTask;
     }
 
     /// <summary>The number or address, the site a bare number means, and Read now / Save to library.</summary>

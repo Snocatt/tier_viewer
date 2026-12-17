@@ -208,17 +208,39 @@ public sealed partial class Library
 
     public static Library? Open(IReadOnlyList<string> paths)
     {
+        var (root, db) = Prepare(paths);
+        var items = Scan(paths, null, default);
+        return items.Count == 0 ? null : new Library(root, items, db) { Opened = paths.ToList() };
+    }
+
+    /// <summary>Opening in steps, so the slow part can run off the UI thread: <see cref="Prepare"/> (UI thread),
+    /// <see cref="Scan"/> (any thread), then <see cref="Open(IReadOnlyList{string}, string, TagDb, List{MediaItem})"/> (UI thread).</summary>
+    public static (string Root, TagDb Db) Prepare(IReadOnlyList<string> paths)
+    {
         var first = Path.GetFullPath(paths[0]);
         var start = Directory.Exists(first) ? first : Path.GetDirectoryName(first)!;
         var root = FindRoot(start);
         var db = TagDb.Load(root);
         FolderUnits.Load(root, db.Settings); // pictures one by one / merged folders change what the listing finds
-        var files = MediaFiles(paths);
-        if (files.Count == 0) return null;
-
-        var items = files.Select((f, i) => MediaItem.For(i + 1, Path.GetFullPath(f))).ToList();
-        return new Library(root, items, db) { Opened = paths.ToList() };
+        return (root, db);
     }
+
+    /// <summary>The items in these folders and files, with their file info read. <paramref name="seen"/> is called for
+    /// every file looked at (progress); <paramref name="cancel"/> stops it with OperationCanceledException.</summary>
+    public static List<MediaItem> Scan(IReadOnlyList<string> paths, Action? seen, CancellationToken cancel)
+    {
+        var items = MediaFiles(paths, seen, cancel).Select((f, i) =>
+        {
+            cancel.ThrowIfCancellationRequested();
+            var item = MediaItem.For(i + 1, Path.GetFullPath(f));
+            if (!item.IsVolume) item.Video = VideoRef.FromFile(item.FullPath, deep: false);
+            return item;
+        }).ToList();
+        return items;
+    }
+
+    public static Library? Open(IReadOnlyList<string> paths, string root, TagDb db, List<MediaItem> items) =>
+        items.Count == 0 ? null : new Library(root, items, db) { Opened = paths.ToList() };
 
     /// <summary>The folders and files this library was opened with (to open it again after a unit change).</summary>
     public List<string> Opened { get; private set; } = new();
@@ -233,15 +255,20 @@ public sealed partial class Library
 
     /// <summary>The media files and comic volumes (archives, folders of images) in these folders (recursive,
     /// natural order) and files.</summary>
-    static List<string> MediaFiles(IReadOnlyList<string> paths)
+    public static List<string> MediaFiles(IReadOnlyList<string> paths, Action? seen = null, CancellationToken cancel = default)
     {
         var files = new List<string>();
         foreach (var path in paths)
         {
             if (Directory.Exists(path))
-                files.AddRange(Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
-                    .Where(f => (IsMedia(f) || Volumes.IsArchive(f)) && !IsInHiddenFolder(f, path))
-                    .Concat(Volumes.FindFolders(path))
+                files.AddRange(Directory.EnumerateFiles(path, "*", Recursive)
+                    .Where(f =>
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        seen?.Invoke();
+                        return (IsMedia(f) || Volumes.IsArchive(f)) && !IsInHiddenFolder(f, path);
+                    })
+                    .Concat(Volumes.FindFolders(path, cancel, seen))
                     .OrderBy(f => MediaItem.NaturalKey(f), StringComparer.Ordinal));
             else if (File.Exists(path) && (IsMedia(path) || Volumes.IsArchive(path) || Volumes.IsImage(path))) // a lone picture: an item of its own
                 files.Add(path);
@@ -298,11 +325,12 @@ public sealed partial class Library
 
     /// <summary>Add the media in these folders and files to this open list; files already in it are skipped.
     /// Their ratings and tags are kept in this library's .tags.json. Returns the items added.</summary>
-    public List<MediaItem> AddFiles(IReadOnlyList<string> paths)
+    /// <param name="files">The listing of <paramref name="paths"/>, when it was already made (off the UI thread).</param>
+    public List<MediaItem> AddFiles(IReadOnlyList<string> paths, List<string>? files = null)
     {
         var have = Items.Where(i => !i.IsOnline).Select(i => i.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var added = new List<MediaItem>();
-        foreach (var f in MediaFiles(paths).Select(Path.GetFullPath))
+        foreach (var f in (files ?? MediaFiles(paths)).Select(Path.GetFullPath))
         {
             if (!have.Add(f)) continue;
             var item = MediaItem.For(Items.Count + 1, f);
@@ -320,6 +348,13 @@ public sealed partial class Library
     }
 
     public static bool IsMedia(string path) => Config.MediaExtensions.Contains(Path.GetExtension(path));
+
+    /// <summary>All sub-folders; ones Windows won't let us read (and system folders such as the Recycle Bin) are skipped
+    /// instead of stopping the whole listing.</summary>
+    static readonly EnumerationOptions Recursive = new()
+    {
+        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System,
+    };
 
     // Folders starting with "." are skipped, like the original script.
     static bool IsInHiddenFolder(string file, string root) =>
@@ -1078,7 +1113,7 @@ public sealed partial class Library
             Directory.CreateDirectory(Path.GetDirectoryName(m.From)!);
             if (m.Item.IsFolder) Directory.Move(m.To!, m.From); else File.Move(m.To!, m.From);
         }
-        catch (Exception) { return false; }
+        catch (Exception ex) { Crash.Log($"moving back {m.To} -> {m.From}", ex); return false; }
         if (!m.Item.IsFolder)
         {
             SidecarsBack(m.Sidecars);
@@ -1148,6 +1183,7 @@ public sealed partial class Library
         }
         catch (Exception ex)
         {
+            Crash.Log($"moving {m.From} -> {m.ToDir}", ex);
             error = ex.Message;
             return false;
         }
@@ -1164,7 +1200,7 @@ public sealed partial class Library
         {
             var dest = Path.Combine(dir, newStem + Path.GetFileName(s)[oldStem.Length..]);
             if (string.Equals(s, dest, StringComparison.OrdinalIgnoreCase) || File.Exists(dest)) continue;
-            try { File.Move(s, dest); moved.Add(new[] { s, dest }); } catch (Exception) { }
+            try { File.Move(s, dest); moved.Add(new[] { s, dest }); } catch (Exception ex) { Crash.Log($"moving subtitle {s} -> {dest}", ex); }
         }
         return moved;
     }
@@ -1172,7 +1208,7 @@ public sealed partial class Library
     static void SidecarsBack(IEnumerable<string[]> pairs)
     {
         foreach (var p in pairs.Reverse())
-            try { if (File.Exists(p[1]) && !File.Exists(p[0])) File.Move(p[1], p[0]); } catch (Exception) { }
+            try { if (File.Exists(p[1]) && !File.Exists(p[0])) File.Move(p[1], p[0]); } catch (Exception ex) { Crash.Log($"moving subtitle back {p[1]} -> {p[0]}", ex); }
     }
 
     static string UniqueDest(string dir, string name)

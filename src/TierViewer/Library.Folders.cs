@@ -268,7 +268,7 @@ public sealed partial class Library
             log.File ??= Path.Combine(LogDir, $"reorganize-{log.At:yyyyMMdd-HHmmss}.json");
             File.WriteAllText(log.File, JsonSerializer.Serialize(log, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
         }
-        catch (Exception) { /* the in-app undo still works */ }
+        catch (Exception ex) { Crash.Log("writing the reorganize log", ex); /* the in-app undo still works */ }
     }
 
     /// <summary>The newest run of this library that was not undone (from the logs on disk).</summary>
@@ -310,7 +310,7 @@ public sealed partial class Library
                 newDirs.Add(Path.GetDirectoryName(to)!);
                 restored++;
             }
-            catch (Exception) { failed++; continue; }
+            catch (Exception ex) { Crash.Log($"undo reorganize: moving {to} -> {from}", ex); failed++; continue; }
             if (!folder)
             {
                 SidecarsBack(log.Moves[i].Skip(2).Chunk(2).Where(p => p.Length == 2));

@@ -2120,5 +2120,13 @@
   "youtubesignin.Sign in to YouTube": "YouTube에 로그인",
   "youtubesignin.Signed in. A short name for this account:": "로그인했습니다. 이 계정의 짧은 이름:",
   "youtubesignin.The sign-in window needs the Microsoft Edge WebV": "로그인 창에는 Microsoft Edge WebView2 런타임(Windows 11에 포함)이 필요합니다:",
-  "youtubesignin.Your password goes to Google only. Tier Player k": "비밀번호는 Google에만 전달됩니다. Tier Player는 좋아요 표시한 동영상, 나중에 볼 동영상, 재생목록을 읽으려고 이 PC에 로그인을 보관합니다."
+  "youtubesignin.Your password goes to Google only. Tier Player k": "비밀번호는 Google에만 전달됩니다. Tier Player는 좋아요 표시한 동영상, 나중에 볼 동영상, 재생목록을 읽으려고 이 PC에 로그인을 보관합니다.",
+  "crash.message": "죄송합니다. Tier Player에 예상하지 못한 문제가 생겼습니다.",
+  "crash.saved": "자세한 내용은 여기에 저장했습니다:\n{0}\n버그를 알려 주실 때 이 파일을 함께 보내 주시면 고치는 데 도움이 됩니다.",
+  "crash.ask": "Tier Player를 계속 쓸까요? (예: 계속, 아니요: 닫기)",
+  "scan.count": "파일·폴더 {0:N0}개 확인함",
+  "scan.failed": "폴더를 읽지 못했습니다: {0}",
+  "scan.items": "{0}개 항목",
+  "scan.reading": "{0} 읽는 중…",
+  "scan.cancel": "취소"
 }

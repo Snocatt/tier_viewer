@@ -325,6 +325,13 @@ Done and verified in the app unless marked otherwise:
   `Merge` also drops a line seen 3 times in 15 s (alternating loops) and known made-up lines (`MadeUp`). The first use of a model
   downloads it (large-v3-turbo 1.6 GB): progress shows as "downloading the speech model, N%" (before, it looked stuck at 0%).
   large-v3-turbo works once downloaded, but made up more on moans than large-v2 Careful.
+  2026-12-17 (Sean: adult subtitles misheard, translation fine): Careful also passes `-hst 2`. A/B on a 6-min adult clip + 90 min of the
+  same video: invented stories gone, suspicious lines 55 -> 21; slower in long moan stretches. Tried and rejected: vocal separation
+  (`--ff_vocal_extract mdx_kim2`, mixed, ~9x slower), kotoba-whisper-v2.0-faster (best words but drops/merges lines; XXL segfaults until
+  config.json alignment_heads is set to [[1,0..19]] for its 2-layer decoder), anime-whisper CT2 (writes moans as long onomatopoeia,
+  needs --without_timestamps). Still wrong: 気持ちいい heard as 気持ち悪い. `Merge` also drops counting lines ("5、6、7…30") and joins a
+  line repeated right after itself (<2 s gap). `MadeUp` was double-encoded (mojibake) and never matched before this fix.
+  The subtitle window shows an "experimental for adult videos" note when adult sources are on.
   Delete AI subtitles (2026-12-16, Sean): list right-click "Delete AI subtitles (N)" when a file has .ja/.ko/.en.srt beside it
   (`SubtitleQueue.DeleteSubtitles`: files to the Recycle Bin, off the list, half-made work deleted). Making subtitles for videos that
   have them asks "Make them again?" (Yes = old files recycled first); the helper's unticked Skip does the same. Not clicked in testing.

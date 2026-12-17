@@ -35,9 +35,11 @@ public static class Whisper
     /// <summary>Lines Whisper makes up from silence, music or moans (learned from video endings): never real dialogue here.</summary>
     static readonly string[] MadeUp =
     {
-        "æ¬¡ã®å‹•ç”»ã§ãŠä¼šã„ã—ã¾ã—ã‚‡ã†", "ã”è¦–è´ã‚ã‚ŠãŒã¨ã†ã”ã–ã„ã¾ã—ãŸ", "ãƒãƒ£ãƒ³ãƒãƒ«ç™»éŒ²", "æœ€å¾Œã¾ã§ã”è¦–è´", "å­—å¹•è¦–è´ã‚ã‚ŠãŒã¨ã†ã”ã–ã„ã¾ã—ãŸ",
+        "次の動画でお会いしましょう", "ご視聴ありがとうございました", "チャンネル登録", "最後までご視聴", "字幕視聴ありがとうございました",
     };
     static bool IsMadeUp(string text) => MadeUp.Any(m => text.Contains(m));
+    /// <summary>Counting made up from rhythmic sound: "5、6、7、8、…、30" (six numbers in a row or more).</summary>
+    static readonly Regex Counting = new(@"(?:\d+\s*[、,，\s]\s*){5,}\d+");
 
     static TimeSpan Stamp(string s)
     {
@@ -120,9 +122,13 @@ public static class Whisper
             }) psi.ArgumentList.Add(a);
             // One by one (Careful): a lower speech threshold also hears whispers, breaths and short words, and not
             // feeding the last line back in stops one wrong line from turning into a loop. Compared on three real
-            // clips (2026-12-16): heard whole dialogue stretches that batched mode skipped, no "é¸æ‰‹æ¨©?" x40 loops.
+            // clips (2026-12-16): heard whole dialogue stretches that batched mode skipped, no "選手権?" x40 loops.
+            // -hst 2 (hallucination_silence_threshold): a line that looks made up is heard again, skipping the silence
+            // around it. A/B on an adult clip (2026-12-17): moans no longer became "休憩してください"/"お腹が痛い", invented
+            // stories (diet, love story) were gone; suspicious lines 55 -> 21 in 90 minutes. Slower in long moan stretches.
+            // Vocal separation (mdx_kim2), kotoba-whisper, anime-whisper and large-v3-turbo were all worse overall.
             if (run.Batch <= 1)
-                foreach (var a in new[] { "--condition_on_previous_text", "False", "--vad_threshold", "0.3" }) psi.ArgumentList.Add(a);
+                foreach (var a in new[] { "--condition_on_previous_text", "False", "--vad_threshold", "0.3", "-hst", "2" }) psi.ArgumentList.Add(a);
             if (run.Batch > 1) { psi.ArgumentList.Add("--batched"); psi.ArgumentList.Add("--batch_size"); psi.ArgumentList.Add(run.Batch.ToString()); }
             psi.Environment["PYTHONIOENCODING"] = "utf-8";
             psi.Environment["PYTHONUNBUFFERED"] = "1";
@@ -202,9 +208,15 @@ public static class Whisper
             // Whisper sometimes gets stuck and repeats one line dozens of times: keep three in a row at most.
             c.Text = SubtitleTranslator.Tidy(c.Text);
             if (heard.Count >= 3 && heard[^1].Text == c.Text && heard[^2].Text == c.Text && heard[^3].Text == c.Text) continue;
-            // ...also when it takes turns with another line ("é¸æ‰‹æ¨©?" "æˆ¦ã†?" "é¸æ‰‹æ¨©?" ...): at most 3 times in 15 seconds.
+            // ...also when it takes turns with another line ("選手権?" "戦う?" "選手権?" ...): at most 3 times in 15 seconds.
             if (heard.Skip(Math.Max(0, heard.Count - 10)).Count(h => h.Text == c.Text && c.Start - h.Start < TimeSpan.FromSeconds(15)) >= 3) continue;
-            if (IsMadeUp(c.Text)) continue;
+            if (IsMadeUp(c.Text) || Counting.IsMatch(c.Text)) continue;
+            // The same line again right after itself is one line said (or heard) twice: show it once, longer.
+            if (heard.Count > 0 && heard[^1].Text == c.Text && c.Start - heard[^1].End < TimeSpan.FromSeconds(2))
+            {
+                if (c.End > heard[^1].End) heard[^1].End = c.End;
+                continue;
+            }
             heard.Add(c);
         }
     }

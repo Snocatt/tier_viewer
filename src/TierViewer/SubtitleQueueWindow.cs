@@ -93,6 +93,13 @@ public sealed class SubtitleQueueWindow : Window
         top.Children.Add(Heading("Speed"));
         (Settings.Current.WhisperBatch > 1 ? _fast : _careful).IsChecked = true;
         foreach (var r in new[] { _fast, _careful }) { r.GroupName = "speed"; Dress(r); top.Children.Add(r); }
+        // Tested 2026-12-17: dialogue is fine, moans/whispers under music are often misheard (no model did better yet).
+        if (Settings.Current.ShowAdultSources)
+            top.Children.Add(new TextBlock
+            {
+                Foreground = _muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+                Text = L.T("subs.adultNote", "Experimental for adult videos: dialogue is heard well, but moans and whispers are often misheard as words. Careful mode mishears less."),
+            });
         Dress(_sounds);
         _sounds.IsChecked = Settings.Current.SubtitleSkipSounds;
         _sounds.Margin = new Thickness(0, 6, 0, 0);

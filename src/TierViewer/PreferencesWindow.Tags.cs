@@ -17,6 +17,11 @@ public sealed partial class PreferencesWindow
         Content = L.T("prefs.adultSources", "Show sources for adult content (18+) in tag search"),
         IsChecked = Settings.Current.ShowAdultSources,
     };
+    readonly CheckBox _galleryOpen = new()
+    {
+        Content = L.T("prefs.galleryOpen", "Open galleries by number or address (hitomi.la, nhentai, E-Hentai)"),
+        IsChecked = Settings.Current.GalleryOpen,
+    };
 
     static readonly int[] QualityChoices = { 0, 2160, 1440, 1080, 720, 480, 360 };
     readonly ComboBox _quality = Choice(160, QualityChoices.Select(MainWindow.QualityLabel),
@@ -38,6 +43,15 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Section("Tag search"));
         page.Children.Add(Ui.Spaced(_adultSources));
         page.Children.Add(Ui.Note(L.T("prefs.adultSourcesNote", "Anime and manga (AniList, MangaDex) need no key. Comic doujinshi (E-Hentai, also found by a hitomi.la or nhentai number in the name) and the adult video sources below are listed only with this on. Only titles and tags are read, never pages.")));
+        // Adult feature: hidden until adult sources are on, off by default.
+        var gallery = new StackPanel { Margin = new Thickness(20, 0, 0, 0) };
+        gallery.Children.Add(Ui.Spaced(_galleryOpen));
+        gallery.Children.Add(Ui.Note(L.T("prefs.galleryOpenNote", "Adds File › Open a gallery by number or address. Pages are fetched by gallery-dl, a free helper downloaded on first use (about 15 MB). Read now keeps them only until the app closes; Save to library puts the gallery folder in the open library. Other sites are refused.")));
+        void ShowGallery() => gallery.Visibility = _adultSources.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _adultSources.Checked += (_, _) => ShowGallery();
+        _adultSources.Unchecked += (_, _) => ShowGallery();
+        ShowGallery();
+        page.Children.Add(gallery);
         page.Children.Add(Ui.Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
             "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
         page.Children.Add(Ui.Row("TMDB API key", _tmdbKey));
@@ -91,6 +105,7 @@ public sealed partial class PreferencesWindow
         s.Rule34ApiKey = _r34Key.Text.Trim();
         s.StashDbKey = _stashKey.Text.Trim();
         s.AdultSources = _adultSources.IsChecked == true;
+        s.GalleryOpen = _galleryOpen.IsChecked == true;
     }
 
     void SaveStreaming(Settings s)

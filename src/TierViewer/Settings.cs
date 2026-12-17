@@ -128,6 +128,12 @@ public sealed class Settings
     /// the app before these were hidden (they had them), off for new installs.</summary>
     public bool? AdultSources { get; set; }
     [System.Text.Json.Serialization.JsonIgnore] public bool ShowAdultSources => AdultSources ?? Existing;
+    /// <summary>Adult feature, off by default: File › "Open a gallery by number or address…" fetches a gallery with the optional
+    /// gallery-dl helper (hitomi.la, nhentai, E-Hentai only). Shown only while <see cref="ShowAdultSources"/> is on.</summary>
+    public bool GalleryOpen { get; set; }
+    /// <summary>The site a bare gallery number means (hitomi.la, nhentai).</summary>
+    public string GallerySite { get; set; } = "hitomi.la";
+    [System.Text.Json.Serialization.JsonIgnore] public bool ShowGalleryOpen => GalleryOpen && ShowAdultSources;
     /// <summary>YouTube accounts for the Streaming library (Firefox profiles or cookies.txt files).</summary>
     public List<StreamingAccount> StreamingAccounts { get; set; } = new();
     /// <summary>Show Download for every site, not only free-licensed videos (off by default: the user's call and responsibility).</summary>

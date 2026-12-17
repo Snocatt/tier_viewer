@@ -71,6 +71,7 @@ public partial class MainWindow
         }
         else StartMpv();
         _loaded = true;
+        Task.Run(Gallery.ClearTemp); // pages read without saving last time
         _uiTimer.Start();
 
         Modes.ClearJumpList();
@@ -187,6 +188,7 @@ public partial class MainWindow
 
     void OnClosed(object? sender, EventArgs e)
     {
+        Gallery.ClearTemp();
         _durationScan?.Cancel();
         _fingerprintScan?.Cancel();
         EndReading();

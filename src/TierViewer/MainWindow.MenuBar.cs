@@ -17,7 +17,7 @@ public partial class MainWindow
     /// </summary>
     static readonly (string Header, bool Flow, string[] Items)[] MenuLayout =
     {
-        ("_File", false, new[] { "openfiles", "openfolder", "@recent", "openurl=Open address…", "paste=Open the address on the clipboard", "-",
+        ("_File", false, new[] { "openfiles", "openfolder", "@recent", "openurl=Open address…", "paste=Open the address on the clipboard", "@gallery", "-",
             "#STREAMING", "streaming", "streaming:list", "streaming:local", "accounts", "-", "prefs", "exit" }),
         ("_Edit", false, new[] { "undo", "redo", "history", "-", "search", "selectall=Select all in the list", "-",
             "remove=Remove from the list", "trash=Move to the Recycle Bin" }),
@@ -139,6 +139,9 @@ public partial class MainWindow
     {
         switch (part)
         {
+            case "gallery":
+                if (Settings.Current.ShowGalleryOpen) items.Add(Item(L.T("menu.gallery", "Open a gallery by number or address…"), OpenGallery));
+                return;
             case "recent":
                 var recent = new MenuItem { Header = L.T("menu.Open recent", "Open recent") };
                 AddRecentItems(recent.Items);

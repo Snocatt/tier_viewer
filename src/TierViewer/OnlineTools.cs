@@ -21,7 +21,7 @@ public static class OnlineTools
     public static readonly string UserDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Id, "tools");
 
-    static string TargetDir()
+    internal static string TargetDir()
     {
         var dir = AppContext.BaseDirectory;
         try
@@ -101,7 +101,7 @@ public static class OnlineTools
         finally { try { Directory.Delete(tmp, true); } catch { } }
     }
 
-    static async Task Fetch(HttpClient http, string url, string file, Action<double> progress, CancellationToken ct)
+    internal static async Task Fetch(HttpClient http, string url, string file, Action<double> progress, CancellationToken ct)
     {
         using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();

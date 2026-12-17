@@ -109,7 +109,7 @@ public sealed class FolderTagsWindow : Window
                 IsChecked = _ticks.TryGetValue(f.Tag, out var t) ? t : !ignored, Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2),
                 Content = new TextBlock
                 {
-                    Text = L.F("foldertags.#{} {} file{}", "#{0}   {1} file{2}", f.Tag, f.Files.Count, (f.Files.Count == 1 ? "" : "s")) + (f.Exists ? L.T("foldertags.(tag exists)", "   (tag exists)") : ignored ? L.T("foldertags.(you said don't ask)", "   (you said don't ask)") : ""),
+                    Text = L.F("foldertags.#{} {} file{}", "#{0}   {1} file{2}", f.Tag, f.Files.Count, (f.Files.Count == 1 ? "" : "s")) + (f.Category != null ? "   · " + f.Category : "") + (f.Exists ? L.T("foldertags.(tag exists)", "   (tag exists)") : ignored ? L.T("foldertags.(you said don't ask)", "   (you said don't ask)") : ""),
                 },
                 ToolTip = string.Join("\n", f.Files.Take(15).Select(i => i.Name)) + (f.Files.Count > 15 ? L.F("foldertags.… and {} more", "\n… and {0} more", f.Files.Count - 15) : ""),
             };

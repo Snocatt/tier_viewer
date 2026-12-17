@@ -784,7 +784,23 @@ public sealed partial class Library
     }
 
     /// <summary>A folder name that could become a tag, with the files that would get it.</summary>
-    public sealed record FolderTag(string Tag, List<MediaItem> Files, bool Exists);
+    public sealed record FolderTag(string Tag, List<MediaItem> Files, bool Exists, string? Category = null);
+
+    /// <summary>
+    /// The tags one folder name gives. A plain name is one tag. A name in the comic form
+    /// "(Event) [Circle (Artist)] Title (Original) [Language]" gives its circle, artist, event, series and language
+    /// as separate tags (no brackets). Any other name with brackets gives nothing: the whole name is never a tag.
+    /// </summary>
+    static IEnumerable<(string Tag, string? Category)> FolderNameTags(string name)
+    {
+        if (name.IndexOfAny(new[] { '[', ']', '(', ')', '{', '}' }) < 0)
+        {
+            if (CleanTag(name) is { Length: > 0 } t) yield return (t, null);
+            yield break;
+        }
+        foreach (var f in ComicTags.FromName(name + ".x")) // .x: FromName drops an extension, and a folder name may contain dots
+            if (CleanTag(f.Tag) is { Length: > 0 } t) yield return (t, f.Category);
+    }
 
     /// <summary>
     /// Folder names below the root (tier folders and the hold folder left out) as tags, with the files that
@@ -793,24 +809,24 @@ public sealed partial class Library
     public List<FolderTag> FolderTagCandidates(bool deepestOnly)
     {
         var known = TagCounts().Select(c => TagDb.AsciiLower(c.Tag)).ToHashSet();
-        var map = new Dictionary<string, (string Tag, List<MediaItem> Files)>(StringComparer.Ordinal);
+        var map = new Dictionary<string, (string Tag, string? Category, List<MediaItem> Files)>(StringComparer.Ordinal);
         foreach (var item in Items.Where(i => IsUnder(i.FullPath, Root)))
         {
             var rel = RelativeFolder(item);
             if (rel == "") continue;
             var parts = rel.Split(Path.DirectorySeparatorChar)
                 .Where(p => Config.StarsOf(p) == null && !string.Equals(p, Settings.Current.HoldFolder, StringComparison.OrdinalIgnoreCase))
-                .Select(CleanTag).Where(t => t != "").ToList();
+                .Where(p => p.Trim() != "").ToList();
             if (deepestOnly && parts.Count > 1) parts = parts.TakeLast(1).ToList();
-            foreach (var tag in parts)
+            foreach (var (tag, cat) in parts.SelectMany(FolderNameTags))
             {
                 var k = TagDb.AsciiLower(tag);
-                if (!map.TryGetValue(k, out var e)) map[k] = e = (tag, new List<MediaItem>());
+                if (!map.TryGetValue(k, out var e)) map[k] = e = (tag, cat, new List<MediaItem>());
                 if (!item.Tags.Any(t => TagDb.AsciiLower(t) == k) && !e.Files.Contains(item)) e.Files.Add(item);
             }
         }
         return map.Where(kv => kv.Value.Files.Count > 0)
-            .Select(kv => new FolderTag(kv.Value.Tag, kv.Value.Files, known.Contains(kv.Key)))
+            .Select(kv => new FolderTag(kv.Value.Tag, kv.Value.Files, known.Contains(kv.Key), kv.Value.Category))
             .OrderBy(f => f.Exists).ThenBy(f => f.Tag, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -828,6 +844,7 @@ public sealed partial class Library
                 var e = Db.GetOrCreate(item.Key);
                 if (e.TagIndex(f.Tag) >= 0) continue;
                 e.Tags.Add(f.Tag);
+                if (f.Category != null && TagStyle.CategoryOf(f.Tag) == null) TagStyle.SetCategory(f.Tag, f.Category);
                 e.Tags.Sort(StringComparer.Ordinal);
                 Db.Set(item.Key, e);
                 added++;

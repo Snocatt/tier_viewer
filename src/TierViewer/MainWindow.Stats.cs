@@ -47,6 +47,17 @@ public partial class MainWindow
         _lastTickPos = -1;
     }
 
+    void ShowCoverBoard()
+    {
+        if (_library == null) { Osd(L.T("osd.openFolderFirst", "Open a folder first")); return; }
+        if (_mpv != null && !_paused && _current != null) try { _mpv.SetString("pause", "yes"); } catch { }
+        MediaItem? open = null;
+        new CoverBoardWindow(_library, item => open = item) { Owner = this }.ShowDialog();
+        Playlist.Rebuild();
+        UpdateInfo();
+        if (open != null) Play(open);
+    }
+
     void ExportImage()
     {
         if (_library == null) { Osd("Open a folder first"); return; }

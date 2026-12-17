@@ -46,7 +46,7 @@ public partial class MainWindow
             "view:select=Select tool", "view:copy=Copy the page", "view:savepage=Save the page as a file…", "view:cover=Use the page as the cover",
             "view:explorer=Show in Explorer", "view:openwith=Open with…", "view:info=Image information" }),
         ("_Rate", true, new[] { "@rate", "rate:up", "rate:down", "rate:clear", "-", "#RATE IN A ROW",
-            "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "exportimage", "tiernames" }),
+            "unrated=Unrated only (rating moves on)", "skim=Quick skim", "-", "tierhistory", "-", "coverboard", "exportimage", "tiernames" }),
         ("_Tag", true, new[] { "addtag=Add tag…", "tagpick=Quick tag (most used)", "tagsearch=Tag search (online)…", "-",
             "#FILL IN MANY FILES", "tagnames", "tagspread", "import=Folder names to tags…", "comictags=Tags from comic names and info files…", "-",
             "#KEEP TAGS TIDY", "tagmanager", "tagcleanup", "tagai" }),

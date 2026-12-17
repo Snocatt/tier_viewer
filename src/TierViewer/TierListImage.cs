@@ -73,9 +73,30 @@ public static class TierListImage
         File.Move(tmp, path, overwrite: true);
     }
 
+    /// <summary>Save an element already on screen (all of it, also the part scrolled away) as a PNG, on a background.</summary>
+    public static void SaveElement(FrameworkElement element, string path, Brush background)
+    {
+        int w = (int)Math.Ceiling(element.ActualWidth), h = (int)Math.Ceiling(element.ActualHeight);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(background, null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, w, h));
+        }
+        var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        var tmp = path + ".tmp";
+        using (var fs = File.Create(tmp)) png.Save(fs);
+        File.Move(tmp, path, overwrite: true);
+    }
+
     static FrameworkElement Tile(MediaItem item, Dictionary<string, BitmapSource?> cache, Brush text)
     {
-        if (!cache.TryGetValue(item.FullPath, out var thumb)) cache[item.FullPath] = thumb = Thumbnail(item.FullPath, TileW * 2);
+        // Comic volumes show their cover page (the spec's "tier list picture with covers").
+        if (!cache.TryGetValue(item.FullPath, out var thumb))
+            cache[item.FullPath] = thumb = item.IsVolume ? VolumeThumbs.Cover(item, TileW * 2) : Thumbnail(item.FullPath, TileW * 2);
         var face = new Border
         {
             Width = TileW, Height = TileH, Background = Brushes.Black, ClipToBounds = true,

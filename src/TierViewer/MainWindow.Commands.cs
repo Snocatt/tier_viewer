@@ -185,6 +185,7 @@ public partial class MainWindow
         Cmd("panel", "Playlist panel on / off", Groups.View, Ks(), w => w.TogglePanel(), w => w.PlaylistToggle.IsChecked == true),
         Cmd("detach", "Playlist in its own window on / off", Groups.View, Ks(), w => w.ToggleDetached(), w => w._playlistWindow != null),
         Cmd("exportimage", "Export tier list image…", Groups.Rate, Ks(), w => w.ExportImage()),
+        Cmd("coverboard", "Cover tier board…", Groups.Rate, Ks(), w => w.ShowCoverBoard()),
         Cmd("tiernames", "Tier in file names…", Groups.Rate, Ks(), w => w.RenameTier()),
         Cmd("tagnames", "Suggest tags from file names…", Groups.Tag, Ks(), w => w.ShowTagSuggest(TagSuggestWindow.Mode.FileNames)),
         Cmd("tagspread", "Spread names within folders…", Groups.Tag, Ks(), w => w.ShowTagSuggest(TagSuggestWindow.Mode.Spread)),

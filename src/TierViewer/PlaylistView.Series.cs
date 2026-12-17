@@ -147,6 +147,7 @@ public partial class PlaylistView
             menu.Items.Add(remove);
         }
         menu.Items.Add(new Separator());
+        if (ArtistSearch.Menu(lib.SeriesTags(s).Concat(s.AllVolumes.SelectMany(v => v.Tags))) is { } artist) menu.Items.Add(artist);
         menu.Items.Add(Menus.Item(L.T("series.explorer", "Open the series folder"), () =>
             System.Diagnostics.Process.Start("explorer.exe", "\"" + s.Dir + "\"")));
         menu.Items.Add(Menus.Item(L.T("series.history", "Series tier history"), () =>

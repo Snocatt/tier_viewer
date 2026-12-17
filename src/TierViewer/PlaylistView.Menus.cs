@@ -63,6 +63,7 @@ public partial class PlaylistView
                 remove.Items.Add(MenuItem(many ? $"{tag}   ({items.Count(i => HasTag(i, tag))})" : tag, () => Run("untag:" + tag), Glyph.Tag));
             menu.Items.Add(remove);
         }
+        if (!many && ArtistSearch.Menu(item.Tags) is { } artist) menu.Items.Add(artist);
         menu.Items.Add(new Separator());
 
         if (items.Any(i => !i.IsOnline))

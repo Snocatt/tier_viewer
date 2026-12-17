@@ -26,6 +26,7 @@ public sealed class TagSearchWindow : Window
     readonly string _sceneQuery;
     readonly AniListProvider _anime = new(manga: false);
     readonly AniListProvider _manga = new(manga: true);
+    readonly JikanProvider _mal = new();
     readonly EHentaiProvider _eh = new();
     readonly MangaDexProvider _mdex = new();
     readonly string _animeQuery;
@@ -42,7 +43,7 @@ public sealed class TagSearchWindow : Window
 
     string DefaultFor(ITagProvider p) =>
         p == _tmdb ? _parsed.Title : p == _r18 ? _parsed.Code ?? _parsed.Title : p == _r34 ? _r34Query : p == _r34v ? _r34vQuery
-        : p == _stash ? _sceneQuery : p == _online ? _onlineQuery : p == _anime ? _animeQuery : p == _eh ? _ehQuery : _comicTitle;
+        : p == _stash ? _sceneQuery : p == _online ? _onlineQuery : p == _anime || p == _mal ? _animeQuery : p == _eh ? _ehQuery : _comicTitle;
 
     static readonly string[] GapCategories = { "Artist", "Circle", "Series", "Language" };
 
@@ -98,7 +99,7 @@ public sealed class TagSearchWindow : Window
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
         bool adult = Settings.Current.ShowAdultSources;
-        _anime.Adult = _manga.Adult = _mdex.Adult = adult;
+        _anime.Adult = _manga.Adult = _mdex.Adult = _mal.Adult = adult;
         _r34.Width = width;
         _r34.Height = height;
         _r34Query = Rule34Provider.QueryFor(item.Name, artistHints);
@@ -142,13 +143,14 @@ public sealed class TagSearchWindow : Window
             _sources.Add(new("auto", auto,
                 q => VideoRef.FromUrl(q) != null ? new ITagProvider[] { _online }
                     : adult && q.StartsWith("md5:", StringComparison.OrdinalIgnoreCase) ? new ITagProvider[] { _r34 }
-                    : anime ? new ITagProvider[] { _anime, _tmdb }
+                    : anime ? new ITagProvider[] { _anime, _mal, _tmdb }
                     : adult && ParsedName.FindCode(q) != null ? new ITagProvider[] { _r18, _tmdb }
                     : new ITagProvider[] { _tmdb },
                 () => _online.Known != null ? _onlineQuery : adult && _r34Query.StartsWith("md5:") ? _r34Query
                     : anime ? _animeQuery : adult && _parsed.Code != null ? _parsed.Code : _parsed.Title));
             _sources.Add(new("tmdb", _tmdb.Name, _ => new ITagProvider[] { _tmdb }, () => _parsed.Title));
             _sources.Add(new("anilist", _anime.Name, _ => new ITagProvider[] { _anime }, () => _animeQuery));
+            _sources.Add(new("mal", _mal.Name, _ => new ITagProvider[] { _mal }, () => _animeQuery));
             if (adult)
             {
                 _sources.Add(new("r18", _r18.Name, _ => new ITagProvider[] { _r18 }, () => _parsed.Code ?? _parsed.Title));
@@ -165,7 +167,7 @@ public sealed class TagSearchWindow : Window
             : Settings.Current.TagSearchKey is { Length: > 0 } k ? k
             : new[] { "auto", "tmdb", "r18", "r34", "r34v", "stash", "online" }[Math.Clamp(Settings.Current.TagSearchPick, 0, 6)];
         // An anime release name also starts on Auto (AniList), whatever was picked for other files.
-        if (!_comic && AniListProvider.LooksLikeAnime(item.Name) && saved != "anilist") saved = "auto";
+        if (!_comic && AniListProvider.LooksLikeAnime(item.Name) && saved is not ("anilist" or "mal")) saved = "auto";
         _source.SelectedIndex = _online.Known != null && !_comic ? 0 : Math.Max(0, _sources.FindIndex(s => s.Key == saved));
         _query.Text = Current.Query();
 
@@ -275,6 +277,7 @@ public sealed class TagSearchWindow : Window
         var src = Current;
         var order = src.Order(query);
         var notes = new List<string>();
+        List<LookupCandidate>? held = null;
         for (int i = 0; i < order.Length; i++)
         {
             var p = order[i];
@@ -285,12 +288,22 @@ public sealed class TagSearchWindow : Window
             if (p == _r34 && order[0] == _r34v && !Rule34VideoProvider.Blocked) continue;
             if (q == "") { notes.Add($"{p.Name}: no title to search."); continue; }
             if (p.Unavailable is { } why) { notes.Add(why); continue; }
-            Status($"Searching {p.Name} for \"{q}\"…");
+            if (held == null || p == _mal) Status($"Searching {p.Name} for \"{q}\"…");
             try
             {
-                var found = await p.SearchAsync(q, cts.Token);
+                // MyAnimeList failed after AniList: show AniList's list instead of asking the next site.
+                var found = held != null && p != _mal ? new List<LookupCandidate>() : await p.SearchAsync(q, cts.Token);
                 if (cts.IsCancellationRequested) return;
+                if (held != null)
+                {
+                    // MyAnimeList after AniList found no exact match: an exact MAL hit leads, else AniList's list stays first.
+                    found = p != _mal ? held
+                        : found.Count > 0 && found[0].Exact ? found.Concat(held).ToList() : held.Concat(found).ToList();
+                    held = null;
+                }
                 if (found.Count == 0) { notes.Add($"{p.Name}: nothing found for \"{q}\"."); continue; }
+                // AniList lacks many adult OVAs: a non-exact AniList answer also asks MyAnimeList before showing.
+                if (p == _anime && !found[0].Exact && i + 1 < order.Length && order[i + 1] == _mal) { held = found; continue; }
                 foreach (var c in found) _hits.Items.Add(c);
                 Status($"{p.Name}: {found.Count} found. ↑/↓ pick, Tab to the tags, Ctrl+Enter adds them." +
                        (notes.Count > 0 ? "  (" + string.Join(" ", notes) + ")" : ""));

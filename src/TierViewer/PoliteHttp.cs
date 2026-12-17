@@ -58,6 +58,12 @@ static class PoliteHttp
             if (jsonBody != null) req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
             HttpResponseMessage res;
             try { res = await Http.Client.SendAsync(req, ct); }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException)
+            {
+                // Unreachable (down, timed out): don't make every later search wait out the timeout again.
+                h.RestUntil = DateTime.UtcNow + TimeSpan.FromMinutes(2);
+                throw;
+            }
             finally { h.Next = DateTime.UtcNow + TimeSpan.FromSeconds(spacingSeconds); }
             using (res)
             {

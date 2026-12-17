@@ -601,6 +601,12 @@ Done and verified in the app unless marked otherwise:
   unless adult sources are on. **Adult sources** (`Settings.AdultSources`, Preferences › Tags "Show sources for adult content (18+)";
   null = on for existing installs, off for new): hides E-Hentai, R18.dev, Rule34, Rule34video, StashDB. Sources are keyed now
   (`TagSearchKey`, `ComicSearchKey`; old `TagSearchPick` number read once). AniDB skipped (client registration + strict limits).
+  **MyAnimeList via Jikan** (2026-12-17, `JikanProvider` in ComicLookup.cs, source key "mal", no key, 1.1 s spacing): anime for
+  videos, mainly adult OVAs AniList lacks (rating "Rx" only with adult sources on, else `sfw=true`). Series = MAL title, genres +
+  explicit genres + themes → Genre, demographics (unticked), studios, type → Format (unticked); synonyms count for the exact check.
+  Auto on an anime name: AniList → if no exact hit, MAL too (an exact MAL hit leads, else AniList's list first) → TMDB. Rule34
+  stays a separate source for detailed tags. PoliteHttp: an unreachable host (connect error/timeout) rests 2 min. Not tested live:
+  api.jikan.moe timed out everywhere on 2026-12-17.
   Tested in the app on a test library: doujin name → E-Hentai exact (only the missing character tag added), "nhentai 500000" → E-Hentai
   exact, "Yotsuba to!\Yotsuba to! v01" → AniList manga exact, "[SubsPlease] Sousou no Frieren - 05" → AniList anime exact. Not tested
   in the app: MangaDex hits, hitomi numbers (API checked with curl), adult sources off, Danbooru/SauceNAO for single pictures (not built).

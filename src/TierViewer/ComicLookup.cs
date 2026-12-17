@@ -369,6 +369,61 @@ public sealed class AniListProvider : ITagProvider
         Regex.IsMatch(Path.GetFileNameWithoutExtension(fileName), @"^\s*\[[^\]]+\]\s*[^\[]+?\s-\s*\d{1,4}(?:v\d)?\b");
 }
 
+/// <summary>MyAnimeList through Jikan (free, no key; 3 requests a second, 60 a minute → 1.1 s spacing): anime for videos.
+/// Covers adult OVAs that AniList lacks; those (rating "Rx") only when adult sources are shown.</summary>
+public sealed class JikanProvider : ITagProvider
+{
+    public string Name => L.T("lookup.mal", "Anime (MyAnimeList)");
+    public string? Unavailable => null;
+    public bool Adult { get; set; }
+
+    public async Task<List<LookupCandidate>> SearchAsync(string query, CancellationToken ct)
+    {
+        var url = "https://api.jikan.moe/v4/anime?limit=10&q=" + Uri.EscapeDataString(query) + (Adult ? "" : "&sfw=true");
+        var text = await PoliteHttp.Text(url, ct, 1.1);
+        var list = new List<LookupCandidate>();
+        if (text == null) return list;
+        using var doc = JsonDocument.Parse(text);
+        var seen = new HashSet<string>();
+        foreach (var m in doc.RootElement.Arr("data"))
+        {
+            var id = m.TryGetProperty("mal_id", out var mid) ? mid.GetRawText() : "";
+            if (!seen.Add(id)) continue; // Jikan can repeat an entry across its result pages
+            var rating = m.Str("rating");
+            if (!Adult && rating.StartsWith("Rx")) continue;
+            var main = m.Str("title");
+            var titles = new[] { main, m.Str("title_english"), m.Str("title_japanese") }.Where(s => s != "").Distinct().ToList();
+            var tags = new List<TagSuggestion>();
+            TagText.Add(tags, main != "" ? main : titles.FirstOrDefault() ?? "", "Series");
+            foreach (var g in m.Arr("genres").Concat(m.Arr("explicit_genres")).Concat(m.Arr("themes")))
+                TagText.Add(tags, g.Str("name"), "Genre", lower: true);
+            foreach (var g in m.Arr("demographics")) TagText.Add(tags, g.Str("name"), "Genre", lower: true, on: false);
+            foreach (var s in m.Arr("studios")) TagText.Add(tags, s.Str("name"), "Studio");
+            var type = m.Str("type");
+            if (type != "") TagText.Add(tags, type, "Format", lower: true, on: false);
+            int? year = m.TryGetProperty("year", out var y) && y.ValueKind == JsonValueKind.Number ? y.GetInt32()
+                : m.Obj("aired").Obj("prop").Obj("from").TryGetProperty("year", out var fy) && fy.ValueKind == JsonValueKind.Number ? fy.GetInt32() : null;
+            var count = m.TryGetProperty("episodes", out var n) && n.ValueKind == JsonValueKind.Number
+                ? L.F("lookup.episodes", "{0} episodes", n.GetInt32()) : "";
+            // Synonyms count for the exact check but stay out of the subtitle.
+            var synonyms = m.Arr("title_synonyms").Select(s => s.GetString() ?? "").Where(s => s != "");
+            list.Add(new LookupCandidate
+            {
+                Provider = this, Id = id, Title = titles.FirstOrDefault() ?? "?", Kind = "anime", Tags = tags,
+                Subtitle = string.Join(" · ", new[] { type, year?.ToString() ?? "", count, rating.StartsWith("Rx") ? "18+" : "",
+                    titles.Skip(1).FirstOrDefault() ?? "" }.Where(s => s != "")),
+                Exact = false,
+            });
+            _alt.AddOrUpdate(list[^1], synonyms.Concat(titles).ToArray());
+        }
+        return AniListProvider.MarkExact(list, ComicRefs.Norm(query), c => _alt.TryGetValue(c, out var a) ? a : new[] { c.Title });
+    }
+
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<LookupCandidate, string[]> _alt = new();
+
+    public Task<List<TagSuggestion>> TagsAsync(LookupCandidate c, CancellationToken ct) => Task.FromResult(c.Tags ?? new());
+}
+
 /// <summary>MangaDex (public API, no key): title, authors and genre tags only. Pages and chapters are never read.</summary>
 public sealed class MangaDexProvider : ITagProvider
 {

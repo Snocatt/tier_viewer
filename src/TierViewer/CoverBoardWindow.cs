@@ -21,7 +21,7 @@ public sealed class CoverBoardWindow : Window
         public SeriesNode? Series;
         public required MediaItem Cover;
         public string Name => Series?.Name ?? Path.GetFileNameWithoutExtension(Item!.Name);
-        public int? Stars => Series?.ListStars ?? Item!.Stars;
+        public int? Stars => Series != null ? Series.ListStars : Item!.Stars;
         public string Id => Series?.Id ?? Item!.FullPath;
     }
 

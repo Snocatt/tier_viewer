@@ -621,6 +621,28 @@ Done and verified in the app unless marked otherwise:
   View › Comic reader moved there. Right-click menu got Rotate and zoom / View submenus and the file items. Tested in the app: menu
   dismissal, no click turn, selection copy (full-res crop checked), zoom to it, cover part saved, info, Esc, menu swap back.
   Not checked: the cropped cover drawn in the list/Insight, save dialogs, open with, trash page.
+- **Slices 13-14 + two extras (2026-12-17, branch claude/project-thread-kaeey1, commits 54517d3, 2a1ec81, f682705, 63d2fcc + fix; installed)**:
+  - Comic Arena (`ComicArena.cs`, `TournamentWindow`): the tournament setup has "Entrants" when the library has comics: Videos / Comic
+    volumes / Comic series (top series with 2+ volumes) / Favourite pages. Videos and comics never mix. A series or page enters as a stand-in
+    `MediaItem` whose Fingerprint is "series:key" / "<volume id>#p<n>", so Wins/Elo/Hall of Fame need nothing new; tier buttons go through
+    `RateEntry` (series → `RateSeries`, page → its volume). Sides show pictures (`VolumeThumbs.DecodePage`, not cached) instead of mpv:
+    ← / → again or ↓ = next picture (volume: cover, favourite pages, 20/40/60/80 %; series: each volume's cover); no auto switch.
+    Page arena keeps no record (`record: false`). `Pool` now also finds folder volumes (it used File.Exists only).
+  - Cover tier board (`CoverBoardWindow`, Rate › Cover tier board…, command `coverboard`): a row per tier + Unrated, covers (comics) or shell
+    thumbnails (videos), Comics/Videos/All switch, series collapse as in the list; click selects, 1-9/0 rate, arrows, Enter/double-click
+    opens, drag a cover to another row (OLE drag, needs real mouse moves), "Save as picture…" (`TierListImage.SaveElement`). The old tier
+    list picture now uses comic covers too. Memory-only covers in Privacy mode (VolumeThumbs rule).
+  - Find the artist online (`ArtistSearch.cs`): volume and series right-click, for Artist/Circle tags (or "artist:" prefix); opens the site's
+    own search (AniList staff, MyAnimeList people, pixiv tags, X users; E-Hentai, nhentai, hitomi.la, Danbooru only with adult sources on).
+    Search URL formats not checked live.
+  - Open a gallery by number or address (`Gallery.cs`, `MainWindow.Gallery.cs`; adult feature): `Settings.GalleryOpen` (off by default,
+    Preferences › Tags, shown only while adult sources are on) adds File › "Open a gallery by number or address…". Only hitomi.la, nhentai
+    (bare numbers: `GallerySite`) and E-Hentai /g/id/token addresses; anything else is refused. gallery-dl.exe (mikf GitHub latest release)
+    is offered for download on first use (beside the exe or `%LOCALAPPDATA%\TierPlayer\tools`), runs with `--directory <dir>
+    --write-info-json --no-part`, progress/stop on the activity chip. Read now → `%TEMP%\TierPlayer\galleries` (added to the open list
+    without recent/last-opened; cleared at start and close); Save to library → library root (or a picked folder), renamed to
+    "<info.json title> [site id]". Tested: board (rate, drag, series cover), series arena + result record, artist menu, gallery option
+    show/hide and the other-site refusal. Not tested: volume/page arenas on screen, gallery-dl download and a real gallery fetch.
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

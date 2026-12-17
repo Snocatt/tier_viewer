@@ -55,7 +55,7 @@ public partial class MainWindow
         ("E_njoy", true, new[] { "home=Insight home", "-", "#ARENA", "tournament=Tournament…", "tournament:tags=Tag vs tag…", "-",
             "#TROPHY ROOM", "trophy=Hall of Fame…", "trophy:tags=Tags of the week / month…", "trophy:moves=Promotions and demotions…", "-",
             "#NUMBERS", "stats", "dashboard=Dashboard…" }),
-        ("_Help", false, new[] { "finder", "shortcuts", "guide", "about" }),
+        ("_Help", false, new[] { "finder", "shortcuts", "tour", "guide", "about" }),
     };
 
     /// <summary>Right-click on the video (fullscreen and Show in Explorer are added before the last two entries).</summary>

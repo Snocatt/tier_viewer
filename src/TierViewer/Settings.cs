@@ -194,6 +194,10 @@ public sealed class Settings
     public bool TitleShowsName { get; set; } = true;
     /// <summary>The one-time note about Privacy and personal mode has been shown.</summary>
     public bool ModesExplained { get; set; }
+    /// <summary>"Remember" chosen at the first run (or in Preferences): every start is personal mode.</summary>
+    public bool AlwaysPersonal { get; set; }
+    /// <summary>The first-run welcome (remember question, guide offer) has been shown.</summary>
+    public bool Welcomed { get; set; }
 
     /// <summary>True when settings.json existed at start (an existing user, not a first install).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Existing { get; private set; }

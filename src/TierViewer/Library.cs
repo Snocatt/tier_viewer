@@ -20,6 +20,8 @@ public sealed partial class Library
     public event Action? Changed;
     /// <summary>A short message for the on-screen display.</summary>
     public event Action<string>? Message;
+    /// <summary>The user rated ("rate") or tagged ("tag") an item: the first-run guide listens.</summary>
+    public event Action<string>? Did;
 
     readonly List<Move> _pending = new();
     readonly List<object> _undo = new();
@@ -685,6 +687,7 @@ public sealed partial class Library
         Say(note);
         ProcessPending();
         RaiseChanged();
+        if (tier != null) Did?.Invoke("rate");
     }
 
     public void ToggleTag(MediaItem item, string tag)
@@ -708,6 +711,7 @@ public sealed partial class Library
         Refresh(item);
         Say((i >= 0 ? L.T("library.Tag removed:", "Tag removed: ") : L.T("library.Tag added:", "Tag added: ")) + tag);
         RaiseChanged();
+        if (i < 0) Did?.Invoke("tag");
     }
 
     /// <summary>Add free tags (comma separated).</summary>
@@ -746,6 +750,7 @@ public sealed partial class Library
         Refresh(item);
         Say(added.Count > 0 ? L.T("library.Tag added:", "Tag added: ") + string.Join(", ", added) : L.T("library.Already tagged", "Already tagged"));
         RaiseChanged();
+        if (added.Count > 0) Did?.Invoke("tag");
     }
 
     static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

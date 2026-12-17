@@ -16,7 +16,11 @@ public static class AppInfo
     public static string ExePath => Environment.ProcessPath!;
 
     /// <summary>%APPDATA%\TierPlayer: settings, library.json, moments.</summary>
+    // Debug builds take TIERP_DATA_DIR instead, so a first run can be tested without touching real settings.
     public static readonly string DataDir =
+#if DEBUG
+        Environment.GetEnvironmentVariable("TIERP_DATA_DIR") is { Length: > 0 } testDir ? testDir :
+#endif
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Id);
 
     /// <summary>The first run after the rename copies %APPDATA%\TierViewer into the new folder.

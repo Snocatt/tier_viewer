@@ -124,6 +124,7 @@ public partial class MainWindow
         _stopped = true;
         _readItem = item;
         if (_library != null) _library.Playing = item; // moves of an open volume wait until it closes
+        TourSaw("read");
         UpdateMenuBar();
         int generation = ++_readGeneration;
         CloseRateCard();
@@ -502,6 +503,7 @@ public partial class MainWindow
     void TurnPage(int delta)
     {
         if (!ReaderOpen || (_pages.Count > 0 && !_viewReady)) return;
+        TourSaw("page");
         if (_pages.Count == 0) { Step(delta); return; }
         int target;
         if (Strip)
@@ -532,6 +534,7 @@ public partial class MainWindow
     void ScreenStep(int dir, double share = 0.9)
     {
         if (!ReaderOpen || _reader == null || (_pages.Count > 0 && !_viewReady)) return;
+        TourSaw("page");
         if (_pages.Count > 0 && _reader.CanScroll(dir)) { _readDir = dir; _reader.ScrollBy(dir, share); return; }
         if (Strip) { if (dir > 0) AfterLastPage(); else if (_page == 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; } return; }
         // Turning back by screens shows the end of the previous page.
@@ -600,6 +603,7 @@ public partial class MainWindow
     /// <summary>A view setting changed: remember it for the volume, its series and as the default, and lay out again.</summary>
     void ViewChanged(Action<ReaderPrefs> set)
     {
+        TourSaw("view");
         set(_volumeView);
         if (_readItem != null)
         {

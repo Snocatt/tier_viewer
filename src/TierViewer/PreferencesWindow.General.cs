@@ -8,7 +8,9 @@ namespace TierViewer;
 public sealed partial class PreferencesWindow
 {
     readonly CheckBox _reopen = new() { Content = L.T("preferences.general.Open the last folder when Tier Player starts", "Open the last folder when Tier Player starts"), IsChecked = Settings.Current.ReopenLast };
-    readonly CheckBox _keepRecent = new() { Content = L.T("preferences.general.Keep a list of recently opened folders and files", "Keep a list of recently opened folders and files"), IsChecked = Settings.Current.KeepRecent };
+    readonly CheckBox _alwaysPersonal = new() { Content = L.T("prefs.alwaysPersonal", "Always remember: every start is personal mode"), IsChecked = Settings.Current.AlwaysPersonal,
+        ToolTip = L.T("prefs.alwaysPersonalTip", "The choice from the first start. On: no personal shortcut or trusted folder is needed.") };
+    readonly CheckBox _keepRecent =new() { Content = L.T("preferences.general.Keep a list of recently opened folders and files", "Keep a list of recently opened folders and files"), IsChecked = Settings.Current.KeepRecent };
     readonly CheckBox _titleName = new() { Content = L.T("preferences.general.Show the playing file's name in the window title", "Show the playing file's name in the window title and taskbar"), IsChecked = Settings.Current.TitleShowsName };
     readonly CheckBox _explorerMenu = new() { Content = L.F("preferences.general.Right-click menu in Explorer: '{}' > Play, Add t", "Right-click menu in Explorer: \"{0}\" > Play, Add to current playlist, Make AI subtitles", AppInfo.Name), IsChecked = Settings.Current.ExplorerMenu };
     readonly ListBox _trusted = new();
@@ -36,6 +38,7 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Section(L.T("preferences.general.Privacy and personal mode", "Privacy and personal mode")));
         page.Children.Add(Ui.Note(L.F("preferences.general.Started from the desktop, the Start menu or Win+", "Started from the desktop, the Start menu or Win+R, {0} is in Privacy mode: nothing is reopened, remembered or shown that you didn't open this time. Personal mode starts from a personal shortcut, or when you open something inside a trusted folder. B (boss key) pauses, mutes and hides the player in either mode.", AppInfo.Name), top: 4));
         page.Children.Add(new TextBlock { Text = L.T("preferences.general.This session:", "This session: ") + Modes.Name, Margin = new Thickness(0, 2, 0, 6), FontWeight = FontWeights.SemiBold });
+        page.Children.Add(Ui.Spaced(_alwaysPersonal));
         var shortcut = Ui.Btn(L.T("preferences.general.Make a personal shortcut…", "Make a personal shortcut…"), () => _error.Text = Modes.AskShortcut(this) ?? "",
             L.T("preferences.general.A shortcut that always starts in personal mode.", "A shortcut that always starts in personal mode. You choose where it goes and what it's called."));
         shortcut.HorizontalAlignment = HorizontalAlignment.Left;
@@ -163,6 +166,8 @@ public sealed partial class PreferencesWindow
         s.SeekStepLong = seekLong;
         s.SeekStepHuge = seekHuge;
         s.SkimSeconds = skim;
+        s.AlwaysPersonal = _alwaysPersonal.IsChecked == true;
+        if (s.AlwaysPersonal) Modes.SetPrivate(false);
         s.Resume = _resume.IsChecked == true;
         if (!s.Resume) s.Positions.Clear();
         s.ReopenLast = _reopen.IsChecked == true;

@@ -124,6 +124,15 @@ the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-b
   Windows moves it back on screen if a monitor is gone), Volume, Mute, ShowRemaining, Playlist (width, visible,
   detached, view, sort, folded groups, column widths, hidden columns), PlaylistWindow, WindowSizes (other windows,
   via `WindowPlacement.RememberSize(this, name)`), ReopenLast + LastOpened (Preferences option). See `MainWindow.State.cs`.
+- **First run** (2026-12-17, `Welcome.cs`, `MainWindow.Tour.cs`): a new install (no settings.json) shows one window: "Remember" /
+  "Don't remember" (must pick one; 1/2 or ←/→ keys) and "Show me around (1 minute)" / "Skip the guide". Remember sets
+  `Settings.AlwaysPersonal` (every launch is personal mode, `Modes.Decide`) and `Resume`; Don't remember = Privacy mode as before.
+  Both set `Welcomed` and `ModesExplained`. Existing installs never see it. Preferences › General has the "Always remember" box.
+  The guide is a popup bubble at the bottom of the video area (hidden while the window is inactive) whose steps advance only
+  when the user does the thing: open a folder → videos: play, rate (`Library.Did` "rate"), tag (`Did` "tag"), Tab finder;
+  comics-only folder: open a book, turn a page (`TurnPage`/`ScreenStep`), change the view (`ViewChanged`), rate, Tab finder.
+  Hooks call `TourSaw(...)`. Help › Guided tour (command `tour`) runs it again. Debug builds read `TIERP_DATA_DIR` to test a
+  first run without touching real settings (`AppInfo.DataDir`).
 - **Privacy and personal mode** (`Modes.cs`, 2026-12-15): decided once per launch in `App.OnStartup` (`Modes.Decide`). A plain launch is Privacy:
   `ReopenLast`, `KeepRecent`, `Resume`, `InsightThumbnails` (+ preview) and `TitleShowsName` count as off (`Modes.ReopenLast` etc.; stored
   values untouched), `LastOpened`/`Recent` are not written, open dialogs don't add to Windows recent items. Personal mode = `--personal`

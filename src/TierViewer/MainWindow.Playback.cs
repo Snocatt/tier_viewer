@@ -69,6 +69,7 @@ public partial class MainWindow
         double? start = Modes.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
         _library.Playing = item;
+        TourSaw("play");
         ResetSkim();
         DrawMoments();
         _timePos = 0;

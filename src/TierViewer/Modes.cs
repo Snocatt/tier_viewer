@@ -18,8 +18,11 @@ public static class Modes
     public static void Decide(IEnumerable<string> args)
     {
         var list = args.ToList();
-        Private = !(list.Contains(PersonalSwitch, StringComparer.OrdinalIgnoreCase) || list.Where(a => !IsSwitch(a)).Any(IsTrusted));
+        Private = !(Settings.Current.AlwaysPersonal || list.Contains(PersonalSwitch, StringComparer.OrdinalIgnoreCase) || list.Where(a => !IsSwitch(a)).Any(IsTrusted));
     }
+
+    /// <summary>The first-run choice applies to this run at once.</summary>
+    public static void SetPrivate(bool value) => Private = value;
 
     /// <summary>A switch such as --personal or the Explorer menu's --play / --add, not a path.</summary>
     public static bool IsSwitch(string arg) => arg.StartsWith("--", StringComparison.Ordinal);

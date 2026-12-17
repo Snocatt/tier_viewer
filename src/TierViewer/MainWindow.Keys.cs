@@ -75,12 +75,14 @@ public partial class MainWindow
         _uiTimer.Start();
 
         Modes.ClearJumpList();
+        bool tour = Welcome.Due && Welcome.Show(this);
         if (!Settings.Current.ModesExplained) Modes.Explain(this, () => OpenPreferences("General"));
         if (CentralDb.Recovered is { } recovered)
             Dispatcher.BeginInvoke(() => MessageBox.Show(this, recovered, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning),
                 System.Windows.Threading.DispatcherPriority.Background);
         if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
         else ReopenLast();
+        if (tour) StartTour();
         RestoreDetached();
     }
 

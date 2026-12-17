@@ -67,6 +67,7 @@ public partial class MainWindow
     /// <summary>Find a command (Tab, Ctrl+P, F1): search, run, and change keys; changes apply at once.</summary>
     void ShowShortcuts()
     {
+        TourSaw("finder");
         new ShortcutsWindow(() => { ApplyHotkeys(); UpdateBadges(); }, id => RunCommand(id)) { Owner = this }.ShowDialog();
     }
 

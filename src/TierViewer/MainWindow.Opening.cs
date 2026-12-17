@@ -160,12 +160,14 @@ public partial class MainWindow
             _library.Flush();
             _library.Message -= Osd;
             _library.Changed -= OnLibraryChanged;
+            _library.Did -= TourSaw;
         }
         if (library.IsStreaming) _streaming = library;
         else _local = library;
         _library = library;
         _library.Message += Osd;
         _library.Changed += OnLibraryChanged;
+        _library.Did += TourSaw;
         PlaylistView.HoldDir = HoldDir;
         _current = null;
         UpdateInfo();
@@ -186,6 +188,7 @@ public partial class MainWindow
         LoadDurations(_library);
         LoadFingerprints(_library);
         OfferFolderTags(_library);
+        TourSaw("open");
     }
 
     void OnLibraryChanged()

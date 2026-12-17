@@ -194,6 +194,7 @@ public partial class MainWindow
         Cmd("tagai", "Sort tags into categories with AI…", Groups.Tag, Ks(), w => w.ShowTagAi()),
         Cmd("duplicates", "Find duplicates…", Groups.Organize, Ks(), w => w.ShowDuplicates()),
         Cmd("stats", "Statistics…", Groups.Enjoy, Ks(), w => w.ShowStats()),
+        Cmd("tour", "Guided tour (1 minute)", Groups.Help, Ks(), w => w.StartTour()),
         Cmd("guide", "User guide", Groups.Help, Ks(), w => w.OpenGuide()),
         Cmd("about", "About Tier Player", Groups.Help, Ks(), w => new AboutWindow { Owner = w }.ShowDialog()),
     };

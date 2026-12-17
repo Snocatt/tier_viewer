@@ -140,9 +140,9 @@ static class TagText
 public sealed class TmdbProvider : ITagProvider
 {
     const string Base = "https://api.themoviedb.org/3/";
-    public string Name => "Movies & TV (TMDB)";
+    public string Name => L.T("taglookup.Movies & TV (TMDB)", "Movies & TV (TMDB)");
     static string Key => Settings.Current.TmdbKey?.Trim() ?? "";
-    public string? Unavailable => Key == "" ? "Add a free TMDB API key in Preferences → Tag search (themoviedb.org/settings/api)." : null;
+    public string? Unavailable => Key == "" ? L.T("taglookup.Add a free TMDB API key in Preferences → Tag sea", "Add a free TMDB API key in Preferences → Tag search (themoviedb.org/settings/api).") : null;
     public int? Year { get; set; }
     public bool TvHint { get; set; }
 
@@ -254,7 +254,7 @@ public sealed class R18DevProvider : ITagProvider
 public sealed class Rule34Provider : ITagProvider
 {
     const string Base = "https://api.rule34.xxx/index.php?page=dapi&q=index&json=1";
-    public string Name => "Rule34 videos (rule34.xxx)";
+    public string Name => L.T("taglookup.Rule34 videos (rule34.xxx)", "Rule34 videos (rule34.xxx)");
     // The site shows the credentials as "&api_key=…&user_id=…"; that whole line may be pasted into either box.
     static string Both => (Settings.Current.Rule34UserId ?? "") + "&" + (Settings.Current.Rule34ApiKey ?? "");
     static string Pick(string name, string? plain) =>
@@ -262,8 +262,8 @@ public sealed class Rule34Provider : ITagProvider
     static string User => Pick("user_id", Settings.Current.Rule34UserId);
     static string Key => Pick("api_key", Settings.Current.Rule34ApiKey);
     public string? Unavailable =>
-        User == "" || Key == "" ? "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search."
-        : !User.All(char.IsAsciiDigit) ? $"The Rule34 user id is a number (shown as user_id= next to the API key), not the login name \"{User}\"."
+        User == "" || Key == "" ? L.T("taglookup.Rule34 needs a free rule34.xxx account: add its", "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search.")
+        : !User.All(char.IsAsciiDigit) ? L.F("taglookup.The Rule34 user id is a number (shown as user_id", "The Rule34 user id is a number (shown as user_id= next to the API key), not the login name \"{0}\".", User)
         : null;
     /// <summary>The playing video's size, to rank exact matches first.</summary>
     public int Width { get; set; }
@@ -375,7 +375,7 @@ public sealed class Rule34Provider : ITagProvider
             {
                 Provider = this, Id = Int(p, "id").ToString(), Kind = "r34", Exact = tagQuery.StartsWith("md5:", StringComparison.OrdinalIgnoreCase),
                 Title = $"#{Int(p, "id")}  " + string.Join(" ", tags.Where(t => t.Checked).Select(t => t.Name).DefaultIfEmpty(p.Str("tags")).Take(5)),
-                Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", sameSize ? "same size" : "",
+                Subtitle = string.Join(" · ", new[] { w > 0 ? $"{w}×{h}" : "", sameSize ? L.T("taglookup.same size", "same size") : "",
                     $"score {Int(p, "score")}", ext.TrimStart('.') }.Where(s => s != "")),
                 Tags = tags,
             }, rank));
@@ -413,7 +413,7 @@ public sealed class Rule34Provider : ITagProvider
 public sealed class Rule34VideoProvider : ITagProvider
 {
     const string Site = "https://rule34video.com/";
-    public string Name => "Rule34video (title + length)";
+    public string Name => L.T("taglookup.Rule34video (title + length)", "Rule34video (title + length)");
     public string? Unavailable => null;
     /// <summary>The playing file's length, to rank hits of the same length first.</summary>
     public TimeSpan? Length { get; set; }
@@ -444,7 +444,7 @@ public sealed class Rule34VideoProvider : ITagProvider
     public static bool Blocked => DateTime.UtcNow < blockedUntil;
 
     static string BlockedMessage() =>
-        $"the site is refusing lookups for a while (too many in a short time); try again after {blockedUntil.ToLocalTime():HH:mm}";
+        L.F("taglookup.the site is refusing lookups for a while (too ma", "the site is refusing lookups for a while (too many in a short time); try again after {0:HH:mm}", blockedUntil.ToLocalTime());
 
     static async Task<string> Get(string url, CancellationToken ct)
     {
@@ -510,7 +510,7 @@ public sealed class Rule34VideoProvider : ITagProvider
                 hits[id] = (new LookupCandidate
                 {
                     Provider = this, Id = m.Groups["url"].Value, Kind = "r34v", Title = title, Exact = exact,
-                    Subtitle = string.Join(" · ", new[] { m.Groups["time"].Value, sameTitle ? "same title" : "", sameLength ? "same length" : "" }.Where(s => s != "")),
+                    Subtitle = string.Join(" · ", new[] { m.Groups["time"].Value, sameTitle ? L.T("taglookup.same title", "same title") : "", sameLength ? L.T("taglookup.same length", "same length") : "" }.Where(s => s != "")),
                 }, rank);
             }
             if (hits.Count - before < 24) break; // last page
@@ -607,9 +607,9 @@ static class SceneTags
 public sealed class StashDbProvider : ITagProvider
 {
     const string Url = "https://stashdb.org/graphql";
-    public string Name => "Western scenes (StashDB)";
+    public string Name => L.T("taglookup.Western scenes (StashDB)", "Western scenes (StashDB)");
     static string Key => Settings.Current.StashDbKey?.Trim() ?? "";
-    public string? Unavailable => Key == "" ? "StashDB needs a free account: stashdb.org → your profile → API key, then Preferences → Tag search." : null;
+    public string? Unavailable => Key == "" ? L.T("taglookup.StashDB needs a free account: stashdb.org → your", "StashDB needs a free account: stashdb.org → your profile → API key, then Preferences → Tag search.") : null;
     public string FilePath { get; set; } = "";
     public TimeSpan? Length { get; set; }
 
@@ -627,7 +627,7 @@ public sealed class StashDbProvider : ITagProvider
         {
             var msg = errors[0].Str("message");
             doc.Dispose();
-            throw new InvalidOperationException(msg == "not authorized" ? "the API key was refused" : msg);
+            throw new InvalidOperationException(msg == "not authorized" ? L.T("taglookup.the API key was refused", "the API key was refused") : msg);
         }
         return doc;
     }
@@ -641,7 +641,7 @@ public sealed class StashDbProvider : ITagProvider
         {
             Provider = this, Id = s.Str("id"), Kind = "stash", Exact = exact, Title = s.Str("title"),
             Subtitle = string.Join(" · ", new[] { studio.Str("name"), SceneTags.Year(s.Str("release_date")), SceneTags.Length(secs),
-                exact ? "same file" : sameLength ? "same length" : "" }.Where(x => x != "")),
+                exact ? L.T("taglookup.same file", "same file") : sameLength ? L.T("taglookup.same length", "same length") : "" }.Where(x => x != "")),
             Tags = SceneTags.Build(s.Arr("performers").Select(p => p.Obj("performer").Str("name")), studio.Str("name"),
                 studio.Obj("parent").Str("name"), s.Arr("tags").Select(t => t.Str("name"))),
         };
@@ -664,7 +664,7 @@ public sealed class StashDbProvider : ITagProvider
             var found = (doc?.RootElement.Obj("data").Obj("searchScenes").Arr("scenes") ?? Enumerable.Empty<JsonElement>())
                 .Select(s => Candidate(s, exact: false)).Where(c => list.All(x => x.Id != c.Id)).ToList();
             // Same length first, then the site's order.
-            list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith("same length") ? 0 : 1));
+            list.AddRange(found.OrderBy(c => c.Subtitle.EndsWith(L.T("taglookup.same length", "same length")) ? 0 : 1));
         }
         return list;
     }

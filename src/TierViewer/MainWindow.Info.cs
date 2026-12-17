@@ -40,7 +40,7 @@ public partial class MainWindow
             var more = new Button
             {
                 Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 4),
-                Padding = new Thickness(8, 3, 8, 3), ToolTip = "Show all tags",
+                Padding = new Thickness(8, 3, 8, 3), ToolTip = L.T("main.info.Show all tags", "Show all tags"),
             };
             more.Click += (_, _) => { _tagsExpanded = true; UpdateTagChips(); };
             TagWrap.Children.Insert(TagWrap.Children.IndexOf(TagInputHost), more);
@@ -65,9 +65,9 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock
         {
             Text = count.ToString(), Foreground = (Brush)FindResource("MutedBrush"), FontSize = 11, Margin = new Thickness(6, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center, ToolTip = "Files with this tag",
+            VerticalAlignment = VerticalAlignment.Center, ToolTip = L.T("main.info.Files with this tag", "Files with this tag"),
         });
-        var remove = new Button { Style = (Style)FindResource("FlatButton"), Content = "✕", Tag = tag, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Remove this tag" };
+        var remove = new Button { Style = (Style)FindResource("FlatButton"), Content = "✕", Tag = tag, Margin = new Thickness(6, 0, 0, 0), ToolTip = L.T("main.info.Remove this tag", "Remove this tag") };
         remove.Click += RemoveTag_Click;
         panel.Children.Add(remove);
         var category = TagStyle.CategoryOf(tag);
@@ -133,11 +133,11 @@ public partial class MainWindow
         // Everything else on hover.
         var lines = new List<string>
         {
-            $"Played {plays} times" + (u?.Seconds is > 0 and var s ? $", {WatchedText(s)} watched" : ""),
-            $"Favourite moments: {moments}",
-            w + l > 0 ? $"Tournaments: {w} wins, {l} losses ({100.0 * w / (w + l):0}%), Elo {u!.Rating:0}" : "Tournaments: none yet",
-            u is { Opens: > 0 } o ? $"Opened {o.Opens} times: skipped {o.Skips}, watched to the end {o.FinishRate:0}%" : "Not opened yet",
-            u?.LastPlayed is { } last ? $"Last played {Ago(last)} ({last:g})" : "Never played before",
+            L.F("main.info.Played {} times", "Played {0} times", plays) + (u?.Seconds is > 0 and var s ? L.F("main.info., {} watched", ", {0} watched", WatchedText(s)) : ""),
+            L.F("main.info.Favourite moments: {}", "Favourite moments: {0}", moments),
+            w + l > 0 ? L.F("main.info.Tournaments: {} wins, {} losses ({}%), Elo {}", "Tournaments: {0} wins, {1} losses ({2:0}%), Elo {3:0}", w, l, 100.0 * w / (w + l), u!.Rating) : L.T("main.info.Tournaments: none yet", "Tournaments: none yet"),
+            u is { Opens: > 0 } o ? L.F("main.info.Opened {} times: skipped {}, watched to the end", "Opened {0} times: skipped {1}, watched to the end {2:0}%", o.Opens, o.Skips, o.FinishRate) : L.T("main.info.Not opened yet", "Not opened yet"),
+            u?.LastPlayed is { } last ? L.F("main.info.Last played {} ({})", "Last played {0} ({1:g})", Ago(last), last) : L.T("main.info.Never played before", "Never played before"),
         };
         if (MediaText.Text != "") lines.Add(MediaText.Text);
         FileStats.ToolTip = string.Join("\n", lines);
@@ -154,11 +154,11 @@ public partial class MainWindow
     static string Ago(DateTime when)
     {
         var d = DateTime.Now - when;
-        if (d.TotalMinutes < 1) return "just now";
-        if (d.TotalHours < 1) return $"{(int)d.TotalMinutes} min ago";
-        if (d.TotalDays < 1) return $"{(int)d.TotalHours} h ago";
+        if (d.TotalMinutes < 1) return L.T("main.info.just now", "just now");
+        if (d.TotalHours < 1) return L.F("main.info.{} min ago", "{0} min ago", (int)d.TotalMinutes);
+        if (d.TotalDays < 1) return L.F("main.info.{} h ago", "{0} h ago", (int)d.TotalHours);
         if (d.TotalDays < 2) return "yesterday";
-        if (d.TotalDays < 60) return $"{(int)d.TotalDays} days ago";
+        if (d.TotalDays < 60) return L.F("main.info.{} days ago", "{0} days ago", (int)d.TotalDays);
         return when.ToString("d");
     }
 
@@ -215,7 +215,7 @@ public partial class MainWindow
     /// <summary>e or "Tag search": look the playing file up online and add the ticked tags with their categories.</summary>
     void OpenTagSearch()
     {
-        if (_library == null || _current is not { } item) { Osd("Play a file first"); return; }
+        if (_library == null || _current is not { } item) { Osd(L.T("main.info.Play a file first", "Play a file first")); return; }
         if (item.IsVolume) { ComicTagSearch(item); return; }
         int.TryParse(_mpv?.GetString("width"), out var w);
         int.TryParse(_mpv?.GetString("height"), out var h);
@@ -233,7 +233,7 @@ public partial class MainWindow
             if (win?.DialogResult == true) added++;
             if (win?.StopBatch == true) break;
         }
-        Osd($"Tag search: tags added to {added} of {done} files");
+        Osd(L.F("main.info.Tag search: tags added to {} of {} files", "Tag search: tags added to {0} of {1} files", added, done));
     }
 
     /// <summary>Opens the tag search for one file and adds what was picked; returns the closed window (null if none opened).</summary>
@@ -262,7 +262,7 @@ public partial class MainWindow
 
     void ShowTagManager()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.info.Open a folder first", "Open a folder first")); return; }
         new TagManagerWindow(_library) { Owner = this }.ShowDialog();
         UpdateInfo();
         Playlist.Rebuild();
@@ -270,7 +270,7 @@ public partial class MainWindow
 
     void ShowTagCleanup()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.info.Open a folder first", "Open a folder first")); return; }
         new TagCleanupWindow(_library) { Owner = this }.ShowDialog();
         UpdateInfo();
         Playlist.Rebuild();
@@ -278,7 +278,7 @@ public partial class MainWindow
 
     void ShowTagAi()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.info.Open a folder first", "Open a folder first")); return; }
         new TagAiWindow(_library) { Owner = this }.ShowDialog();
         UpdateInfo();
         Playlist.Rebuild();
@@ -286,7 +286,7 @@ public partial class MainWindow
 
     void ShowTagSuggest(TagSuggestWindow.Mode mode)
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.info.Open a folder first", "Open a folder first")); return; }
         new TagSuggestWindow(_library, mode) { Owner = this }.ShowDialog();
         UpdateInfo();
         Playlist.Rebuild();

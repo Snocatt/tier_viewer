@@ -35,7 +35,7 @@ public partial class MainWindow
     void AddMoment()
     {
         if (ReaderOpen && !_homeVisible) { ToggleFavouritePage(); return; }
-        if (_mpv == null || _current is not { } item) { Osd("Play something first"); return; }
+        if (_mpv == null || _current is not { } item) { Osd(L.T("main.moments.Play something first", "Play something first")); return; }
         var t = Math.Round(_timePos, 2);
         var list = CentralDb.Current.MomentsOf(item).ToList();
         // c again near a mark (within 2 s) takes it off.
@@ -47,7 +47,7 @@ public partial class MainWindow
         list.Add(t);
         CentralDb.Current.SetMoments(item, list);
         CentralDb.Current.SaveIfChanged();
-        Osd($"♥ Favourite moment {FormatTime(t, _duration)}  ({list.Count} in this file)");
+        Osd(L.F("main.moments.♥ Favourite moment {} ({} in this file)", "♥ Favourite moment {0}  ({1} in this file)", FormatTime(t, _duration), list.Count));
         DrawMoments();
 
         // A small picture for the hover preview (videos only).
@@ -92,9 +92,9 @@ public partial class MainWindow
         if (ReaderOpen && !_homeVisible) { RemoveNearestFavourite(); return; }
         if (_current is not { } item) return;
         var list = CentralDb.Current.MomentsOf(item).ToList();
-        if (list.Count == 0) { Osd("No favourite moments in this file"); return; }
+        if (list.Count == 0) { Osd(L.T("main.moments.No favourite moments in this file", "No favourite moments in this file")); return; }
         var nearest = list.OrderBy(m => Math.Abs(m - _timePos)).First();
-        if (Math.Abs(nearest - _timePos) > 10) { Osd("No favourite moment within 10 seconds"); return; }
+        if (Math.Abs(nearest - _timePos) > 10) { Osd(L.T("main.moments.No favourite moment within 10 seconds", "No favourite moment within 10 seconds")); return; }
         RemoveMoment(item, nearest);
     }
 
@@ -104,7 +104,7 @@ public partial class MainWindow
         CentralDb.Current.SetMoments(item, list);
         CentralDb.Current.SaveIfChanged();
         try { File.Delete(MomentFile(item, t)); } catch { }
-        Osd($"Favourite moment removed ({list.Count} left)");
+        Osd(L.F("main.moments.Favourite moment removed ({} left)", "Favourite moment removed ({0} left)", list.Count));
         _momentPopup.IsOpen = false;
         DrawMoments();
     }
@@ -115,7 +115,7 @@ public partial class MainWindow
     {
         MomentLayer.Children.Clear();
         int count = _current is { } now ? CentralDb.Current.MomentsOf(now).Count : 0;
-        MomentButton.ToolTip = WithKey("Mark a favourite moment", "moment") + (count > 0 ? $". This file has {count}" : "");
+        MomentButton.ToolTip = WithKey("Mark a favourite moment", "moment") + (count > 0 ? L.F("main.moments.. This file has {}", ". This file has {0}", count) : "");
         UpdateFileStats();
         double width = SeekSlider.ActualWidth - 2 * ThumbInset;
         double mid = SeekSlider.ActualHeight / 2;
@@ -173,7 +173,7 @@ public partial class MainWindow
             }
             catch { }
         }
-        _momentTime.Text = "♥ " + FormatTime(t, _duration) + "   (click: jump · right-click: remove)";
+        _momentTime.Text = "♥ " + FormatTime(t, _duration) + L.T("main.moments.(click: jump · right-click: remove)", "   (click: jump · right-click: remove)");
         _momentPopup.PlacementTarget = mark;
         _momentPopup.HorizontalOffset = -(_momentImage.Visibility == Visibility.Visible ? 88 : 60);
         _momentPopup.VerticalOffset = -6;

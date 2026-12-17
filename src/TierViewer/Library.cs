@@ -393,7 +393,7 @@ public sealed partial class Library
     /// <summary>Folder of the item relative to the root ("" for the root itself).</summary>
     public string RelativeFolder(MediaItem item)
     {
-        if (item.Online is { } rec) return rec.Playlist != "" ? rec.Playlist : item.Video!.SiteName + " (added by address)";
+        if (item.Online is { } rec) return rec.Playlist != "" ? rec.Playlist : item.Video!.SiteName + L.T("library.(added by address)", " (added by address)");
         var dir = Path.GetDirectoryName(item.FullPath)!;
         if (!IsUnder(item.FullPath, Root)) return dir;
         var rel = Path.GetRelativePath(Root, dir);
@@ -439,9 +439,9 @@ public sealed partial class Library
             _pending.RemoveAll(m => m.Item == item);
             parts.Add((item, rec, new()));
         }
-        _undo.Add(new OnlineUndo(parts, $"Removed the list {list.Title}") { List = list });
+        _undo.Add(new OnlineUndo(parts, L.F("library.Removed the list {}", "Removed the list {0}", list.Title)) { List = list });
         Save();
-        Say($"Removed the list {list.Title} ({parts.Count} videos; u undoes)");
+        Say(L.F("library.Removed the list {} ({} videos; u undoes)", "Removed the list {0} ({1} videos; u undoes)", list.Title, parts.Count));
         RaiseChanged();
     }
 
@@ -487,7 +487,7 @@ public sealed partial class Library
                     _undo.Add(new GroupUndo(parts, what));
                 }
                 if (_batchSave) { _batchSave = false; Save(); }
-                if (parts.Count > 0) Say($"{what}: {parts.Count} {(parts.Count == 1 ? "file" : "files")} (u undoes)");
+                if (parts.Count > 0) Say(L.F("library.{}: {} {} (u undoes)", "{0}: {1} {2} (u undoes)", what, parts.Count, (parts.Count == 1 ? "file" : "files")));
                 if (_batchChanged) { _batchChanged = false; Changed?.Invoke(); }
             }
         }
@@ -505,9 +505,9 @@ public sealed partial class Library
     public List<Change> History() => _undo.AsEnumerable().Reverse().Select(r => r switch
     {
         EntryUndo e => new Change(e.When, $"{e.Item.Name}:  {Describe(e.Prev, e.After)}"),
-        BatchUndo b => new Change(b.When, $"{b.What}: {Math.Max(b.Moves.Count, b.Prevs.Count)} files"),
-        GroupUndo g => new Change(g.When, $"{g.What}: {g.Parts.Count} files"),
-        OnlineUndo o => new Change(o.When, $"{o.What}: {o.Parts.Count} online videos"),
+        BatchUndo b => new Change(b.When, L.F("library.{}: {} files", "{0}: {1} files", b.What, Math.Max(b.Moves.Count, b.Prevs.Count))),
+        GroupUndo g => new Change(g.When, L.F("library.{}: {} files", "{0}: {1} files", g.What, g.Parts.Count)),
+        OnlineUndo o => new Change(o.When, L.F("library.{}: {} online videos", "{0}: {1} online videos", o.What, o.Parts.Count)),
         SeriesUndo s => new Change(s.When, s.What),
         _ => new Change(DateTime.MinValue, "?"),
     }).ToList();
@@ -522,7 +522,7 @@ public sealed partial class Library
         var a = after?.Tags ?? new List<string>();
         foreach (var t in a.Except(b, StringComparer.OrdinalIgnoreCase)) parts.Add("+#" + t);
         foreach (var t in b.Except(a, StringComparer.OrdinalIgnoreCase)) parts.Add("−#" + t);
-        return parts.Count > 0 ? string.Join("  ", parts) : "no change";
+        return parts.Count > 0 ? string.Join("  ", parts) : L.T("library.no change", "no change");
     }
 
     sealed class Move
@@ -576,14 +576,14 @@ public sealed partial class Library
         }
         PushUndo(new BatchUndo(moves, new Dictionary<string, Entry?>(), null, new List<string>())
         {
-            What = withTier ? "Tier in file names" : "Tier removed from file names",
+            What = withTier ? L.T("library.Tier in file names", "Tier in file names") : L.T("library.Tier removed from file names", "Tier removed from file names"),
         });
         foreach (var i in Items) Refresh(i);
         MirrorToCentral();
         Save();
-        Say($"Renamed {moves.Count - waiting - failed} files" +
-            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
-            (failed > 0 ? $", {failed} failed (locked)" : ""));
+        Say(L.F("library.Renamed {} files", "Renamed {0} files", moves.Count - waiting - failed) +
+            (waiting > 0 ? L.F("library., {} once you leave what's playing", ", {0} once you leave what's playing", waiting) : "") +
+            (failed > 0 ? L.F("library., {} failed (locked)", ", {0} failed (locked)", failed) : ""));
         RaiseChanged();
     }
 
@@ -603,9 +603,9 @@ public sealed partial class Library
         foreach (var i in Items) Refresh(i);
         MirrorToCentral();
         Save();
-        Say($"{what}: {moves.Count - waiting - failed} files" +
-            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
-            (failed > 0 ? $", {failed} failed (locked)" : ""));
+        Say(L.F("library.{}: {} files", "{0}: {1} files", what, moves.Count - waiting - failed) +
+            (waiting > 0 ? L.F("library., {} once you leave what's playing", ", {0} once you leave what's playing", waiting) : "") +
+            (failed > 0 ? L.F("library., {} failed (locked)", ", {0} failed (locked)", failed) : ""));
         RaiseChanged();
     }
 
@@ -637,13 +637,13 @@ public sealed partial class Library
     public void Rate(MediaItem item, int? stars)
     {
         var tier = stars is { } s ? Config.ByStars(s) : null;
-        if (stars != null && tier == null) { Say($"{stars} stars has no tier in the config"); return; }
+        if (stars != null && tier == null) { Say(L.F("library.{} stars has no tier in the config", "{0} stars has no tier in the config", stars)); return; }
 
         var rec = new EntryUndo(item, item.Key, Db.Get(item.Key)?.Clone());
         var entry = Db.GetOrCreate(item.Key);
         entry.Tier = tier?.Folder ?? (FolderStars(item) != null ? "" : null);
         Db.Set(item.Key, entry);
-        var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : "Rating cleared";
+        var note = tier != null ? $"{Config.StarsText(tier.Stars)}  {tier.Label}" : L.T("library.Rating cleared", "Rating cleared");
         Save();
         PushUndo(rec);
         Refresh(item);
@@ -671,7 +671,7 @@ public sealed partial class Library
         PushUndo(rec);
         Save();
         Refresh(item);
-        Say((i >= 0 ? "Tag removed: " : "Tag added: ") + tag);
+        Say((i >= 0 ? L.T("library.Tag removed:", "Tag removed: ") : L.T("library.Tag added:", "Tag added: ")) + tag);
         RaiseChanged();
     }
 
@@ -709,7 +709,7 @@ public sealed partial class Library
         PushUndo(rec);
         Save();
         Refresh(item);
-        Say(added.Count > 0 ? "Tag added: " + string.Join(", ", added) : "Already tagged");
+        Say(added.Count > 0 ? L.T("library.Tag added:", "Tag added: ") + string.Join(", ", added) : L.T("library.Already tagged", "Already tagged"));
         RaiseChanged();
     }
 
@@ -728,7 +728,7 @@ public sealed partial class Library
             var places = new List<(StreamList, int)>();
             foreach (var l in Db.Lists.Values)
                 if (l.Keys.IndexOf(item.Key) is var at and >= 0) { places.Add((l, at)); l.Keys.RemoveAt(at); }
-            _undo.Add(new OnlineUndo(new() { (item, rec, places) }, "Removed from the library"));
+            _undo.Add(new OnlineUndo(new() { (item, rec, places) }, L.T("library.Removed from the library", "Removed from the library")));
             Db.Removed.Add(item.Key);
             Db.StoreRemoved();
             Save();
@@ -775,8 +775,9 @@ public sealed partial class Library
     }
 
     /// <summary>Add the chosen folder-name tags (one undo step).</summary>
-    public void AddFolderTags(IEnumerable<FolderTag> chosen, string what = "Folder names to tags")
+    public void AddFolderTags(IEnumerable<FolderTag> chosen, string? what = null)
     {
+        what ??= L.T("library.Folder names to tags", "Folder names to tags");
         var prevs = new Dictionary<string, Entry?>();
         int added = 0;
         foreach (var f in chosen)
@@ -791,11 +792,11 @@ public sealed partial class Library
                 Db.Set(item.Key, e);
                 added++;
             }
-        if (added == 0) { Say("No tags to add"); return; }
+        if (added == 0) { Say(L.T("library.No tags to add", "No tags to add")); return; }
         PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>()) { What = what });
         Save();
         foreach (var item in Items) Refresh(item);
-        Say($"{what}: added {added} tags (u undoes)");
+        Say(L.F("library.{}: added {} tags (u undoes)", "{0}: added {1} tags (u undoes)", what, added));
         RaiseChanged();
     }
 
@@ -840,7 +841,7 @@ public sealed partial class Library
             Db.Set(key, entry);
             changed = true;
         }
-        if (changed && !Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
+        if (changed && !Db.Save()) Say(L.T("library.Failed to save tag DB:", "Failed to save tag DB: ") + Db.SavePath);
         central.RegisterTags(Db.Files.Values.Concat(Db.Series.Values).SelectMany(e => e.Tags));
         central.SaveIfChanged();
     }
@@ -892,17 +893,17 @@ public sealed partial class Library
         if (prevs.Count == 0)
         {
             CentralDb.Current.SaveIfChanged();
-            Say(newTag == null ? $"Tag #{tag} deleted" : $"#{tag} → #{newTag}");
+            Say(newTag == null ? L.F("library.Tag #{} deleted", "Tag #{0} deleted", tag) : $"#{tag} → #{newTag}");
             RaiseChanged();
             return 0;
         }
         PushUndo(new BatchUndo(new List<Move>(), prevs, null, new List<string>())
         {
-            What = newTag == null ? $"Tag #{tag} deleted" : $"Tag #{tag} renamed to #{newTag}",
+            What = newTag == null ? L.F("library.Tag #{} deleted", "Tag #{0} deleted", tag) : L.F("library.Tag #{} renamed to #{}", "Tag #{0} renamed to #{1}", tag, newTag),
         });
         Save();
         foreach (var item in Items) Refresh(item);
-        Say((newTag == null ? $"Tag #{tag} removed from " : $"#{tag} → #{newTag} on ") + $"{prevs.Count} files");
+        Say((newTag == null ? L.F("library.Tag #{} removed from", "Tag #{0} removed from ", tag) : L.F("library.#{} → #{} on", "#{0} → #{1} on ", tag, newTag)) + L.F("library.{} files", "{0} files", prevs.Count));
         RaiseChanged();
         return prevs.Count;
     }
@@ -916,7 +917,7 @@ public sealed partial class Library
 
     MediaItem? UndoCore()
     {
-        if (_undo.Count == 0) { Say("Nothing to undo"); return null; }
+        if (_undo.Count == 0) { Say(L.T("library.Nothing to undo", "Nothing to undo")); return null; }
         var rec = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         if (rec is BatchUndo batch) { _redo.Clear(); UndoBatch(batch); return null; }
@@ -934,7 +935,7 @@ public sealed partial class Library
         }
         _redo.Add(r);
         Save();
-        Say($"Undone: {r.Item.Name}  ({Describe(r.Prev, r.After)})");
+        Say(L.F("library.Undone: {} ({})", "Undone: {0}  ({1})", r.Item.Name, Describe(r.Prev, r.After)));
         RaiseChanged();
         return r.Item;
     }
@@ -944,8 +945,8 @@ public sealed partial class Library
     {
         if (r.Move is { Done: true } m)
         {
-            if (m.Item == Playing) return "Cannot undo a move of what's playing. Switch to another item and try again";
-            if (!MoveBack(m)) return "Undo failed: the file could not be moved back";
+            if (m.Item == Playing) return L.T("library.Cannot undo a move of what's playing. Switch to", "Cannot undo a move of what's playing. Switch to another item and try again");
+            if (!MoveBack(m)) return L.T("library.Undo failed: the file could not be moved back", "Undo failed: the file could not be moved back");
         }
         else if (r.Move != null) _pending.Remove(r.Move);
         Db.Set(r.Key, r.Prev?.Clone());
@@ -963,8 +964,8 @@ public sealed partial class Library
         if (left.Count > 0) _undo.Add(new GroupUndo(left, group.What));
         Save();
         int done = group.Parts.Count - left.Count;
-        Say($"Undone: {group.What}, {done} files" +
-            (left.Count > 0 ? $"  ({left.Count} could not be undone yet: playing or locked)" : ""));
+        Say(L.F("library.Undone: {}, {} files", "Undone: {0}, {1} files", group.What, done) +
+            (left.Count > 0 ? L.F("library.({} could not be undone yet: playing or locked)", "  ({0} could not be undone yet: playing or locked)", left.Count) : ""));
         RaiseChanged();
     }
 
@@ -994,7 +995,7 @@ public sealed partial class Library
 
     MediaItem? RedoCore()
     {
-        if (_redo.Count == 0) { Say("Nothing to redo"); return null; }
+        if (_redo.Count == 0) { Say(L.T("library.Nothing to redo", "Nothing to redo")); return null; }
         var r = _redo[^1];
         _redo.RemoveAt(_redo.Count - 1);
         var key = r.Item.Key;
@@ -1011,7 +1012,7 @@ public sealed partial class Library
         try { PushUndo(rec); } finally { _redoing = false; }
         Save();
         Refresh(r.Item);
-        Say($"Redone: {r.Item.Name}  ({Describe(rec.Prev, rec.After)})");
+        Say(L.F("library.Redone: {} ({})", "Redone: {0}  ({1})", r.Item.Name, Describe(rec.Prev, rec.After)));
         RaiseChanged();
         return r.Item;
     }
@@ -1031,8 +1032,8 @@ public sealed partial class Library
         if (rec.List != null) Db.Lists[rec.List.Id] = rec.List;
         Db.StoreRemoved();
         Save();
-        if (rec.List != null) Say($"Undone: the list {rec.List.Title} is back");
-        else Say(rec.Parts.Count == 1 ? $"Undone: {rec.Parts[0].Item.Name} is back" : $"Undone: {rec.Parts.Count} videos are back");
+        if (rec.List != null) Say(L.F("library.Undone: the list {} is back", "Undone: the list {0} is back", rec.List.Title));
+        else Say(rec.Parts.Count == 1 ? L.F("library.Undone: {} is back", "Undone: {0} is back", rec.Parts[0].Item.Name) : L.F("library.Undone: {} videos are back", "Undone: {0} videos are back", rec.Parts.Count));
         RaiseChanged();
         return rec.Parts.Count == 1 ? rec.Parts[0].Item : null;
     }
@@ -1064,9 +1065,9 @@ public sealed partial class Library
             rec.DestDb.Save();
         }
         foreach (var item in Items) Refresh(item);
-        Say(rec.Moves.Count == 0 ? $"{rec.What}: undone" : $"{rec.What} undone: {restored} files restored" +
-            (waiting > 0 ? $", {waiting} once you leave what's playing" : "") +
-            (failed > 0 ? $", {failed} could not be moved (locked)" : ""));
+        Say(rec.Moves.Count == 0 ? L.F("library.{}: undone", "{0}: undone", rec.What) : L.F("library.{} undone: {} files restored", "{0} undone: {1} files restored", rec.What, restored) +
+            (waiting > 0 ? L.F("library., {} once you leave what's playing", ", {0} once you leave what's playing", waiting) : "") +
+            (failed > 0 ? L.F("library., {} could not be moved (locked)", ", {0} could not be moved (locked)", failed) : ""));
         RaiseChanged();
     }
 
@@ -1103,7 +1104,7 @@ public sealed partial class Library
             if (m.Item == Playing) continue;
             if (DoMove(m, out var error)) { _pending.Remove(m); changed = true; continue; }
             if (++m.Tries < 6) retry = true;
-            else { _pending.Remove(m); Say($"Move failed: {m.Item.Name}\n{error}"); }
+            else { _pending.Remove(m); Say(L.F("library.Move failed: {} {}", "Move failed: {0}\n{1}", m.Item.Name, error)); }
         }
         if (retry) _retry.Start();
         if (changed) { foreach (var i in Items) Refresh(i); MirrorToCentral(); RaiseChanged(); }
@@ -1223,7 +1224,7 @@ public sealed partial class Library
             if (i.Online is { } r && r.Listed != listed) { r.Listed = listed; n++; }
         if (n == 0) return;
         Save();
-        Say(listed ? $"Added {n} {(n == 1 ? "video" : "videos")} to the list" : $"Took {n} {(n == 1 ? "video" : "videos")} out of the list (still in the Streaming Center)");
+        Say(listed ? L.F("library.Added {} {} to the list", "Added {0} {1} to the list", n, (n == 1 ? "video" : "videos")) : L.F("library.Took {} {} out of the list (still in the Streami", "Took {0} {1} out of the list (still in the Streaming Center)", n, (n == 1 ? "video" : "videos")));
         RaiseChanged();
     }
 
@@ -1257,7 +1258,7 @@ public sealed partial class Library
         if (!_saveDirty) return;
         _saveDirty = false;
         SyncVideos();
-        if (!Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
+        if (!Db.Save()) Say(L.T("library.Failed to save tag DB:", "Failed to save tag DB: ") + Db.SavePath);
         MirrorToCentral();
     }
 
@@ -1316,9 +1317,9 @@ public sealed partial class Library
         }
         if (restored > 0)
         {
-            if (!Db.Save()) Say("Failed to save tag DB: " + Db.SavePath);
-            Say(restored == 1 ? "Found 1 rating for a renamed or moved file"
-                              : $"Found {restored} ratings for renamed or moved files");
+            if (!Db.Save()) Say(L.T("library.Failed to save tag DB:", "Failed to save tag DB: ") + Db.SavePath);
+            Say(restored == 1 ? L.T("library.Found 1 rating for a renamed or moved file", "Found 1 rating for a renamed or moved file")
+                              : L.F("library.Found {} ratings for renamed or moved files", "Found {0} ratings for renamed or moved files", restored));
             RaiseChanged();
         }
         central.SaveIfChanged();

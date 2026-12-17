@@ -23,16 +23,16 @@ public static class SubtitleTray
         // The helper window may open and close many times: closing it must not end this program.
         System.Windows.Application.Current.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
         var work = Task.Run(SubtitleQueue.RunWorker);
-        using var icon = new WinForms.NotifyIcon { Text = "Tier Player: AI subtitles", Visible = true };
+        using var icon = new WinForms.NotifyIcon { Text = L.T("subtitletray.Tier Player: AI subtitles", "Tier Player: AI subtitles"), Visible = true };
         try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!); }
         catch (Exception) { icon.Icon = System.Drawing.SystemIcons.Application; }
 
-        var status = new WinForms.ToolStripMenuItem("Starting") { Enabled = false };
-        var helper = new WinForms.ToolStripMenuItem("Open the AI subtitle helper");
+        var status = new WinForms.ToolStripMenuItem(L.T("subtitletray.Starting", "Starting")) { Enabled = false };
+        var helper = new WinForms.ToolStripMenuItem(L.T("subtitletray.Open the AI subtitle helper", "Open the AI subtitle helper"));
         helper.Font = new System.Drawing.Font(helper.Font, System.Drawing.FontStyle.Bold);
-        var pause = new WinForms.ToolStripMenuItem("Pause");
-        var open = new WinForms.ToolStripMenuItem("Open Tier Player");
-        var quit = new WinForms.ToolStripMenuItem("Stop the subtitle work and quit");
+        var pause = new WinForms.ToolStripMenuItem(L.T("subtitletray.Pause", "Pause"));
+        var open = new WinForms.ToolStripMenuItem(L.T("subtitletray.Open Tier Player", "Open Tier Player"));
+        var quit = new WinForms.ToolStripMenuItem(L.T("subtitletray.Stop the subtitle work and quit", "Stop the subtitle work and quit"));
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.AddRange(new WinForms.ToolStripItem[] { status, new WinForms.ToolStripSeparator(), helper, pause, open, new WinForms.ToolStripSeparator(), quit });
         icon.ContextMenuStrip = menu;
@@ -55,17 +55,17 @@ public static class SubtitleTray
             else foreach (var v in open) if (seen.Add(v)) { added++; addedAt = DateTime.UtcNow; }
             if (added > 0 && (DateTime.UtcNow - addedAt).TotalSeconds >= 2)
             {
-                icon.ShowBalloonTip(4000, "Tier Player", $"AI subtitles: {added} video{(added == 1 ? "" : "s")} added to the list", WinForms.ToolTipIcon.Info);
+                icon.ShowBalloonTip(4000, L.T("subtitletray.Tier Player", "Tier Player"), L.F("subtitletray.AI subtitles: {} video{} added to the list", "AI subtitles: {0} video{1} added to the list", added, (added == 1 ? "" : "s")), WinForms.ToolTipIcon.Info);
                 added = 0;
             }
             paused = q.Paused;
-            pause.Text = paused ? "Go on" : "Pause";
+            pause.Text = paused ? L.T("subtitletray.Go on", "Go on") : L.T("subtitletray.Pause", "Pause");
             var working = q.Items.FirstOrDefault(i => i.State == "working");
             int waiting = q.Items.Count(i => i.State == "waiting");
-            var text = working == null ? (work.IsCompleted ? "Nothing to do" : "Starting")
-                : Path.GetFileName(working.Video) + ": " + (SubtitleQueue.Status()?.Text ?? "starting") + (waiting > 0 ? $" ({waiting} waiting)" : "");
+            var text = working == null ? (work.IsCompleted ? L.T("subtitletray.Nothing to do", "Nothing to do") : L.T("subtitletray.Starting", "Starting"))
+                : Path.GetFileName(working.Video) + ": " + (SubtitleQueue.Status()?.Text ?? "starting") + (waiting > 0 ? L.F("subtitletray.({} waiting)", " ({0} waiting)", waiting) : "");
             status.Text = text.Length > 110 ? text[..110] : text;
-            var tip = "AI subtitles: " + text.Split(" · ")[0];
+            var tip = L.T("subtitletray.AI subtitles:", "AI subtitles: ") + text.Split(" · ")[0];
             icon.Text = tip.Length > 120 ? tip[..120] : tip;
         }
         void OpenHelper()
@@ -119,7 +119,7 @@ public static class SubtitleTray
                 var since = SubtitleQueue.Read().Items.Where(i => i.Finished >= started).ToList();
                 int done = since.Count(i => i.State == "done"), failed = since.Count(i => i.State == "failed");
                 if (done + failed > 0)
-                    icon.ShowBalloonTip(5000, "Tier Player", $"AI subtitles finished: {done} done" + (failed > 0 ? $", {failed} not finished" : ""), WinForms.ToolTipIcon.Info);
+                    icon.ShowBalloonTip(5000, L.T("subtitletray.Tier Player", "Tier Player"), L.F("subtitletray.AI subtitles finished: {} done", "AI subtitles finished: {0} done", done) + (failed > 0 ? L.F("subtitletray., {} not finished", ", {0} not finished", failed) : ""), WinForms.ToolTipIcon.Info);
                 else if (window == null) frame.Continue = false;
             }
             else if (window == null && (DateTime.UtcNow - leaving.Value).TotalSeconds > 6) frame.Continue = false;

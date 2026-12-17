@@ -157,16 +157,16 @@ public partial class MainWindow : Window
     void UpdateInfo()
     {
         var item = _current;
-        FileNameText.Text = item?.Name ?? (_library is { Items.Count: > 0 } ? "Nothing playing: pick a video from the list"
-            : "Open a folder to start (File › Open folder, or drop it here)");
+        FileNameText.Text = item?.Name ?? (_library is { Items.Count: > 0 } ? L.T("main.xaml.Nothing playing: pick a video from the list", "Nothing playing: pick a video from the list")
+            : L.T("main.xaml.Open a folder to start (File › Open folder, or d", "Open a folder to start (File › Open folder, or drop it here)"));
         TierBadge.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item != null)
         {
             var tierColor = Theme.TierBrush(item.Stars);
             TierBadge.Background = new SolidColorBrush(((SolidColorBrush)tierColor).Color) { Opacity = 0.16 };
             TierBadge.BorderBrush = tierColor;
-            TierBadge.ToolTip = item.Stars != null ? item.RatingText : $"Not rated yet (1–{Config.Tiers.Max(t => t.Key)})";
-            TierBadgeText.Text = item.Stars != null ? $"{item.TierLabel} TIER" : "UNRATED";
+            TierBadge.ToolTip = item.Stars != null ? item.RatingText : L.F("main.xaml.Not rated yet (1–{})", "Not rated yet (1–{0})", Config.Tiers.Max(t => t.Key));
+            TierBadgeText.Text = item.Stars != null ? L.F("main.xaml.{} TIER", "{0} TIER", item.TierLabel) : L.T("main.xaml.UNRATED", "UNRATED");
             TierBadgeText.Foreground = item.Stars != null ? tierColor : (Brush)FindResource("TextBrush");
         }
         UpdateTierSegments();
@@ -182,7 +182,7 @@ public partial class MainWindow : Window
         if (_current == null) { MediaText.Text = ""; return; }
         var parts = new List<string>();
         if (_videoW is { } w && _videoH is { } h) parts.Add($"{w:0}×{h:0}");
-        if (_fps is { } fps && fps > 0) parts.Add($"{fps:0.##} fps");
+        if (_fps is { } fps && fps > 0) parts.Add(L.F("main.xaml.{} fps", "{0:0.##} fps", fps));
         if (!string.IsNullOrEmpty(_codec)) parts.Add(_codec.ToUpperInvariant());
         if (!string.IsNullOrEmpty(_channels)) parts.Add(CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_channels));
         parts.Add(_current.SizeText);
@@ -193,8 +193,8 @@ public partial class MainWindow : Window
     void UpdateBadges()
     {
         ScopeBadge.Visibility = Playlist.Scope.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ScopeText.Text = "Only: " + Playlist.ScopeLabel;
-        ScopeBadge.ToolTip = "Playing only: " + Playlist.ScopeLabel;
+        ScopeText.Text = L.T("main.xaml.Only:", "Only: ") + Playlist.ScopeLabel;
+        ScopeBadge.ToolTip = L.T("main.xaml.Playing only:", "Playing only: ") + Playlist.ScopeLabel;
         // Key hints follow the user's current shortcuts.
         HintPrev.Text = Hotkeys.FirstKey("prev");
         HintPlay.Text = Hotkeys.FirstKey("pause");
@@ -209,9 +209,9 @@ public partial class MainWindow : Window
         NextButton.ToolTip = WithKey("Next", "next");
         VolumeIcon.ToolTip = WithKey("Mute on / off", "mute");
         FullscreenButton.ToolTip = WithKey("Fullscreen", "fullscreen");
-        PlaylistToggle.ToolTip = "Show / hide the playlist";
-        SpeedButton.ToolTip = $"Playback speed. {Hotkeys.FirstKey("speed:down")} slower, {Hotkeys.FirstKey("speed:up")} faster. Click: normal speed ({Hotkeys.FirstKey("speed:reset")})";
-        CcButton.ToolTip = "Subtitles: tracks, show, load, AI subtitles" + (Hotkeys.FirstKey("sub:next") is { Length: > 0 } x ? $"  ({x}: next track)" : "");
+        PlaylistToggle.ToolTip = L.T("main.xaml.Show / hide the playlist", "Show / hide the playlist");
+        SpeedButton.ToolTip = L.F("main.xaml.Playback speed. {} slower, {} faster. Click: nor", "Playback speed. {0} slower, {1} faster. Click: normal speed ({2})", Hotkeys.FirstKey("speed:down"), Hotkeys.FirstKey("speed:up"), Hotkeys.FirstKey("speed:reset"));
+        CcButton.ToolTip = L.T("main.xaml.Subtitles: tracks, show, load, AI subtitles", "Subtitles: tracks, show, load, AI subtitles") + (Hotkeys.FirstKey("sub:next") is { Length: > 0 } x ? L.F("main.xaml.({}: next track)", "  ({0}: next track)", x) : "");
         UpdateModes();
         foreach (var (_, hint, stars) in _segments)
             hint.Text = Hotkeys.FirstKey(stars is { } s ? $"rate:{s}" : "rate:clear");
@@ -242,8 +242,8 @@ public partial class MainWindow : Window
             var button = new System.Windows.Controls.Primitives.ToggleButton
             {
                 Style = style,
-                Content = new StackPanel { Children = { new TextBlock { Text = stars is { } s ? Config.ByStars(s)!.Label : "Unrated", HorizontalAlignment = HorizontalAlignment.Center }, hint } },
-                ToolTip = stars is { } t ? $"Rate the playing video {Config.ByStars(t)!.Label}" : "Clear the playing video's rating",
+                Content = new StackPanel { Children = { new TextBlock { Text = stars is { } s ? Config.ByStars(s)!.Label : L.T("main.xaml.Unrated", "Unrated"), HorizontalAlignment = HorizontalAlignment.Center }, hint } },
+                ToolTip = stars is { } t ? L.F("main.xaml.Rate the playing video {}", "Rate the playing video {0}", Config.ByStars(t)!.Label) : L.T("main.xaml.Clear the playing video's rating", "Clear the playing video's rating"),
             };
             button.Click += (_, _) =>
             {

@@ -27,12 +27,12 @@ public sealed class TagSuggestWindow : Window
 
     readonly Library _library;
     readonly Mode _mode;
-    readonly CheckBox _untaggedOnly = new() { Content = "Only files without tags", IsChecked = true };
+    readonly CheckBox _untaggedOnly = new() { Content = L.T("tagsuggest.Only files without tags", "Only files without tags"), IsChecked = true };
     readonly TextBlock _info = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     readonly StackPanel _rows = new();
-    readonly Button _start = new() { Content = "Find tags", MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _apply = new() { Content = "Add ticked", MinWidth = 110, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _start = new() { Content = L.T("tagsuggest.Find tags", "Find tags"), MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _apply = new() { Content = L.T("tagsuggest.Add ticked", "Add ticked"), MinWidth = 110, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
     readonly List<Suggestion> _found = new();
     CancellationTokenSource? _cts;
 
@@ -42,7 +42,7 @@ public sealed class TagSuggestWindow : Window
     {
         _library = library;
         _mode = mode;
-        Title = mode == Mode.FileNames ? "Suggest tags from file names" : "Spread names within folders";
+        Title = mode == Mode.FileNames ? L.T("tagsuggest.Suggest tags from file names", "Suggest tags from file names") : L.T("tagsuggest.Spread names within folders", "Spread names within folders");
         Width = 640;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -62,7 +62,7 @@ public sealed class TagSuggestWindow : Window
         top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _start } });
         top.Children.Add(_status);
 
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var close = new Button { Content = L.T("tagsuggest.Close", "Close"), IsCancel = true, MinWidth = 90 };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 10, 14, 14), Children = { _apply, close } };
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
@@ -88,18 +88,16 @@ public sealed class TagSuggestWindow : Window
     {
         if (_mode == Mode.Spread)
         {
-            _info.Text = "In a folder where some files have a performer or creator tag (category Actor, Artist, Creator, Model, Performer or Channel) " +
-                "and the others have none, the others are offered the same name. Folders with two or more names are left alone. No AI is used.";
-            _start.Content = "Look again";
+            _info.Text = L.T("tagsuggest.In a folder where some files have a performer or", "In a folder where some files have a performer or creator tag (category Actor, Artist, Creator, Model, Performer or Channel) and the others have none, the others are offered the same name. Folders with two or more names are left alone. No AI is used.");
+            _start.Content = L.T("tagsuggest.Look again", "Look again");
             return;
         }
         var files = NameCandidates();
         int skipped = files.Count(i => Meaningless(i.Name));
         var provider = Ai.ProviderFor("tags");
-        _info.Text = $"{files.Count} file{(files.Count == 1 ? "" : "s")}; {skipped} skipped because the name looks random (hash, numbers, camera names). " +
-            "Tags you already have that are written in a name are ticked. " +
-            (provider == Ai.None ? "AI is off (Preferences › AI), so only those are found."
-                : $"The AI ({Ai.Model(provider)}) also reads names from the rest; new tags start unticked.");
+        _info.Text = L.F("tagsuggest.{} file{}; {} skipped because the name looks ran", "{0} file{1}; {2} skipped because the name looks random (hash, numbers, camera names). Tags you already have that are written in a name are ticked. ", files.Count, (files.Count == 1 ? "" : "s"), skipped) +
+            (provider == Ai.None ? L.T("tagsuggest.AI is off (Preferences › AI), so only those are", "AI is off (Preferences › AI), so only those are found.")
+                : L.F("tagsuggest.The AI ({}) also reads names from the rest; new", "The AI ({0}) also reads names from the rest; new tags start unticked.", Ai.Model(provider)));
         _start.IsEnabled = files.Count > skipped;
     }
 
@@ -161,14 +159,14 @@ public sealed class TagSuggestWindow : Window
             var system = SystemPrompt(cats);
             var schema = Schema(cats);
             _cts = new CancellationTokenSource();
-            _start.Content = "Stop";
+            _start.Content = L.T("tagsuggest.Stop", "Stop");
             _untaggedOnly.IsEnabled = false;
             try
             {
                 for (int i = 0; i < files.Count; i += BatchSize)
                 {
                     var batch = files.Skip(i).Take(BatchSize).ToList();
-                    _status.Text = $"Asking {client.Model}… {i} of {files.Count} names done" + (i == 0 ? " (a local model can take a minute to load)" : "");
+                    _status.Text = L.F("tagsuggest.Asking {}… {} of {} names done", "Asking {0}… {1} of {2} names done", client.Model, i, files.Count) + (i == 0 ? L.T("tagsuggest.(a local model can take a minute to load)", " (a local model can take a minute to load)") : "");
                     AiReply reply;
                     try { reply = await client.ChatAsync(system, UserPrompt(batch), schema, _cts.Token); }
                     catch (OperationCanceledException) { break; }
@@ -176,7 +174,7 @@ public sealed class TagSuggestWindow : Window
                     if (!reply.Ok || Ai.ParseJson(reply.Text)?["files"] is not JsonArray answers)
                     {
                         if (reply.Blocked || (reply.Ok && Ai.LooksBlocked(reply.Text))) blocked += batch.Count;
-                        else { failed += batch.Count; lastError = reply.Error ?? "The answer was not in the expected form."; }
+                        else { failed += batch.Count; lastError = reply.Error ?? L.T("tagsuggest.The answer was not in the expected form.", "The answer was not in the expected form."); }
                         continue;
                     }
                     foreach (var a in answers)
@@ -204,16 +202,16 @@ public sealed class TagSuggestWindow : Window
             {
                 _cts.Dispose();
                 _cts = null;
-                _start.Content = "Find tags";
+                _start.Content = L.T("tagsuggest.Find tags", "Find tags");
                 _untaggedOnly.IsEnabled = true;
             }
         }
 
         foreach (var (item, list) in perFile.OrderBy(kv => kv.Key.Name, StringComparer.OrdinalIgnoreCase)) AddFile(item, list);
-        var parts = new List<string> { $"{_found.Count} tag{(_found.Count == 1 ? "" : "s")} for {perFile.Count} file{(perFile.Count == 1 ? "" : "s")}" };
-        if (skipped > 0) parts.Add($"{skipped} random-looking names skipped");
-        if (blocked > 0) parts.Add($"{blocked} names blocked by the service");
-        if (failed > 0) parts.Add($"{failed} names failed: {lastError}");
+        var parts = new List<string> { L.F("tagsuggest.{} tag{} for {} file{}", "{0} tag{1} for {2} file{3}", _found.Count, (_found.Count == 1 ? "" : "s"), perFile.Count, (perFile.Count == 1 ? "" : "s")) };
+        if (skipped > 0) parts.Add(L.F("tagsuggest.{} random-looking names skipped", "{0} random-looking names skipped", skipped));
+        if (blocked > 0) parts.Add(L.F("tagsuggest.{} names blocked by the service", "{0} names blocked by the service", blocked));
+        if (failed > 0) parts.Add(L.F("tagsuggest.{} names failed: {}", "{0} names failed: {1}", failed, lastError));
         Done(string.Join(" · ", parts));
     }
 
@@ -304,8 +302,8 @@ public sealed class TagSuggestWindow : Window
             }
         }
         foreach (var (item, list) in perFile.OrderBy(kv => kv.Key.FullPath, StringComparer.OrdinalIgnoreCase)) AddFile(item, list);
-        var msg = _found.Count == 0 ? "Nothing to spread." : $"{_found.Count} file{(_found.Count == 1 ? "" : "s")} can take a name from their folder";
-        if (ambiguous > 0) msg += $" · {ambiguous} folder{(ambiguous == 1 ? " has" : "s have")} several names and {(ambiguous == 1 ? "was" : "were")} left alone";
+        var msg = _found.Count == 0 ? L.T("tagsuggest.Nothing to spread.", "Nothing to spread.") : L.F("tagsuggest.{} file{} can take a name from their folder", "{0} file{1} can take a name from their folder", _found.Count, (_found.Count == 1 ? "" : "s"));
+        if (ambiguous > 0) msg += L.F("tagsuggest.· {} folder{} several names and {} left alone", " · {0} folder{1} several names and {2} left alone", ambiguous, (ambiguous == 1 ? " has" : "s have"), (ambiguous == 1 ? "was" : "were"));
         Done(msg);
     }
 
@@ -337,7 +335,7 @@ public sealed class TagSuggestWindow : Window
         {
             var tick = new CheckBox
             {
-                Content = tag + (cat != null ? $"  · {cat}" : "") + (isNew ? "  (new)" : ""),
+                Content = tag + (cat != null ? $"  · {cat}" : "") + (isNew ? L.T("tagsuggest.(new)", "  (new)") : ""),
                 IsChecked = !isNew, Foreground = isNew ? muted : Foreground, Margin = new Thickness(0, 2, 16, 2),
             };
             tick.Checked += (_, _) => _apply.IsEnabled = true;
@@ -350,7 +348,7 @@ public sealed class TagSuggestWindow : Window
 
     void Done(string message)
     {
-        _status.Text = message + (_found.Count > 0 ? ". Tick or untick, then Add (Enter). u undoes it in the player." : ".");
+        _status.Text = message + (_found.Count > 0 ? L.T("tagsuggest.. Tick or untick, then Add (Enter). u undoes it", ". Tick or untick, then Add (Enter). u undoes it in the player.") : ".");
         _apply.IsEnabled = _found.Any(s => s.Tick.IsChecked == true);
     }
 
@@ -363,9 +361,9 @@ public sealed class TagSuggestWindow : Window
         Settings.Current.Save();
         _library.AddFolderTags(chosen.GroupBy(s => s.Tag, StringComparer.OrdinalIgnoreCase)
             .Select(g => new Library.FolderTag(g.Key, g.Select(s => s.Item).Distinct().ToList(), !g.First().IsNew)).ToList(),
-            _mode == Mode.Spread ? "Spread names within folders" : "Tags from file names");
+            _mode == Mode.Spread ? L.T("tagsuggest.Spread names within folders", "Spread names within folders") : L.T("tagsuggest.Tags from file names", "Tags from file names"));
         foreach (var s in chosen) { s.Tick.IsChecked = false; s.Tick.IsEnabled = false; }
-        _status.Text = $"Added {chosen.Count} tag{(chosen.Count == 1 ? "" : "s")}. u in the player undoes it.";
+        _status.Text = L.F("tagsuggest.Added {} tag{}. u in the player undoes it.", "Added {0} tag{1}. u in the player undoes it.", chosen.Count, (chosen.Count == 1 ? "" : "s"));
         _apply.IsEnabled = false;
         if (_mode == Mode.FileNames) ShowInfo();
     }

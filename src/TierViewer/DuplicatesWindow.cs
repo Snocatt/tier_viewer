@@ -13,7 +13,7 @@ public sealed class DuplicatesWindow : Window
     readonly Action<MediaItem> _recycle;
     readonly StackPanel _groups = new() { Margin = new Thickness(14, 0, 14, 0) };
     readonly TextBlock _summary = new() { Margin = new Thickness(14, 12, 14, 8), TextWrapping = TextWrapping.Wrap };
-    readonly Button _recycleButton = new() { Content = "Move checked to the Recycle Bin", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
+    readonly Button _recycleButton = new() { Content = L.T("duplicates.Move checked to the Recycle Bin", "Move checked to the Recycle Bin"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
     readonly Dictionary<CheckBox, MediaItem> _checks = new();
     readonly Brush _muted = (Brush)Application.Current.FindResource("MutedBrush");
 
@@ -21,7 +21,7 @@ public sealed class DuplicatesWindow : Window
     {
         _library = library;
         _recycle = recycle;
-        Title = "Find duplicates";
+        Title = L.T("duplicates.Find duplicates", "Find duplicates");
         Width = 820;
         Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -29,11 +29,11 @@ public sealed class DuplicatesWindow : Window
         ShowInTaskbar = false;
         Ui.Dress(this);
 
-        var pick = new Button { Content = "Check all but one in each group", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
-        pick.ToolTip = "Keeps the best-rated copy (or the first one) of each group";
+        var pick = new Button { Content = L.T("duplicates.Check all but one in each group", "Check all but one in each group"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
+        pick.ToolTip = L.T("duplicates.Keeps the best-rated copy (or the first one) of", "Keeps the best-rated copy (or the first one) of each group");
         pick.Click += (_, _) => CheckExtras();
         _recycleButton.Click += (_, _) => RecycleChecked();
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var close = new Button { Content = L.T("duplicates.Close", "Close"), IsCancel = true, MinWidth = 90 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 8, 14, 14) };
         buttons.Children.Add(pick);
         buttons.Children.Add(_recycleButton);
@@ -65,7 +65,7 @@ public sealed class DuplicatesWindow : Window
         var missing = _library.Items.Where(i => i.Fingerprint == null).ToList();
         if (missing.Count > 0)
         {
-            _summary.Text = $"Reading {missing.Count} files...";
+            _summary.Text = L.F("duplicates.Reading {} files...", "Reading {0} files...", missing.Count);
             Cursor = Cursors.AppStarting;
             var found = await Task.Run(() => missing
                 .Select(i => (Item: i, Fp: File.Exists(i.FullPath) ? Fingerprint.Compute(i.FullPath) : null)).ToList());
@@ -78,16 +78,15 @@ public sealed class DuplicatesWindow : Window
         _checks.Clear();
         long wasted = groups.Sum(g => g[0].Size * (g.Count - 1));
         _summary.Text = groups.Count == 0
-            ? "No duplicates: every file in this library has different content."
-            : $"{groups.Count} files have exact copies ({groups.Sum(g => g.Count - 1)} extra, {Size(wasted)}). " +
-              "Copies are found by content, so renamed copies count too. Re-encoded versions of a video are not found.";
+            ? L.T("duplicates.No duplicates: every file in this library has di", "No duplicates: every file in this library has different content.")
+            : L.F("duplicates.{} files have exact copies ({} extra, {}). Copie", "{0} files have exact copies ({1} extra, {2}). Copies are found by content, so renamed copies count too. Re-encoded versions of a video are not found.", groups.Count, groups.Sum(g => g.Count - 1), Size(wasted));
 
         foreach (var group in groups)
         {
             var box = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             box.Children.Add(new TextBlock
             {
-                Text = $"{group.Count} copies · {group[0].SizeText}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
+                Text = L.F("duplicates.{} copies · {}", "{0} copies · {1}", group.Count, group[0].SizeText), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
             });
             foreach (var item in group)
             {
@@ -131,7 +130,7 @@ public sealed class DuplicatesWindow : Window
     {
         int n = _checks.Keys.Count(c => c.IsChecked == true);
         _recycleButton.IsEnabled = n > 0;
-        _recycleButton.Content = n > 0 ? $"Move {n} checked to the Recycle Bin" : "Move checked to the Recycle Bin";
+        _recycleButton.Content = n > 0 ? L.F("duplicates.Move {} checked to the Recycle Bin", "Move {0} checked to the Recycle Bin", n) : L.T("duplicates.Move checked to the Recycle Bin", "Move checked to the Recycle Bin");
     }
 
     void RecycleChecked()
@@ -142,10 +141,10 @@ public sealed class DuplicatesWindow : Window
         foreach (var group in items.GroupBy(i => i.Fingerprint))
             if (_library.Items.Count(i => i.Fingerprint == group.Key) <= group.Count())
             {
-                MessageBox.Show(this, "Keep at least one copy of each file.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, L.T("duplicates.Keep at least one copy of each file.", "Keep at least one copy of each file."), Title, MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-        if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+        if (MessageBox.Show(this, L.F("duplicates.Move {} files to the Recycle Bin?", "Move {0} files to the Recycle Bin?", items.Count), Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         foreach (var item in items)
         {
@@ -159,5 +158,5 @@ public sealed class DuplicatesWindow : Window
     }
 
     static string Size(long bytes) =>
-        bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / (double)(1L << 20):0.0} MB";
+        bytes >= 1L << 30 ? L.F("duplicates.{} GB", "{0:0.0} GB", bytes / (double)(1L << 30)) : L.F("duplicates.{} MB", "{0:0.0} MB", bytes / (double)(1L << 20));
 }

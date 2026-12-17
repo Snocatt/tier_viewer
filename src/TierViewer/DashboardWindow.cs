@@ -19,7 +19,7 @@ public sealed class DashboardWindow : Window
     {
         _presets = presets.ToList();
         _apply = applyFilter;
-        Title = "Dashboard";
+        Title = L.T("dashboard.Dashboard", "Dashboard");
         Width = 900;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -51,14 +51,14 @@ public sealed class DashboardWindow : Window
         }
         Big(items.Count.ToString(), "files");
         Big(items.Count == 0 ? "–" : $"{100.0 * rated / items.Count:0}%", "rated");
-        Big(TimeSpan.FromSeconds(secs).TotalHours >= 1 ? $"{TimeSpan.FromSeconds(secs).TotalHours:0.#} h" : $"{secs / 60:0} min", "watched");
-        Big(items.Sum(i => central.MomentsOf(i).Count).ToString(), "favourite moments");
-        Big(items.Sum(i => central.UsageOf(i)?.Wins ?? 0).ToString(), "tournament matches");
+        Big(TimeSpan.FromSeconds(secs).TotalHours >= 1 ? $"{TimeSpan.FromSeconds(secs).TotalHours:0.#} h" : L.F("dashboard.{} min", "{0:0} min", secs / 60), "watched");
+        Big(items.Sum(i => central.MomentsOf(i).Count).ToString(), L.T("dashboard.favourite moments", "favourite moments"));
+        Big(items.Sum(i => central.UsageOf(i)?.Wins ?? 0).ToString(), L.T("dashboard.tournament matches", "tournament matches"));
         Grid.SetColumnSpan(head, 3);
         grid.Children.Add(head);
 
         // Tier distribution.
-        var tiers = Card("Tiers");
+        var tiers = Card(L.T("dashboard.Tiers", "Tiers"));
         int max = Math.Max(1, Config.Tiers.Select(t => items.Count(i => i.Stars == t.Stars)).DefaultIfEmpty(0).Max());
         max = Math.Max(max, items.Count(i => i.Stars == null));
         foreach (var t in Config.Tiers.OrderByDescending(t => t.Stars))
@@ -68,23 +68,23 @@ public sealed class DashboardWindow : Window
 
         // Right column: favourite tags, then clean-up candidates.
         var right = new StackPanel();
-        var tags = Card("Favourite tags (by time watched)", right);
+        var tags = Card(L.T("dashboard.Favourite tags (by time watched)", "Favourite tags (by time watched)"), right);
         var tagStats = items.SelectMany(i => i.Tags.Select(t => (Tag: TagDb.AsciiLower(t), Item: i))).GroupBy(x => x.Tag)
             .Select(g =>
             {
                 var files = g.Select(x => x.Item).Distinct().ToList();
                 int w = files.Sum(i => central.UsageOf(i)?.Wins ?? 0), l = files.Sum(i => central.UsageOf(i)?.Losses ?? 0);
                 return (Tag: g.Key, Files: files.Count, Secs: files.Sum(i => central.UsageOf(i)?.Seconds ?? 0),
-                        Win: w + l > 0 ? $"{100.0 * w / (w + l):0}% wins" : "");
+                        Win: w + l > 0 ? L.F("dashboard.{}% wins", "{0:0}% wins", 100.0 * w / (w + l)) : "");
             })
             .OrderByDescending(x => x.Secs).ThenByDescending(x => x.Files).Take(6).ToList();
         double tagMax = Math.Max(1, tagStats.Select(x => x.Secs).DefaultIfEmpty(0).Max());
         foreach (var x in tagStats)
             tags.Children.Add(Bar("#" + x.Tag, x.Secs, tagMax, TagStyle.ColorOf(x.Tag) ?? (Brush)Application.Current.FindResource("AccentBrush"),
-                $"{(x.Secs >= 3600 ? $"{x.Secs / 3600:0.#} h" : $"{x.Secs / 60:0} min")}  ·  {x.Files} files  {x.Win}", labelWidth: 120));
-        if (tagStats.Count == 0) tags.Children.Add(new TextBlock { Text = "No tags yet.", Foreground = _muted });
+                L.F("dashboard.{} · {} files {}", "{0}  ·  {1} files  {2}", (x.Secs >= 3600 ? $"{x.Secs / 3600:0.#} h" : $"{x.Secs / 60:0} min"), x.Files, x.Win), labelWidth: 120));
+        if (tagStats.Count == 0) tags.Children.Add(new TextBlock { Text = L.T("dashboard.No tags yet.", "No tags yet."), Foreground = _muted });
 
-        var clean = Card("Clean-up candidates (press the number to list them)", right);
+        var clean = Card(L.T("dashboard.Clean-up candidates (press the number to list th", "Clean-up candidates (press the number to list them)"), right);
         int n = 0;
         foreach (var (name, query) in _presets)
         {

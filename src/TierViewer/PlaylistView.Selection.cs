@@ -274,7 +274,7 @@ public partial class PlaylistView
             parts.Add(minutes >= 60 ? L.F("list.hoursMinutes", "{0} h {1} min", (int)(minutes / 60), (int)(minutes % 60))
                                     : L.F("list.minutes", "{0} min", (int)Math.Round(minutes)));
         long bytes = files.Where(i => !i.IsOnline).Sum(i => i.Size);
-        if (bytes > 0) parts.Add(bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / (double)(1L << 20):0.0} MB");
+        if (bytes > 0) parts.Add(bytes >= 1L << 30 ? L.F("playlistview.selection.{} GB", "{0:0.0} GB", bytes / (double)(1L << 30)) : L.F("playlistview.selection.{} MB", "{0:0.0} MB", bytes / (double)(1L << 20)));
         HeaderText.Text = string.Join(" · ", parts);
     }
 }

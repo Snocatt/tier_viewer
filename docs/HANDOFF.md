@@ -17,6 +17,7 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 - Be token-lean: grep, then read only ranges. Keep idea discussion in the project chat, and give
   threads only work that is already decided.
 - **All new UI text goes through the string system** (`Loc.cs`, `L.T("area.what", "English")` in C#, `{local:T key, En=...}` in XAML), the image/comic viewer especially. Add only the English in code; Korean/Japanese go in `Lang/ko.json`, `Lang/ja.json`. Full translation is planned right before 1.0.
+- **Korean UI is complete** (2026-12-17, ~2,100 keys in `Lang/ko.json`). Release targets Korean and English communities; Japanese is deferred past 1.0. Keys from the bulk move are `<file area>.<English, cut at 48 chars>`. Not translated on purpose: tag category names (Artist, Genre, … are data), AI prompts, mpv/registry/Explorer-menu strings, key names, file-dialog filters for videos/subtitles. When adding text, add its Korean to ko.json in the same commit.
 
 ## Build and install
 - Brand assets: `assets/brand` (tierp.ico, icon PNGs, wordmark, logo_wide), built from `assets/design2.0` by

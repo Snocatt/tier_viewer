@@ -91,7 +91,7 @@ public static class SubtitleInfo
     {
         if (item.IsOnline) return "";
         var parts = new List<string>();
-        if (Embedded(item) is > 0) parts.Add("in file");
+        if (Embedded(item) is > 0) parts.Add(L.T("subtitleinfo.in file", "in file"));
         parts.AddRange(Sidecars(item).Select(l => l == "" ? "srt" : l));
         return string.Join(" ", parts);
     }

@@ -18,7 +18,7 @@ public sealed class ArenaPickWindow : Window
     readonly List<MediaItem> _all;
     readonly string _title;
     readonly ComboBox _channel = new() { Width = 300 };
-    readonly TextBox _words = new() { Width = 300, ToolTip = "Words in the title, channel or tags; #word = that hashtag or site tag. All words must match." };
+    readonly TextBox _words = new() { Width = 300, ToolTip = L.T("arenapick.Words in the title, channel or tags; #word = tha", "Words in the title, channel or tags; #word = that hashtag or site tag. All words must match.") };
     readonly TextBox _views = new() { Width = 90, ToolTip = "e.g. 10000, 10k, 1.5m" };
     readonly TextBox _likes = new() { Width = 90, ToolTip = "e.g. 500, 2k" };
     readonly ComboBox _uploaded = new() { Width = 200 };
@@ -33,23 +33,23 @@ public sealed class ArenaPickWindow : Window
     public Result? Chosen { get; private set; }
 
     static readonly (string Name, int Days)[] UploadChoices =
-        { ("Any time", 0), ("Last 30 days", 30), ("Last year", 365), ("Last 3 years", 1095), ("Older than a year", -365), ("Older than 3 years", -1095) };
+        { (L.T("arenapick.Any time", "Any time"), 0), (L.T("arenapick.Last 30 days", "Last 30 days"), 30), (L.T("arenapick.Last year", "Last year"), 365), (L.T("arenapick.Last 3 years", "Last 3 years"), 1095), (L.T("arenapick.Older than a year", "Older than a year"), -365), (L.T("arenapick.Older than 3 years", "Older than 3 years"), -1095) };
     static readonly string[] SeedChoices =
-        { "Random draw", "Most viewed first", "Most liked first", "Newest first", "Oldest first", "Longest first", "Shortest first", "Highest tier first" };
+        { L.T("arenapick.Random draw", "Random draw"), L.T("arenapick.Most viewed first", "Most viewed first"), L.T("arenapick.Most liked first", "Most liked first"), L.T("arenapick.Newest first", "Newest first"), L.T("arenapick.Oldest first", "Oldest first"), L.T("arenapick.Longest first", "Longest first"), L.T("arenapick.Shortest first", "Shortest first"), L.T("arenapick.Highest tier first", "Highest tier first") };
 
     public ArenaPickWindow(Library lib, IReadOnlyList<MediaItem> items, string title)
     {
         _lib = lib;
         _all = items.Where(i => i.IsOnline).ToList();
         _title = title;
-        Title = "Arena · choose the entrants";
+        Title = L.T("arenapick.Arena · choose the entrants", "Arena · choose the entrants");
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         Ui.Dress(this);
 
-        _channel.Items.Add("Any channel");
+        _channel.Items.Add(L.T("arenapick.Any channel", "Any channel"));
         foreach (var g in _all.GroupBy(i => i.Online!.Channel).Where(g => g.Key != "").OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
             _channel.Items.Add(new ComboBoxItem { Content = $"{g.Key} ({g.Count()})", Tag = g.Key });
         _channel.SelectedIndex = 0;
@@ -60,31 +60,31 @@ public sealed class ArenaPickWindow : Window
         foreach (var s in SeedChoices) _seed.Items.Add(s);
         _seed.SelectedIndex = 0;
 
-        _details = Ui.Btn("Read details", ReadDetails, "Read likes, upload day and hashtags from each video's page (a few seconds per video)");
-        _start = Ui.Btn("Start", Start);
+        _details = Ui.Btn(L.T("arenapick.Read details", "Read details"), ReadDetails, L.T("arenapick.Read likes, upload day and hashtags from each vi", "Read likes, upload day and hashtags from each video's page (a few seconds per video)"));
+        _start = Ui.Btn(L.T("arenapick.Start", "Start"), Start);
         _start.IsDefault = true;
-        var cancel = Ui.Btn("Cancel", Close);
+        var cancel = Ui.Btn(L.T("arenapick.Cancel", "Cancel"), Close);
         cancel.IsCancel = true;
 
         var len = new StackPanel { Orientation = Orientation.Horizontal };
         len.Children.Add(_minLen);
-        len.Children.Add(new TextBlock { Text = "  to  ", VerticalAlignment = VerticalAlignment.Center });
+        len.Children.Add(new TextBlock { Text = L.T("arenapick.to", "  to  "), VerticalAlignment = VerticalAlignment.Center });
         len.Children.Add(_maxLen);
 
         var root = new StackPanel { Margin = new Thickness(18, 4, 18, 14), MinWidth = 520 };
-        root.Children.Add(Ui.Heading($"Arena · {title}"));
-        root.Children.Add(Ui.Note($"{_all.Count} streaming videos. Empty boxes don't filter."));
-        root.Children.Add(Ui.Section("Who can enter"));
-        root.Children.Add(Ui.Row("Channel", _channel));
-        root.Children.Add(Ui.Row("Words or #hashtag", _words));
-        root.Children.Add(Ui.Row("Views at least", _views));
-        root.Children.Add(Ui.Row("Likes at least", _likes));
-        root.Children.Add(Ui.Row("Uploaded", _uploaded));
-        root.Children.Add(Ui.Row("Length", len, "minutes"));
-        root.Children.Add(Ui.Section("Bracket"));
-        root.Children.Add(Ui.Row("Entrants", _count));
-        root.Children.Add(Ui.Row("Seeding", _seed));
-        root.Children.Add(Ui.Note("Random draw picks at random among the matches. Any other order takes the top ones and seeds them, so #1 and #2 can only meet in the final.", 4));
+        root.Children.Add(Ui.Heading(L.F("arenapick.Arena · {}", "Arena · {0}", title)));
+        root.Children.Add(Ui.Note(L.F("arenapick.{} streaming videos. Empty boxes don't filter.", "{0} streaming videos. Empty boxes don't filter.", _all.Count)));
+        root.Children.Add(Ui.Section(L.T("arenapick.Who can enter", "Who can enter")));
+        root.Children.Add(Ui.Row(L.T("arenapick.Channel", "Channel"), _channel));
+        root.Children.Add(Ui.Row(L.T("arenapick.Words or #hashtag", "Words or #hashtag"), _words));
+        root.Children.Add(Ui.Row(L.T("arenapick.Views at least", "Views at least"), _views));
+        root.Children.Add(Ui.Row(L.T("arenapick.Likes at least", "Likes at least"), _likes));
+        root.Children.Add(Ui.Row(L.T("arenapick.Uploaded", "Uploaded"), _uploaded));
+        root.Children.Add(Ui.Row(L.T("arenapick.Length", "Length"), len, "minutes"));
+        root.Children.Add(Ui.Section(L.T("arenapick.Bracket", "Bracket")));
+        root.Children.Add(Ui.Row(L.T("arenapick.Entrants", "Entrants"), _count));
+        root.Children.Add(Ui.Row(L.T("arenapick.Seeding", "Seeding"), _seed));
+        root.Children.Add(Ui.Note(L.T("arenapick.Random draw picks at random among the matches. A", "Random draw picks at random among the matches. Any other order takes the top ones and seeds them, so #1 and #2 can only meet in the final."), 4));
         var bottom = new DockPanel { LastChildFill = true };
         var buttons = Ui.Buttons(_start, cancel);
         DockPanel.SetDock(buttons, Dock.Right);
@@ -162,11 +162,11 @@ public sealed class ArenaPickWindow : Window
         if (!IsLoaded) return;
         int n = Matches().Count, missing = _all.Count(i => i.Online!.Checked == null);
         int count = (int)(_count.SelectedItem ?? 8);
-        _status.Text = $"{n} of {_all.Count} videos match" + (n > 0 ? $"; {Math.Min(n, count)} will enter." : ".")
-            + (missing > 0 && NeedsDetails ? $"\n{missing} videos have no details yet (likes, upload day, hashtags), so these filters skip them. Read details first." : "");
+        _status.Text = L.F("arenapick.{} of {} videos match", "{0} of {1} videos match", n, _all.Count) + (n > 0 ? L.F("arenapick.; {} will enter.", "; {0} will enter.", Math.Min(n, count)) : ".")
+            + (missing > 0 && NeedsDetails ? L.F("arenapick.{} videos have no details yet (likes, upload day", "\n{0} videos have no details yet (likes, upload day, hashtags), so these filters skip them. Read details first.", missing) : "");
         _start.IsEnabled = n >= 2 && _reading == null;
         _details.IsEnabled = _reading == null && missing > 0;
-        _details.Content = missing > 0 ? $"Read details ({missing})" : "Details read";
+        _details.Content = missing > 0 ? L.F("arenapick.Read details ({})", "Read details ({0})", missing) : L.T("arenapick.Details read", "Details read");
     }
 
     async void ReadDetails()
@@ -193,14 +193,14 @@ public sealed class ArenaPickWindow : Window
             {
                 gate.Release();
                 done++;
-                if (!ct.IsCancellationRequested) _status.Text = $"Reading details {done} / {todo.Count}…  (Esc stops)";
+                if (!ct.IsCancellationRequested) _status.Text = L.F("arenapick.Reading details {} / {}… (Esc stops)", "Reading details {0} / {1}…  (Esc stops)", done, todo.Count);
             }
         }).ToList();
         try { await Task.WhenAll(tasks); } catch (OperationCanceledException) { }
         _lib.Save();
         _reading = null;
         Update();
-        if (failed > 0) _status.Text += $"\n{failed} could not be read (private, removed, or the site refused).";
+        if (failed > 0) _status.Text += L.F("arenapick.{} could not be read (private, removed, or the s", "\n{0} could not be read (private, removed, or the site refused).", failed);
     }
 
     void Start()
@@ -213,10 +213,10 @@ public sealed class ArenaPickWindow : Window
         IEnumerable<MediaItem> ordered;
         switch (seed)
         {
-            case 1: ordered = matches.OrderByDescending(i => i.Online!.Views ?? -1); label = i => i.Online!.Views is { } v ? Short(v) + " views" : "views ?"; break;
-            case 2: ordered = matches.OrderByDescending(i => i.Online!.Likes ?? -1); label = i => i.Online!.Likes is { } v ? Short(v) + " likes" : "likes ?"; break;
-            case 3: ordered = matches.OrderByDescending(i => Day(i.Online!) ?? DateTime.MinValue); label = i => Day(i.Online!)?.ToString("yyyy-MM-dd") ?? "date ?"; break;
-            case 4: ordered = matches.OrderBy(i => Day(i.Online!) ?? DateTime.MaxValue); label = i => Day(i.Online!)?.ToString("yyyy-MM-dd") ?? "date ?"; break;
+            case 1: ordered = matches.OrderByDescending(i => i.Online!.Views ?? -1); label = i => i.Online!.Views is { } v ? Short(v) + L.T("arenapick.views", " views") : L.T("arenapick.views ?", "views ?"); break;
+            case 2: ordered = matches.OrderByDescending(i => i.Online!.Likes ?? -1); label = i => i.Online!.Likes is { } v ? Short(v) + L.T("arenapick.likes", " likes") : L.T("arenapick.likes ?", "likes ?"); break;
+            case 3: ordered = matches.OrderByDescending(i => Day(i.Online!) ?? DateTime.MinValue); label = i => Day(i.Online!)?.ToString("yyyy-MM-dd") ?? L.T("arenapick.date ?", "date ?"); break;
+            case 4: ordered = matches.OrderBy(i => Day(i.Online!) ?? DateTime.MaxValue); label = i => Day(i.Online!)?.ToString("yyyy-MM-dd") ?? L.T("arenapick.date ?", "date ?"); break;
             case 5: ordered = matches.OrderByDescending(i => i.Duration ?? TimeSpan.Zero); label = i => i.DurationText; break;
             case 6: ordered = matches.OrderBy(i => i.Duration ?? TimeSpan.MaxValue); label = i => i.DurationText; break;
             case 7: ordered = matches.OrderByDescending(i => i.Stars ?? 0); label = i => i.Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "unrated"; break;

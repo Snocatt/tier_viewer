@@ -94,17 +94,17 @@ public sealed class TagBox : Grid
         if (isNew)
         {
             var cat = category == null ? "" :
-                TagStyle.Categories().Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase)) ? $"  in {category}" : $"  in new category {category}";
+                TagStyle.Categories().Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase)) ? L.F("tagbox.in {}", "  in {0}", category) : L.F("tagbox.in new category {}", "  in new category {0}", category);
             _list.Items.Add(new ListBoxItem
             {
-                Content = new TextBlock { Text = $"+ new tag  #{typed.Replace(' ', '_')}{cat}", FontStyle = FontStyles.Italic },
+                Content = new TextBlock { Text = L.F("tagbox.+ new tag #{}{}", "+ new tag  #{0}{1}", typed.Replace(' ', '_'), cat), FontStyle = FontStyles.Italic },
                 Tag = category == null ? typed : category + ":" + typed, Padding = new Thickness(6, 2, 6, 2), Focusable = false,
             });
         }
         else if (category != null && typed == "" && !TagStyle.Categories().Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase)))
             _list.Items.Add(new ListBoxItem
             {
-                Content = new TextBlock { Text = $"New category {category}: type the tag", FontStyle = FontStyles.Italic },
+                Content = new TextBlock { Text = L.F("tagbox.New category {}: type the tag", "New category {0}: type the tag", category), FontStyle = FontStyles.Italic },
                 Padding = new Thickness(6, 2, 6, 2), Focusable = false, IsEnabled = false,
             });
         var muted = (Brush)Application.Current.FindResource("MutedBrush");

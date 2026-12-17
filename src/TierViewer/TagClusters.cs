@@ -15,11 +15,11 @@ public static class TagClusters
 
     public static string Describe(Why w) => w switch
     {
-        Why.Spelling => "same spelling",
-        Why.Typo => "one letter apart",
-        Why.Contains => "name inside the other",
+        Why.Spelling => L.T("tagclusters.same spelling", "same spelling"),
+        Why.Typo => L.T("tagclusters.one letter apart", "one letter apart"),
+        Why.Contains => L.T("tagclusters.name inside the other", "name inside the other"),
         Why.Ai => L.T("tagcleanup.why.ai", "same meaning (AI)"),
-        _ => "always on the same files",
+        _ => L.T("tagclusters.always on the same files", "always on the same files"),
     };
 
     public sealed record Member(string Tag, int Count, int Here, Why Why);

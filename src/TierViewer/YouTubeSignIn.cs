@@ -34,14 +34,13 @@ public sealed class YouTubeSignIn : Window
     {
         _folder = folder;
         _silent = silent;
-        Title = "Sign in to YouTube";
+        Title = L.T("youtubesignin.Sign in to YouTube", "Sign in to YouTube");
         Width = 520;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Ui.Dress(this);
         _status.Foreground = (Brush)Application.Current.FindResource("MutedBrush");
-        _status.Text = "Your password goes to Google only. Tier Player keeps this sign-in on this PC to read your " +
-                       "liked videos, Watch later and playlists.";
+        _status.Text = L.T("youtubesignin.Your password goes to Google only. Tier Player k", "Your password goes to Google only. Tier Player keeps this sign-in on this PC to read your liked videos, Watch later and playlists.");
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
         var dock = new DockPanel();
         DockPanel.SetDock(_status, Dock.Top);
@@ -72,7 +71,7 @@ public sealed class YouTubeSignIn : Window
         }
         catch (Exception ex)
         {
-            Finish(null, "The sign-in window needs the Microsoft Edge WebView2 Runtime (part of Windows 11): " + ex.Message);
+            Finish(null, L.T("youtubesignin.The sign-in window needs the Microsoft Edge WebV", "The sign-in window needs the Microsoft Edge WebView2 Runtime (part of Windows 11): ") + ex.Message);
             return;
         }
         _web.CoreWebView2.NavigationCompleted += async (_, _) => await Check();
@@ -182,7 +181,7 @@ public sealed class YouTubeSignIn : Window
         if (_done) return;
         _done = true;
         Account = account;
-        if (message != "" && !_silent) MessageBox.Show(this, message, "Sign in to YouTube", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (message != "" && !_silent) MessageBox.Show(this, message, L.T("youtubesignin.Sign in to YouTube", "Sign in to YouTube"), MessageBoxButton.OK, MessageBoxImage.Warning);
         Close();
     }
 
@@ -230,7 +229,7 @@ public sealed class YouTubeSignIn : Window
         }
         var name = a.Name != "" ? a.Name : a.Email;
         // YouTube didn't say: the user names it (it can be renamed later in Streaming › Accounts).
-        if (name == "") name = Dialogs.AskText(owner, "Account name", "Signed in. A short name for this account:", "YouTube account")?.Trim() ?? "";
+        if (name == "") name = Dialogs.AskText(owner, L.T("youtubesignin.Account name", "Account name"), L.T("youtubesignin.Signed in. A short name for this account:", "Signed in. A short name for this account:"), "YouTube account")?.Trim() ?? "";
         if (name == "") name = "YouTube account";
         var unique = name;
         for (int n = 2; accounts.Any(x => x.Name == unique); n++) unique = $"{name} ({n})";

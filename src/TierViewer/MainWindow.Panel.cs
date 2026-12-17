@@ -46,7 +46,7 @@ public partial class MainWindow
         MainGrid.Children.Remove(Playlist);
         _playlistWindow = new Window
         {
-            Title = AppInfo.Name + " — Playlist",
+            Title = AppInfo.Name + L.T("main.panel.— Playlist", " — Playlist"),
             Content = Playlist,
             Width = Math.Max(_playlistWidth.Value, 400),
             Height = ActualHeight,

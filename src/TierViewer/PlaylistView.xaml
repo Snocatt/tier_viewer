@@ -88,11 +88,11 @@
                     <ControlTemplate TargetType="ListViewItem">
                         <Border x:Name="Row" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="6" Padding="8,7" Margin="0,8,6,2"
-                                ToolTip="Double-click: play only this group. Ctrl+click: add it to the playing groups.">
+                                ToolTip="{local:T 'playlistview.Double-click: play only this group. Ctrl+click:', En='Double-click: play only this group. Ctrl+click: add it to the playing groups.'}">
                             <DockPanel>
                                 <TextBlock x:Name="Arrow" Text="{Binding Arrow}" Tag="fold" Width="24" Cursor="Hand"
                                            FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}" Background="Transparent" ToolTip="Fold / unfold" />
+                                           Foreground="{StaticResource MutedBrush}" Background="Transparent" ToolTip="{local:T 'playlistview.Fold / unfold', En='Fold / unfold'}" />
                                 <Border Width="24" Height="24" CornerRadius="4" Margin="0,0,10,0"
                                         Background="{Binding Stars, Converter={StaticResource TierBrush}}"
                                         Visibility="{Binding IsTier, Converter={StaticResource BoolToVisible}}">
@@ -222,8 +222,8 @@
 <DockPanel>
         <!-- Playlist / Insight switch (Insight content is set by the main window). -->
         <StackPanel x:Name="ModeTabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,6,8,0">
-            <RadioButton x:Name="PlaylistMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="Playlist" FontSize="13" IsChecked="True" Checked="Mode_Checked" />
-            <RadioButton x:Name="InsightMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="Insight" FontSize="13" Checked="Mode_Checked" />
+            <RadioButton x:Name="PlaylistMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="{local:T 'playlistview.Playlist', En='Playlist'}" FontSize="13" IsChecked="True" Checked="Mode_Checked" />
+            <RadioButton x:Name="InsightMode" Style="{StaticResource TabButton}" GroupName="Mode" Content="{local:T 'playlistview.Insight', En='Insight'}" FontSize="13" Checked="Mode_Checked" />
         </StackPanel>
         <Grid>
         <ContentControl x:Name="InsightHost" Visibility="Collapsed" Focusable="False" />
@@ -232,20 +232,20 @@
             <DockPanel>
                 <Button x:Name="DetachButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A7;"
                         Width="30" Height="30" FontSize="14"
-                        ToolTip="Show the playlist in its own window" Click="DetachButton_Click" />
+                        ToolTip="{local:T 'playlistview.Show the playlist in its own window', En='Show the playlist in its own window'}" Click="DetachButton_Click" />
                 <Button x:Name="HiddenButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="6,0"
-                        Visibility="Collapsed" ToolTip="Show hidden groups again" Click="HiddenButton_Click" />
+                        Visibility="Collapsed" ToolTip="{local:T 'playlistview.Show hidden groups again', En='Show hidden groups again'}" Click="HiddenButton_Click" />
                 <TextBlock x:Name="HeaderText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
                            VerticalAlignment="Center" Margin="6,0" />
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" ToolTip="Group the list by tier, folder, tag or any other column (V)">
-                    <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tiers" Tag="tiers" IsChecked="True"
+                <StackPanel x:Name="Tabs" Orientation="Horizontal" ToolTip="{local:T 'playlistview.Group the list by tier folder tag or any other ', En='Group the list by tier, folder, tag or any other column (V)'}">
+                    <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="{local:T 'playlistview.Tiers', En='Tiers'}" Tag="tiers" IsChecked="True"
                                  Checked="Tab_Checked" />
-                    <RadioButton x:Name="FoldersTab" Style="{StaticResource TabButton}" GroupName="View" Content="Folders" Tag="folders"
+                    <RadioButton x:Name="FoldersTab" Style="{StaticResource TabButton}" GroupName="View" Content="{local:T 'playlistview.Folders', En='Folders'}" Tag="folders"
                                  Checked="Tab_Checked" />
-                    <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="Tags" Tag="tags"
+                    <RadioButton Style="{StaticResource TabButton}" GroupName="View" Content="{local:T 'playlistview.Tags', En='Tags'}" Tag="tags"
                                  Checked="Tab_Checked" />
                     <!-- Any other groupable column (PlaylistView.Groups.cs): a click opens the list; the tab shows the chosen one. -->
-                    <RadioButton x:Name="MoreTab" Style="{StaticResource TabButton}" GroupName="View" Content="More ▾" Tag=""
+                    <RadioButton x:Name="MoreTab" Style="{StaticResource TabButton}" GroupName="View" Content="{local:T 'playlistview.More ▾', En='More ▾'}" Tag=""
                                  Checked="Tab_Checked" PreviewMouseLeftButtonDown="MoreTab_PreviewMouseDown" />
                 </StackPanel>
             </DockPanel>
@@ -256,13 +256,13 @@
 
             <DockPanel Margin="0,12,6,4">
                 <Button x:Name="FilterButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="6,0,0,0" Padding="10,4"
-                        Content="Filters ▾" Click="FilterButton_Click" ToolTip="Clean-up presets, saved filters and actions on the matching files (F)" />
+                        Content="{local:T 'playlistview.Filters ▾', En='Filters ▾'}" Click="FilterButton_Click" ToolTip="{local:T 'playlistview.Clean-up presets saved filters and actions on t', En='Clean-up presets, saved filters and actions on the matching files (F)'}" />
             <Grid>
                 <TextBox x:Name="SearchBox" Padding="32,7,30,7" FontSize="14" TextChanged="SearchBox_TextChanged"
                          PreviewKeyDown="SearchBox_PreviewKeyDown" LostKeyboardFocus="SearchBox_LostKeyboardFocus" />
                 <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource MutedBrush}"
                            Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-                <TextBlock x:Name="SearchHint" Text="Search files or tiers..." Foreground="{StaticResource MutedBrush}"
+                <TextBlock x:Name="SearchHint" Text="{local:T 'playlistview.Search files or tiers...', En='Search files or tiers...'}" Foreground="{StaticResource MutedBrush}"
                            FontSize="14" Margin="35,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                 <!-- "?": cheat sheet of the search words, built from the column registry (PlaylistView.Filters.cs). -->
                 <Button x:Name="SearchHelpButton" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"

@@ -16,12 +16,12 @@ public sealed partial class PreferencesWindow : Window
     readonly Library? _library;
     readonly Action<string>? _run;
     readonly TextBlock _error = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap };
-    readonly TextBox _search = new() { Margin = new Thickness(10, 12, 10, 8), ToolTip = "Search settings (Ctrl+F)" };
-    readonly TextBlock _searchHint = new() { Text = "⌕ Search settings", IsHitTestVisible = false, Margin = new Thickness(20, 17, 0, 0) };
+    readonly TextBox _search = new() { Margin = new Thickness(10, 12, 10, 8), ToolTip = L.T("preferences.Search settings (Ctrl+F)", "Search settings (Ctrl+F)") };
+    readonly TextBlock _searchHint = new() { Text = L.T("preferences.⌕ Search settings", "⌕ Search settings"), IsHitTestVisible = false, Margin = new Thickness(20, 17, 0, 0) };
     readonly StackPanel _nav = new();
     readonly StackPanel _pages = new() { Margin = new Thickness(22, 14, 22, 18) };
     readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly TextBlock _noMatch = new() { Text = "No setting matches.", Visibility = Visibility.Collapsed };
+    readonly TextBlock _noMatch = new() { Text = L.T("preferences.No setting matches.", "No setting matches."), Visibility = Visibility.Collapsed };
     readonly List<Page> _pageList = new();
     int _shown;
 
@@ -37,7 +37,7 @@ public sealed partial class PreferencesWindow : Window
     {
         _library = library;
         _run = run;
-        Title = "Preferences";
+        Title = L.T("preferences.Preferences", "Preferences");
         Width = 820;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -67,8 +67,8 @@ public sealed partial class PreferencesWindow : Window
             else if (e.Key == Key.Escape && _search.Text.Length > 0) { _search.Text = ""; e.Handled = true; }
         };
 
-        var save = new Button { Content = "Save", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var save = new Button { Content = L.T("preferences.Save", "Save"), IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("preferences.Cancel", "Cancel"), IsCancel = true, MinWidth = 90 };
         save.Click += (_, _) => Save();
         var footer = new DockPanel { Margin = new Thickness(18, 10, 18, 14), LastChildFill = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { save, cancel } };
@@ -100,6 +100,7 @@ public sealed partial class PreferencesWindow : Window
     /// <param name="shown">The name shown (translated); <paramref name="name"/> stays the id for links.</param>
     void AddPage(string name, string words, StackPanel panel, string? shown = null)
     {
+        shown ??= L.T("prefs.page." + name, name);
         panel.Children.Insert(0, Ui.Heading(shown ?? name, top: 0, bottom: 4, size: 20));
         int index = _pageList.Count;
         var nav = new Button
@@ -206,7 +207,7 @@ public sealed partial class PreferencesWindow : Window
     FrameworkElement Related(params (string Text, Action Click)[] links)
     {
         var box = new StackPanel();
-        box.Children.Add(new TextBlock { Text = "RELATED", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.MutedBrush, Margin = new Thickness(0, 20, 0, 2) });
+        box.Children.Add(new TextBlock { Text = L.T("prefs.RELATED", "RELATED"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.MutedBrush, Margin = new Thickness(0, 20, 0, 2) });
         var wrap = new WrapPanel();
         foreach (var (text, click) in links) wrap.Children.Add(Ui.Link(text, click));
         box.Children.Add(wrap);

@@ -44,7 +44,7 @@ public partial class MainWindow
     /// <summary>The home key: show Insight over a playing video (pausing it), or go back to the video.</summary>
     void ToggleHome()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.insight.Open a folder first", "Open a folder first")); return; }
         if (!_homeVisible)
         {
             _pausedForHome = _current != null && !_stopped && !_paused;
@@ -102,22 +102,22 @@ public partial class MainWindow
         var steps = new List<HomeStep>();
         int unrated = PlaylistView.CountMatching(shown, "unrated");
         if (unrated > 0)
-            steps.Add(new("Rate", $"{unrated} unrated", "Play them in a row. Rating one moves to the next.", "Start",
+            steps.Add(new(L.T("main.insight.Rate", "Rate"), L.F("main.insight.{} unrated", "{0} unrated", unrated), L.T("main.insight.Play them in a row. Rating one moves to the next", "Play them in a row. Rating one moves to the next."), L.T("main.insight.Start", "Start"),
                 Hotkeys.FirstKey("unrated"), () => { if (!_unratedOnly) RunCommand("unrated"); }));
         var untagged = shown.Where(i => PlaylistView.WordMatches(i, "untagged")).ToList();
         if (untagged.Count > 0)
-            steps.Add(new("Tag", $"{untagged.Count} {(untagged.Count == 1 ? "file has" : "files have")} no tags", "Look them up online one by one.", "Look up",
+            steps.Add(new(L.T("main.insight.Tag", "Tag"), L.F("main.insight.{} {} no tags", "{0} {1} no tags", untagged.Count, (untagged.Count == 1 ? "file has" : "files have")), L.T("main.insight.Look them up online one by one.", "Look them up online one by one."), L.T("main.insight.Look up", "Look up"),
                 "", () => LookUpTagsBatch(untagged)));
         if (_library != null && TagClusters.Find(_library) is { Count: > 0 } clusters)
-            steps.Add(new("Organize", $"{clusters.Count} {(clusters.Count == 1 ? "group" : "groups")} of similar tags",
-                string.Join(" / ", clusters[0].Others.Select(m => m.Tag).Prepend(clusters[0].Target).Take(3)) + (clusters.Count > 1 ? " and others." : "."),
-                "Clean up", Hotkeys.FirstKey("tagcleanup"), () => RunCommand("tagcleanup")));
+            steps.Add(new(L.T("main.insight.Organize", "Organize"), L.F("main.insight.{} {} of similar tags", "{0} {1} of similar tags", clusters.Count, (clusters.Count == 1 ? "group" : "groups")),
+                string.Join(" / ", clusters[0].Others.Select(m => m.Tag).Prepend(clusters[0].Target).Take(3)) + (clusters.Count > 1 ? L.T("main.insight.and others.", " and others.") : "."),
+                L.T("main.insight.Clean up", "Clean up"), Hotkeys.FirstKey("tagcleanup"), () => RunCommand("tagcleanup")));
         if (Config.Tiers.Count > 0 && Config.ByStars(Config.Tiers.Max(t => t.Stars)) is { } top
             && PlaylistView.CountMatching(shown, top.Label + "-tier") >= 2)
         {
             var best = shown.Where(i => PlaylistView.WordMatches(i, top.Label + "-tier")).ToList();
-            steps.Add(new("Enjoy", $"{top.Label} tier has {best.Count} files", "Find the best one with a tournament.", "Tournament",
-                Hotkeys.FirstKey("tournament"), () => InsightTournament($"{top.Label} tier", best)));
+            steps.Add(new(L.T("main.insight.Enjoy", "Enjoy"), L.F("main.insight.{} tier has {} files", "{0} tier has {1} files", top.Label, best.Count), L.T("main.insight.Find the best one with a tournament.", "Find the best one with a tournament."), L.T("main.insight.Tournament", "Tournament"),
+                Hotkeys.FirstKey("tournament"), () => InsightTournament(L.F("main.insight.{} tier", "{0} tier", top.Label), best)));
         }
         return steps;
     }
@@ -129,12 +129,12 @@ public partial class MainWindow
         int waiting = SubtitleQueue.Read().Items.Count(i => i.State is "waiting" or "working");
         return new()
         {
-            T("Arena", "Pick the better of two", "tournament"),
-            T("Trophy Room", "Hall of Fame, tags of the week", "trophy"),
-            T("Streaming Center", "YouTube lists, rated like files", "streaming"),
-            new("✦ AI subtitles", "Make subtitles for videos", waiting > 0 ? $"{waiting} waiting" : "", ShowSubtitleHelper),
-            T("Clean-up", "Filters, collections, duplicates", "filters"),
-            T("Reorganize folders", "By tier, tag, year", "reorganize"),
+            T(L.T("main.insight.Arena", "Arena"), L.T("main.insight.Pick the better of two", "Pick the better of two"), "tournament"),
+            T(L.T("main.insight.Trophy Room", "Trophy Room"), L.T("main.insight.Hall of Fame, tags of the week", "Hall of Fame, tags of the week"), "trophy"),
+            T(L.T("main.insight.Streaming Center", "Streaming Center"), L.T("main.insight.YouTube lists, rated like files", "YouTube lists, rated like files"), "streaming"),
+            new(L.T("main.insight.✦ AI subtitles", "✦ AI subtitles"), L.T("main.insight.Make subtitles for videos", "Make subtitles for videos"), waiting > 0 ? L.F("main.insight.{} waiting", "{0} waiting", waiting) : "", ShowSubtitleHelper),
+            T(L.T("main.insight.Clean-up", "Clean-up"), L.T("main.insight.Filters, collections, duplicates", "Filters, collections, duplicates"), "filters"),
+            T(L.T("main.insight.Reorganize folders", "Reorganize folders"), L.T("main.insight.By tier, tag, year", "By tier, tag, year"), "reorganize"),
         };
     }
 
@@ -155,7 +155,7 @@ public partial class MainWindow
         else if (Insight.Summary(InsightGroups()) is { Length: > 0 } summary)
         {
             var key = Hotkeys.FirstKey("home");
-            Dispatcher.BeginInvoke(() => Osd($"Insight: {summary}{(key != "" ? $"  ({key})" : "")}"), DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(() => Osd(L.F("main.insight.Insight: {}{}", "Insight: {0}{1}", summary, (key != "" ? $"  ({key})" : ""))), DispatcherPriority.ApplicationIdle);
         }
     }
 
@@ -184,11 +184,11 @@ public partial class MainWindow
     {
         var items = g.Items.Select(x => x.Item).ToList();
         if (items.Count == 0) return;
-        _rerateLabel = "Re-rate: " + g.Title;
+        _rerateLabel = L.T("main.insight.Re-rate:", "Re-rate: ") + g.Title;
         Playlist.PlayOnly(items, _rerateLabel);
         _rerate = items.ToHashSet();
         Play(items[0]);
-        Osd($"Re-rate {items.Count}: rating one moves on to the next");
+        Osd(L.F("main.insight.Re-rate {}: rating one moves on to the next", "Re-rate {0}: rating one moves on to the next", items.Count));
     }
 
     /// <summary>Called after a rating: in re-rate, go on to the next file of the group. True when handled.</summary>
@@ -205,7 +205,7 @@ public partial class MainWindow
             if (_current != item || _rerate == null) return;
             var next = Playlist.PlayOrder().FirstOrDefault(i => _rerate.Contains(i));
             if (next != null) Play(next);
-            else { _rerate = null; Osd("Re-rate: done"); }
+            else { _rerate = null; Osd(L.T("main.insight.Re-rate: done", "Re-rate: done")); }
         };
         _afterRating.Start();
         return true;

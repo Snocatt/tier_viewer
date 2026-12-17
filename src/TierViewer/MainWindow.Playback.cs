@@ -36,7 +36,7 @@ public partial class MainWindow
         _timePos = 0;
         PlayPauseButton.Content = ""; // play
         UpdateTime();
-        StatusText.Text = "Stopped";
+        StatusText.Text = L.T("main.playback.Stopped", "Stopped");
         if (_library != null)
         {
             // The file is free now: moves waiting for it can run.
@@ -77,7 +77,7 @@ public partial class MainWindow
         _codec = _channels = null;
         if (item.IsOnline) ApplyStreamFormat();
         _mpv!.Play(item.FullPath, start);
-        if (start is { } resumeAt) Osd("Resumed at " + FormatTime(resumeAt, _duration));
+        if (start is { } resumeAt) Osd(L.T("main.playback.Resumed at", "Resumed at ") + FormatTime(resumeAt, _duration));
         Playlist.ShowCurrent(item);
         Title = PlayingTitle(item);
         UpdateInfo();
@@ -135,7 +135,7 @@ public partial class MainWindow
         if (NextInOrder(+1) is { } next) { Play(next); return; }
         _mpv?.Command("stop");
         if (_library != null) { _library.Playing = null; _library.ProcessPending(); }
-        Osd("End of " + (Playlist.Scope.Count > 0 ? Playlist.ScopeLabel : "playlist"));
+        Osd(L.T("main.playback.End of", "End of ") + (Playlist.Scope.Count > 0 ? Playlist.ScopeLabel : "playlist"));
         _stopped = true; // play starts the last file again
         PlayPauseButton.Content = "\uE768";
         ShowHome(true);
@@ -147,17 +147,17 @@ public partial class MainWindow
         _seen.Clear();
         _history.Clear();
         UpdateModes();
-        Osd(on ? "Random: on" : "Random: off");
+        Osd(on ? L.T("main.playback.Random: on", "Random: on") : L.T("main.playback.Random: off", "Random: off"));
     }
 
     RepeatMode _repeat = Settings.Current.Repeat;
 
     static readonly (string Icon, string Text)[] RepeatLooks =
     {
-        ("", "Repeat: off"),
-        ("", "Repeat: the whole list"),
-        ("", "Repeat: this group"),
-        ("", "Repeat: this file"),
+        ("", L.T("main.playback.Repeat: off", "Repeat: off")),
+        ("", L.T("main.playback.Repeat: the whole list", "Repeat: the whole list")),
+        ("", L.T("main.playback.Repeat: this group", "Repeat: this group")),
+        ("", L.T("main.playback.Repeat: this file", "Repeat: this file")),
     };
 
     void SetRepeat(RepeatMode mode, bool announce = true)
@@ -186,7 +186,7 @@ public partial class MainWindow
             _seen.Clear(); // everything had a turn: start a new round
             pool = candidates;
         }
-        if (pool.Count == 0) { Osd("Random: nothing else to play"); return; }
+        if (pool.Count == 0) { Osd(L.T("main.playback.Random: nothing else to play", "Random: nothing else to play")); return; }
 
         var pick = pool[Random.Shared.Next(pool.Count)];
         if (_current != null) { _seen.Add(_current); _history.Add(_current); }
@@ -203,7 +203,7 @@ public partial class MainWindow
             _history.RemoveAt(_history.Count - 1);
             if (_library?.Items.Contains(item) == true) { Play(item); return; }
         }
-        Osd("Nothing earlier in this random run");
+        Osd(L.T("main.playback.Nothing earlier in this random run", "Nothing earlier in this random run"));
     }
 
 }

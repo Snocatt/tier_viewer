@@ -28,7 +28,7 @@ public sealed partial class PreferencesWindow
         Array.IndexOf(QualityChoices, Settings.Current.StreamQuality));
     readonly CheckBox _downloadAny = new()
     {
-        Content = "Show Download for every site, not only videos whose license allows it",
+        Content = L.T("preferences.tags.Show Download for every site, not only videos wh", "Show Download for every site, not only videos whose license allows it"),
         IsChecked = Settings.Current.DownloadAnySite,
     };
     readonly TextBox _downloadFolder = new() { Text = Settings.Current.DownloadFolder, Width = 300 };
@@ -36,11 +36,11 @@ public sealed partial class PreferencesWindow
     StackPanel BuildTags()
     {
         var page = new StackPanel();
-        page.Children.Add(Section("Quick tags"));
-        page.Children.Add(Ui.Muted("Quick-tag keys (key:tag, separated by commas)"));
+        page.Children.Add(Section(L.T("preferences.tags.Quick tags", "Quick tags")));
+        page.Children.Add(Ui.Muted(L.T("preferences.tags.Quick-tag keys (key:tag, separated by commas)", "Quick-tag keys (key:tag, separated by commas)")));
         page.Children.Add(_tagKeys);
 
-        page.Children.Add(Section("Tag search"));
+        page.Children.Add(Section(L.T("preferences.tags.Tag search", "Tag search")));
         page.Children.Add(Ui.Spaced(_adultSources));
         page.Children.Add(Ui.Note(L.T("prefs.adultSourcesNote", "Anime and manga (AniList, MangaDex) need no key. Comic doujinshi (E-Hentai, also found by a hitomi.la or nhentai number in the name) and the adult video sources below are listed only with this on. Only titles and tags are read, never pages.")));
         // Adult feature: hidden until adult sources are on, off by default.
@@ -52,50 +52,48 @@ public sealed partial class PreferencesWindow
         _adultSources.Unchecked += (_, _) => ShowGallery();
         ShowGallery();
         page.Children.Add(gallery);
-        page.Children.Add(Ui.Note("Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, " +
-            "then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key."));
-        page.Children.Add(Ui.Row("TMDB API key", _tmdbKey));
-        page.Children.Add(Ui.Note("Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials."));
-        page.Children.Add(Ui.Row("Rule34 user id", _r34User));
-        page.Children.Add(Ui.Row("Rule34 API key", _r34Key));
-        page.Children.Add(Ui.Note("Western scenes: StashDB (stashdb.org, invite-only account → profile → API key)."));
-        page.Children.Add(Ui.Row("StashDB API key", _stashKey));
-        page.Children.Add(Related(Cmd("Manage tags…", "tagmanager"), Cmd("Clean up similar tags…", "tagcleanup"),
-            Cmd("Sort tags into categories with AI…", "tagai"), Cmd("Folder names to tags", "import")));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Movies and TV are looked up on TMDB, which needs", "Movies and TV are looked up on TMDB, which needs a free API key: sign up at themoviedb.org, then Settings → API. Paste the API key or the read access token here. JAV codes (R18.dev) need no key.")));
+        page.Children.Add(Ui.Row(L.T("preferences.tags.TMDB API key", "TMDB API key"), _tmdbKey));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Rule34 videos (rule34.xxx) need a free account:", "Rule34 videos (rule34.xxx) need a free account: log in, then My Account → Options → API Access Credentials.")));
+        page.Children.Add(Ui.Row(L.T("preferences.tags.Rule34 user id", "Rule34 user id"), _r34User));
+        page.Children.Add(Ui.Row(L.T("preferences.tags.Rule34 API key", "Rule34 API key"), _r34Key));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Western scenes: StashDB (stashdb.org, invite-onl", "Western scenes: StashDB (stashdb.org, invite-only account → profile → API key).")));
+        page.Children.Add(Ui.Row(L.T("preferences.tags.StashDB API key", "StashDB API key"), _stashKey));
+        page.Children.Add(Related(Cmd(L.T("preferences.tags.Manage tags…", "Manage tags…"), "tagmanager"), Cmd(L.T("preferences.tags.Clean up similar tags…", "Clean up similar tags…"), "tagcleanup"),
+            Cmd("Sort tags into categories with AI…", "tagai"), Cmd(L.T("preferences.tags.Folder names to tags", "Folder names to tags"), "import")));
         return page;
     }
 
     StackPanel BuildStreaming()
     {
         var page = new StackPanel();
-        page.Children.Add(Section("Playing"));
-        page.Children.Add(Ui.Row("Streaming quality", _quality));
-        page.Children.Add(Ui.Note("Highest quality for online videos. While one plays, right-click the video › Quality to change it."));
-        page.Children.Add(Section("Downloading"));
-        page.Children.Add(Ui.Note("Download in the Streaming Center is on for videos under a free license (Creative Commons, public domain). " +
-            "Many sites, YouTube included, don't allow downloading in their terms; turning this on is your decision and responsibility."));
+        page.Children.Add(Section(L.T("preferences.tags.Playing", "Playing")));
+        page.Children.Add(Ui.Row(L.T("preferences.tags.Streaming quality", "Streaming quality"), _quality));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Highest quality for online videos. While one pla", "Highest quality for online videos. While one plays, right-click the video › Quality to change it.")));
+        page.Children.Add(Section(L.T("preferences.tags.Downloading", "Downloading")));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Download in the Streaming Center is on for video", "Download in the Streaming Center is on for videos under a free license (Creative Commons, public domain). Many sites, YouTube included, don't allow downloading in their terms; turning this on is your decision and responsibility.")));
         page.Children.Add(Ui.Spaced(_downloadAny));
-        var browse = Ui.Btn("Browse…", () =>
+        var browse = Ui.Btn(L.T("preferences.tags.Browse…", "Browse…"), () =>
         {
             var dlg = new Microsoft.Win32.OpenFolderDialog
             {
-                Title = "Folder for downloaded videos",
+                Title = L.T("preferences.tags.Folder for downloaded videos", "Folder for downloaded videos"),
                 InitialDirectory = Directory.Exists(_downloadFolder.Text.Trim()) ? _downloadFolder.Text.Trim() : Downloads.DefaultFolder,
             };
             if (dlg.ShowDialog(this) == true) _downloadFolder.Text = dlg.FolderName;
         });
         browse.Margin = new Thickness(6, 0, 0, 0);
-        var folderRow = Ui.Row("Download folder", _downloadFolder);
+        var folderRow = Ui.Row(L.T("preferences.tags.Download folder", "Download folder"), _downloadFolder);
         folderRow.Children.Add(browse);
         page.Children.Add(folderRow);
-        page.Children.Add(Ui.Note("Empty = " + Downloads.DefaultFolder));
-        page.Children.Add(Related(Cmd("Streaming Center…", "streaming"), Cmd("Streaming accounts…", "accounts")));
+        page.Children.Add(Ui.Note(L.T("preferences.tags.Empty =", "Empty = ") + Downloads.DefaultFolder));
+        page.Children.Add(Related(Cmd(L.T("preferences.tags.Streaming Center…", "Streaming Center…"), "streaming"), Cmd(L.T("preferences.tags.Streaming accounts…", "Streaming accounts…"), "accounts")));
         return page;
     }
 
     bool CheckTags() =>
         string.IsNullOrWhiteSpace(_tagKeys.Text) || Config.ParseTags(_tagKeys.Text).Count > 0
-        || Fail("Tags and tag search", "Quick-tag keys look like  a:action, s:scenery");
+        || Fail("Tags and tag search", L.T("preferences.tags.Quick-tag keys look like a:action, s:scenery", "Quick-tag keys look like  a:action, s:scenery"));
 
     void SaveTags(Settings s)
     {

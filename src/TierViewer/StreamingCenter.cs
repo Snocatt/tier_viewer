@@ -23,8 +23,8 @@ public sealed class StreamingCenter : Window
     readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 6, 14, 10) };
     readonly Button _sync, _addToList, _play, _arena, _remove, _findLists, _download;
-    const string SignIn = "Sign in to YouTube…";
-    const string NoAccount = "No account (public videos)";
+    static readonly string SignIn = L.T("streamingcenter.Sign in to YouTube…", "Sign in to YouTube…");
+    static readonly string NoAccount = L.T("streamingcenter.No account (public videos)", "No account (public videos)");
 
     /// <summary>One entry on the left: a list, the loose videos, or a heading.</summary>
     sealed record Section(string Label, StreamList? List, bool Loose = false, bool Heading = false, string Kind = "");
@@ -33,7 +33,7 @@ public sealed class StreamingCenter : Window
     {
         _main = main;
         _lib = streaming;
-        Title = "Streaming Center";
+        Title = L.T("streamingcenter.Streaming Center", "Streaming Center");
         Width = 1100;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -47,11 +47,11 @@ public sealed class StreamingCenter : Window
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
         // ---- top: account picker and address box ----
-        var addr = Ui.Btn("Open address…  (Ctrl+L)", () => _main.RunCommand("openurl"));
-        _findLists = Ui.Btn("Find my playlists", FindLists);
+        var addr = Ui.Btn(L.T("streamingcenter.Open address… (Ctrl+L)", "Open address…  (Ctrl+L)"), () => _main.RunCommand("openurl"));
+        _findLists = Ui.Btn(L.T("streamingcenter.Find my playlists", "Find my playlists"), FindLists);
         var top = new DockPanel { Margin = new Thickness(14, 12, 14, 8) };
         var left = new StackPanel { Orientation = Orientation.Horizontal };
-        left.Children.Add(new TextBlock { Text = "Account", VerticalAlignment = VerticalAlignment.Center, Foreground = muted });
+        left.Children.Add(new TextBlock { Text = L.T("streamingcenter.Account", "Account"), VerticalAlignment = VerticalAlignment.Center, Foreground = muted });
         left.Children.Add(_account);
         left.Children.Add(_findLists);
         DockPanel.SetDock(addr, Dock.Right);
@@ -59,16 +59,16 @@ public sealed class StreamingCenter : Window
         top.Children.Add(left);
 
         // ---- right: the section's videos ----
-        _sync = Ui.Btn("Sync", () => SyncSelected());
-        _sync.ToolTip = "Read this list from the site again (F5): new videos come in, and videos removed here come back";
-        _addToList = Ui.Btn("Add to list", AddToList);
-        _addToList.ToolTip = "Put the selected videos (none selected: the whole section) in the player's list";
-        _play = Ui.Btn("Play", () => Play(null));
-        _arena = Ui.Btn("Arena", Arena);
-        _arena.ToolTip = "A tournament with this list's videos (up to 64, drawn at random)";
-        _remove = Ui.Btn("Remove", RemoveSelected);
-        _remove.ToolTip = "Take the selected videos out of the Streaming Center (Del). Sync brings them back.";
-        _download = Ui.Btn("Download", Download);
+        _sync = Ui.Btn(L.T("streamingcenter.Sync", "Sync"), () => SyncSelected());
+        _sync.ToolTip = L.T("streamingcenter.Read this list from the site again (F5): new vid", "Read this list from the site again (F5): new videos come in, and videos removed here come back");
+        _addToList = Ui.Btn(L.T("streamingcenter.Add to list", "Add to list"), AddToList);
+        _addToList.ToolTip = L.T("streamingcenter.Put the selected videos (none selected: the whol", "Put the selected videos (none selected: the whole section) in the player's list");
+        _play = Ui.Btn(L.T("streamingcenter.Play", "Play"), () => Play(null));
+        _arena = Ui.Btn(L.T("streamingcenter.Arena", "Arena"), Arena);
+        _arena.ToolTip = L.T("streamingcenter.A tournament with this list's videos (up to 64,", "A tournament with this list's videos (up to 64, drawn at random)");
+        _remove = Ui.Btn(L.T("streamingcenter.Remove", "Remove"), RemoveSelected);
+        _remove.ToolTip = L.T("streamingcenter.Take the selected videos out of the Streaming Ce", "Take the selected videos out of the Streaming Center (Del). Sync brings them back.");
+        _download = Ui.Btn(L.T("streamingcenter.Download", "Download"), Download);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _sync, _addToList, _play, _arena, _download, _remove } };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(buttons, Dock.Right);
@@ -77,12 +77,12 @@ public sealed class StreamingCenter : Window
 
         var grid = new GridView();
         grid.Columns.Add(CoverCol());
-        grid.Columns.Add(Col("Tier", nameof(MediaItem.TierLabel), 50));
-        grid.Columns.Add(Col("In list", nameof(MediaItem.ListedMark), 55));
-        grid.Columns.Add(Col("Title", nameof(MediaItem.Name), 420));
-        grid.Columns.Add(Col("Channel", nameof(MediaItem.Channel), 150));
-        grid.Columns.Add(Col("Time", nameof(MediaItem.DurationText), 70));
-        grid.Columns.Add(Col("Tags", nameof(MediaItem.TagsText), 180));
+        grid.Columns.Add(Col(L.T("streamingcenter.Tier", "Tier"), nameof(MediaItem.TierLabel), 50));
+        grid.Columns.Add(Col(L.T("streamingcenter.In list", "In list"), nameof(MediaItem.ListedMark), 55));
+        grid.Columns.Add(Col(L.T("streamingcenter.Title", "Title"), nameof(MediaItem.Name), 420));
+        grid.Columns.Add(Col(L.T("streamingcenter.Channel", "Channel"), nameof(MediaItem.Channel), 150));
+        grid.Columns.Add(Col(L.T("streamingcenter.Time", "Time"), nameof(MediaItem.DurationText), 70));
+        grid.Columns.Add(Col(L.T("streamingcenter.Tags", "Tags"), nameof(MediaItem.TagsText), 180));
         _videos.View = grid;
         _videos.ItemContainerStyle = RowStyle();
         _videos.ContextMenu = new ContextMenu();
@@ -150,12 +150,12 @@ public sealed class StreamingCenter : Window
             else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _videos.Focus(); _videos.SelectAll(); }
             else if (e.Key == Key.F5) { e.Handled = true; SyncSelected(); }
             else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && Picked() is { Count: > 0 } c)
-            { e.Handled = true; try { Clipboard.SetText(string.Join(Environment.NewLine, c.Select(i => i.FullPath))); _status.Text = $"Copied {c.Count} address(es)."; } catch { } }
+            { e.Handled = true; try { Clipboard.SetText(string.Join(Environment.NewLine, c.Select(i => i.FullPath))); _status.Text = L.F("streamingcenter.Copied {} address(es).", "Copied {0} address(es).", c.Count); } catch { } }
             else if (Keyboard.Modifiers == ModifierKeys.None && RatingKey(e.Key) is (true, var stars) && Picked() is { Count: > 0 } r)
             {
                 // 1-5 rate, 0 / ` clear: like the player.
                 e.Handled = true;
-                _lib.Batch("Rate", () => { foreach (var i in r) _lib.Rate(i, stars); });
+                _lib.Batch(L.T("streamingcenter.Rate", "Rate"), () => { foreach (var i in r) _lib.Rate(i, stars); });
             }
             else if (Keyboard.FocusedElement is not TextBox && (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.None
                      || e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control))
@@ -221,15 +221,15 @@ public sealed class StreamingCenter : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Avatar(acc, 22));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = acc == null ? "Not signed in" : acc.Shown, FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = acc == null ? L.T("streamingcenter.Not signed in", "Not signed in") : acc.Shown, FontWeight = FontWeights.SemiBold });
         if (acc is { SignedOut: true })
-            text.Children.Add(new TextBlock { Text = "Signed out · click to sign in again", FontSize = 11, Foreground = Ui.Res("AccentBrush") });
+            text.Children.Add(new TextBlock { Text = L.T("streamingcenter.Signed out · click to sign in again", "Signed out · click to sign in again"), FontSize = 11, Foreground = Ui.Res("AccentBrush") });
         else if (acc == null)
-            text.Children.Add(new TextBlock { Text = "Public videos · click to sign in", FontSize = 11, Foreground = Ui.MutedBrush });
+            text.Children.Add(new TextBlock { Text = L.T("streamingcenter.Public videos · click to sign in", "Public videos · click to sign in"), FontSize = 11, Foreground = Ui.MutedBrush });
         row.Children.Add(text);
         row.Children.Add(new TextBlock { Text = "  ", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.MutedBrush });
         _account.Content = row;
-        _account.ToolTip = acc == null ? "Sign in to YouTube to see your liked videos, Watch later and playlists"
+        _account.ToolTip = acc == null ? L.T("streamingcenter.Sign in to YouTube to see your liked videos, Wat", "Sign in to YouTube to see your liked videos, Watch later and playlists")
             : acc.Details != "" ? acc.Details : null;
     }
 
@@ -269,26 +269,26 @@ public sealed class StreamingCenter : Window
         foreach (var a in Settings.Current.StreamingAccounts)
         {
             var acc = a;
-            var mi = Menus.Item(acc.Shown + (acc.SignedOut ? "  (signed out)" : ""), () => UseAccount(acc.Name), isChecked: acc == current, tip: acc.Details != "" ? acc.Details : null);
+            var mi = Menus.Item(acc.Shown + (acc.SignedOut ? L.T("streamingcenter.(signed out)", "  (signed out)") : ""), () => UseAccount(acc.Name), isChecked: acc == current, tip: acc.Details != "" ? acc.Details : null);
             menu.Items.Add(mi);
         }
         menu.Items.Add(Menus.Item(NoAccount, () => UseAccount(""), isChecked: current == null));
         menu.Items.Add(new Separator());
-        var signIn = Menus.Item(Settings.Current.StreamingAccounts.Count == 0 ? SignIn : "Sign in to another account…", SignInNew);
+        var signIn = Menus.Item(Settings.Current.StreamingAccounts.Count == 0 ? SignIn : L.T("streamingcenter.Sign in to another account…", "Sign in to another account…"), SignInNew);
         signIn.FontWeight = FontWeights.SemiBold;
         menu.Items.Add(signIn);
         if (current != null)
         {
-            if (current.WebProfile != "") menu.Items.Add(Menus.Item("Sign in again", () => { if (YouTubeSignIn.SignInAgain(this, current)) UseAccount(current.Name); }));
-            menu.Items.Add(Menus.Item("Rename this account…", () => { if (_main.RenameAccount(this, current)) UseAccount(current.Name); }));
-            menu.Items.Add(Menus.Item($"Sign out of {current.Shown}…", () => SignOut(current)));
+            if (current.WebProfile != "") menu.Items.Add(Menus.Item(L.T("streamingcenter.Sign in again", "Sign in again"), () => { if (YouTubeSignIn.SignInAgain(this, current)) UseAccount(current.Name); }));
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Rename this account…", "Rename this account…"), () => { if (_main.RenameAccount(this, current)) UseAccount(current.Name); }));
+            menu.Items.Add(Menus.Item(L.F("streamingcenter.Sign out of {}…", "Sign out of {0}…", current.Shown), () => SignOut(current)));
         }
         menu.Items.Add(new Separator());
-        menu.Items.Add(Menus.Item("Other ways to sign in (Firefox, cookies.txt)…", () =>
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Other ways to sign in (Firefox, cookies.txt)…", "Other ways to sign in (Firefox, cookies.txt)…"), () =>
         {
             new AccountsWindow { Owner = this }.ShowDialog();
             UseAccount(StreamingAccount.Find(_accountName) != null ? _accountName : Settings.Current.StreamingAccounts.LastOrDefault()?.Name ?? "");
-        }, tip: "For when Google refuses the sign-in window"));
+        }, tip: L.T("streamingcenter.For when Google refuses the sign-in window", "For when Google refuses the sign-in window")));
         menu.IsOpen = true;
     }
 
@@ -302,12 +302,12 @@ public sealed class StreamingCenter : Window
 
     void SignOut(StreamingAccount acc)
     {
-        if (MessageBox.Show(this, $"Sign out of {acc.Shown}?\n\nTier Player forgets this sign-in on this PC. Its lists and videos stay in the Streaming Center; signing in again brings the account back.",
-                "Sign out", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.F("streamingcenter.Sign out of {}? Tier Player forgets this sign-in", "Sign out of {0}?\n\nTier Player forgets this sign-in on this PC. Its lists and videos stay in the Streaming Center; signing in again brings the account back.", acc.Shown),
+                L.T("streamingcenter.Sign out", "Sign out"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         var shown = acc.Shown;
         YouTubeSignIn.SignOut(acc);
         UseAccount("");
-        _status.Text = $"Signed out of {shown}.";
+        _status.Text = L.F("streamingcenter.Signed out of {}.", "Signed out of {0}.", shown);
     }
 
     StreamList ListFor(string kind, string label, string url)
@@ -323,17 +323,17 @@ public sealed class StreamingCenter : Window
         var lists = _lib.Db.Lists.Values.Where(l => l.Account == Account).ToList();
         if (Account != "")
         {
-            Add(new Section("Liked videos", ListFor("liked", "Liked videos", StreamingAccount.Feeds[0].Url), Kind: "liked"));
-            Add(new Section("Watch later", ListFor("later", "Watch later", StreamingAccount.Feeds[1].Url), Kind: "later"));
-            Add(new Section("Playlists", null, Heading: true));
+            Add(new Section(L.T("streamingcenter.Liked videos", "Liked videos"), ListFor("liked", L.T("streamingcenter.Liked videos", "Liked videos"), StreamingAccount.Feeds[0].Url), Kind: "liked"));
+            Add(new Section(L.T("streamingcenter.Watch later", "Watch later"), ListFor("later", L.T("streamingcenter.Watch later", "Watch later"), StreamingAccount.Feeds[1].Url), Kind: "later"));
+            Add(new Section(L.T("streamingcenter.Playlists", "Playlists"), null, Heading: true));
             var own = lists.Where(l => l.Kind == "playlist").OrderBy(l => l.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (var l in own) Add(new Section(l.Title.Replace(" · " + Account, ""), l));
-            if (own.Count == 0) Add(new Section("(none yet: Find my playlists)", null, Heading: true));
+            if (own.Count == 0) Add(new Section(L.T("streamingcenter.(none yet: Find my playlists)", "(none yet: Find my playlists)"), null, Heading: true));
         }
         else
         {
-            Add(new Section("Added by address", null, Loose: true));
-            Add(new Section("Playlists and channels", null, Heading: true));
+            Add(new Section(L.T("streamingcenter.Added by address", "Added by address"), null, Loose: true));
+            Add(new Section(L.T("streamingcenter.Playlists and channels", "Playlists and channels"), null, Heading: true));
             foreach (var l in lists.OrderBy(l => l.Title, StringComparer.CurrentCultureIgnoreCase)) Add(new Section(l.Title, l));
         }
         var match = _sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Section { List: { } l } && l.Id == keep)
@@ -344,7 +344,7 @@ public sealed class StreamingCenter : Window
     void Add(Section s)
     {
         int n = s.Loose ? _lib.LooseOnline().Count() : s.List?.Keys.Count(k => _lib.Items.Any(i => i.Key == k)) ?? 0;
-        var label = s.Heading ? s.Label : s.List is { Synced: null } && !s.Loose ? s.Label + "   ·  not synced" : $"{s.Label}   ({n})";
+        var label = s.Heading ? s.Label : s.List is { Synced: null } && !s.Loose ? s.Label + L.T("streamingcenter.· not synced", "   ·  not synced") : $"{s.Label}   ({n})";
         _sections.Items.Add(new ListBoxItem
         {
             Content = label, Tag = s, IsEnabled = !s.Heading, Foreground = s.Heading ? (Brush)Application.Current.FindResource("MutedBrush") : Foreground,
@@ -371,7 +371,7 @@ public sealed class StreamingCenter : Window
         _addToList.IsEnabled = s != null;
         _remove.IsEnabled = _play.IsEnabled = _arena.IsEnabled = s != null;
         if (s?.List is { Synced: null } l && !_syncing && _tried.Add(l.Id)) SyncSelected(); // first look at a list reads it
-        else _status.Text = s?.List?.Synced is { } when ? $"Synced {when:g}. Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs." : "Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs.";
+        else _status.Text = s?.List?.Synced is { } when ? L.F("streamingcenter.Synced {}. Enter plays, 1-5 rates, Ctrl+A select", "Synced {0:g}. Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs.", when) : L.T("streamingcenter.Enter plays, 1-5 rates, Ctrl+A selects all, Del", "Enter plays, 1-5 rates, Ctrl+A selects all, Del removes, F5 syncs.");
     }
 
     bool _syncing;
@@ -383,7 +383,7 @@ public sealed class StreamingCenter : Window
         if (Current?.List is not { } list || _syncing) return;
         _syncing = true;
         _sync.IsEnabled = false;
-        _status.Text = $"Reading {list.Title} from the site…";
+        _status.Text = L.F("streamingcenter.Reading {} from the site…", "Reading {0} from the site…", list.Title);
         try { _status.Text = await _main.SyncList(list, restore: true); }
         finally { _syncing = false; _sync.IsEnabled = true; }
         FillSections(list.Id);
@@ -393,7 +393,7 @@ public sealed class StreamingCenter : Window
     {
         if (Settings.Current.StreamingAccounts.FirstOrDefault(a => a.Name == Account) is not { } acc) return;
         _findLists.IsEnabled = false;
-        _status.Text = $"Looking for {acc.Name}'s playlists…";
+        _status.Text = L.F("streamingcenter.Looking for {}'s playlists…", "Looking for {0}'s playlists…", acc.Name);
         _status.Text = await _main.FindPlaylists(acc);
         _findLists.IsEnabled = true;
         FillSections(null);
@@ -422,8 +422,8 @@ public sealed class StreamingCenter : Window
         bool unknown = picked.Any(i => i.Online is { License: "" });
         _download.Visibility = Visibility.Visible;
         _download.IsEnabled = picked.Count > 0 && !_downloading;
-        _download.ToolTip = any ? "Save the selected videos as files (allowed for every site in Preferences)"
-            : "Save the selected videos as files. Free-licensed videos (Creative Commons, public domain) save right away; for others you are asked first.";
+        _download.ToolTip = any ? L.T("streamingcenter.Save the selected videos as files (allowed for e", "Save the selected videos as files (allowed for every site in Preferences)")
+            : L.T("streamingcenter.Save the selected videos as files. Free-licensed", "Save the selected videos as files. Free-licensed videos (Creative Commons, public domain) save right away; for others you are asked first.");
     }
 
     bool _downloading;
@@ -441,9 +441,9 @@ public sealed class StreamingCenter : Window
     void RemoveSelected()
     {
         var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
-        if (picked.Count == 0) { _status.Text = "Select the videos to remove first."; return; }
+        if (picked.Count == 0) { _status.Text = L.T("streamingcenter.Select the videos to remove first.", "Select the videos to remove first."); return; }
         _main.RemoveStreaming(picked);
-        _status.Text = picked.Count == 1 ? $"Removed \"{picked[0].Name}\"." : $"Removed {picked.Count} videos.";
+        _status.Text = picked.Count == 1 ? L.F("streamingcenter.Removed '{}'.", "Removed \"{0}\".", picked[0].Name) : L.F("streamingcenter.Removed {} videos.", "Removed {0} videos.", picked.Count);
     }
 
     /// <summary>Dark rows like the playlist's (the default selection is a light bar with unreadable text).</summary>
@@ -483,7 +483,7 @@ public sealed class StreamingCenter : Window
         var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
         var items = picked.Count > 0 ? picked : ItemsOf(s);
         _lib.SetListed(items, true);
-        _status.Text = $"{items.Count} {(items.Count == 1 ? "video is" : "videos are")} in the player's list (Streaming › Show the streaming videos in the list).";
+        _status.Text = L.F("streamingcenter.{} {} in the player's list (Streaming › Show the", "{0} {1} in the player's list (Streaming › Show the streaming videos in the list).", items.Count, (items.Count == 1 ? "video is" : "videos are"));
     }
 
     // ---------------- right-click menus ----------------
@@ -494,40 +494,40 @@ public sealed class StreamingCenter : Window
         var picked = _videos.SelectedItems.OfType<MediaItem>().ToList();
         if (picked.Count == 0) return false;
         var one = picked.Count == 1 ? picked[0] : null;
-        menu.Items.Add(Menus.Item(one != null ? "Play from here" : $"Play these {picked.Count}", () =>
+        menu.Items.Add(Menus.Item(one != null ? L.T("streamingcenter.Play from here", "Play from here") : L.F("streamingcenter.Play these {}", "Play these {0}", picked.Count), () =>
         {
             if (one != null) Play(one);
-            else _main.PlayStreaming(picked, picked[0], $"{picked.Count} picked");
+            else _main.PlayStreaming(picked, picked[0], L.F("streamingcenter.{} picked", "{0} picked", picked.Count));
         }, key: "Enter"));
-        if (picked.Count >= 2) menu.Items.Add(Menus.Item($"Arena with these {picked.Count}", () => _main.ArenaStreaming(picked, $"{picked.Count} picked")));
-        var rate = new MenuItem { Header = "Rate" };
+        if (picked.Count >= 2) menu.Items.Add(Menus.Item(L.F("streamingcenter.Arena with these {}", "Arena with these {0}", picked.Count), () => _main.ArenaStreaming(picked, L.F("streamingcenter.{} picked", "{0} picked", picked.Count))));
+        var rate = new MenuItem { Header = L.T("streamingcenter.Rate", "Rate") };
         foreach (var t in Config.Tiers)
-            rate.Items.Add(Menus.Item(t.Label, () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, t.Stars); }), gesture: t.Stars.ToString()));
+            rate.Items.Add(Menus.Item(t.Label, () => _lib.Batch(L.T("streamingcenter.Rate", "Rate"), () => { foreach (var i in picked) _lib.Rate(i, t.Stars); }), gesture: t.Stars.ToString()));
         rate.Items.Add(new Separator());
-        rate.Items.Add(Menus.Item("Clear the rating", () => _lib.Batch("Rate", () => { foreach (var i in picked) _lib.Rate(i, null); }), gesture: "0"));
+        rate.Items.Add(Menus.Item(L.T("streamingcenter.Clear the rating", "Clear the rating"), () => _lib.Batch(L.T("streamingcenter.Rate", "Rate"), () => { foreach (var i in picked) _lib.Rate(i, null); }), gesture: "0"));
         menu.Items.Add(rate);
-        menu.Items.Add(Menus.Item("Add a tag…", () =>
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Add a tag…", "Add a tag…"), () =>
         {
-            var text = Dialogs.AskTag(this, one?.Name ?? $"{picked.Count} videos", _lib.TagCounts(), Array.Empty<string>());
-            if (!string.IsNullOrWhiteSpace(text)) _lib.Batch("Add tag", () => { foreach (var i in picked) _lib.AddTags(i, text); });
+            var text = Dialogs.AskTag(this, one?.Name ?? L.F("streamingcenter.{} videos", "{0} videos", picked.Count), _lib.TagCounts(), Array.Empty<string>());
+            if (!string.IsNullOrWhiteSpace(text)) _lib.Batch(L.T("streamingcenter.Add tag", "Add tag"), () => { foreach (var i in picked) _lib.AddTags(i, text); });
         }));
         menu.Items.Add(new Separator());
         bool allListed = picked.All(i => i.Online is { Listed: true });
         menu.Items.Add(allListed
-            ? Menus.Item("Take out of the player's list", () => _lib.SetListed(picked, false))
-            : Menus.Item("Add to the player's list", () => _lib.SetListed(picked, true)));
-        menu.Items.Add(Menus.Item(picked.Count == 1 ? "Download" : $"Download {picked.Count}", Download, enabled: !_downloading));
+            ? Menus.Item(L.T("streamingcenter.Take out of the player's list", "Take out of the player's list"), () => _lib.SetListed(picked, false))
+            : Menus.Item(L.T("streamingcenter.Add to the player's list", "Add to the player's list"), () => _lib.SetListed(picked, true)));
+        menu.Items.Add(Menus.Item(picked.Count == 1 ? L.T("streamingcenter.Download", "Download") : L.F("streamingcenter.Download {}", "Download {0}", picked.Count), Download, enabled: !_downloading));
         if (one?.Video is { } v)
-            menu.Items.Add(Menus.Item("Open on " + v.SiteName, () =>
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Open on", "Open on ") + v.SiteName, () =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(one.FullPath) { UseShellExecute = true }); } catch { }
             }));
-        menu.Items.Add(Menus.Item(picked.Count == 1 ? "Copy address" : "Copy addresses", () =>
+        menu.Items.Add(Menus.Item(picked.Count == 1 ? L.T("streamingcenter.Copy address", "Copy address") : L.T("streamingcenter.Copy addresses", "Copy addresses"), () =>
         {
             try { Clipboard.SetText(string.Join(Environment.NewLine, picked.Select(i => i.FullPath))); } catch { }
         }));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Menus.Item("Remove from the Streaming Center", RemoveSelected, gesture: "Del"));
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Remove from the Streaming Center", "Remove from the Streaming Center"), RemoveSelected, gesture: "Del"));
         return true;
     }
 
@@ -537,21 +537,21 @@ public sealed class StreamingCenter : Window
         if (Current is not { } s) return false;
         if (s.List != null)
         {
-            menu.Items.Add(Menus.Item("Sync", () => SyncSelected(), enabled: !_syncing, gesture: "F5"));
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Sync", "Sync"), () => SyncSelected(), enabled: !_syncing, gesture: "F5"));
         }
-        menu.Items.Add(Menus.Item("Add all to the player's list", () => _lib.SetListed(ItemsOf(s), true)));
-        menu.Items.Add(Menus.Item("Play all", () => Play(ItemsOf(s).FirstOrDefault())));
-        menu.Items.Add(Menus.Item("Arena", Arena));
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Add all to the player's list", "Add all to the player's list"), () => _lib.SetListed(ItemsOf(s), true)));
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Play all", "Play all"), () => Play(ItemsOf(s).FirstOrDefault())));
+        menu.Items.Add(Menus.Item(L.T("streamingcenter.Arena", "Arena"), Arena));
         if (s.List is { } l)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(Menus.Item("Open on the site", () =>
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Open on the site", "Open on the site"), () =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(l.Url) { UseShellExecute = true }); } catch { }
             }));
-            menu.Items.Add(Menus.Item("Copy address", () => { try { Clipboard.SetText(l.Url); } catch { } }));
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Copy address", "Copy address"), () => { try { Clipboard.SetText(l.Url); } catch { } }));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Menus.Item("Remove this list", RemoveList, gesture: "Del"));
+            menu.Items.Add(Menus.Item(L.T("streamingcenter.Remove this list", "Remove this list"), RemoveList, gesture: "Del"));
         }
         return true;
     }
@@ -561,13 +561,12 @@ public sealed class StreamingCenter : Window
     {
         if (Current?.List is not { } list) return;
         int n = ItemsOf(Current).Count;
-        if (MessageBox.Show(this, $"Remove the list \"{Current.Label}\" and its {n} videos from the library?\n" +
-                "Videos another list also holds stay. Ratings and tags are kept, so adding the list again brings them back. u undoes.",
-                "Streaming Center", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.F("streamingcenter.Remove the list '{}' and its {} videos from the", "Remove the list \"{0}\" and its {1} videos from the library?\nVideos another list also holds stay. Ratings and tags are kept, so adding the list again brings them back. u undoes.", Current.Label, n),
+                L.T("streamingcenter.Streaming Center", "Streaming Center"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _lib.RemoveList(list);
         _tried.Remove(list.Id);
         FillSections(null);
-        var note = $"Removed the list {list.Title}. u undoes.";
+        var note = L.F("streamingcenter.Removed the list {}. u undoes.", "Removed the list {0}. u undoes.", list.Title);
         Dispatcher.BeginInvoke(() => _status.Text = note, System.Windows.Threading.DispatcherPriority.Background);
     }
 

@@ -29,8 +29,7 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Ui.Row(L.T("prefs.backup.keep", "Keep"), _backupKeep, L.T("prefs.backup.keepUnit", "backups (the oldest are deleted)")));
         page.Children.Add(Ui.Note(L.T("prefs.backup.note",
             "Ratings, tags, play history and tier history from every library are in one file, library.json. "
-            + "Backups are zip files in the backups folder next to it. If library.json is ever damaged, "
-            + "Tier Player puts back the newest copy that still reads by itself and tells you.")));
+            + L.T("preferences.data.Backups are zip files in the backups folder next", "Backups are zip files in the backups folder next to it. If library.json is ever damaged, Tier Player puts back the newest copy that still reads by itself and tells you."))));
 
         _backupList.Foreground = Ui.Res("TextBrush");
         _backupList.Background = Ui.Res("BgBrush");
@@ -55,11 +54,7 @@ public sealed partial class PreferencesWindow
         page.Children.Add(Ui.Spaced(_noFolderDb));
         page.Children.Add(Ui.Note(L.T("prefs.data.noFolderDbNote",
             "Off (default): each library keeps a hidden .tags.json in its folder, so ratings and tags travel with the "
-            + "folder to another PC or an external drive, and the old mpv script can read them.\n"
-            + "On: nothing is written into your folders; each library's data goes to the folders directory next to "
-            + "library.json and is included in the backups. Ratings then stay on this PC only, and other PCs and the "
-            + "mpv script won't see them. Existing .tags.json files are left as they are and still read; switching "
-            + "back later writes the newest data into the folder again.")));
+            + L.T("preferences.data.folder to another PC or an external drive, and t", "folder to another PC or an external drive, and the old mpv script can read them.\nOn: nothing is written into your folders; each library's data goes to the folders directory next to library.json and is included in the backups. Ratings then stay on this PC only, and other PCs and the mpv script won't see them. Existing .tags.json files are left as they are and still read; switching back later writes the newest data into the folder again."))));
         return page;
     }
 
@@ -70,7 +65,7 @@ public sealed partial class PreferencesWindow
         foreach (var b in list)
             _backupList.Items.Add(new ListBoxItem
             {
-                Content = $"{b.Made:yyyy-MM-dd HH:mm}   ·   {b.Size / 1024.0:N0} KB"
+                Content = L.F("preferences.data.{} · {} KB", "{0:yyyy-MM-dd HH:mm}   ·   {1:N0} KB", b.Made, b.Size / 1024.0)
                           + (b.BeforeRestore ? "   ·   " + L.T("prefs.backup.beforeRestore", "made before a restore") : ""),
                 Tag = b.Path,
             });
@@ -103,7 +98,7 @@ public sealed partial class PreferencesWindow
         var when = File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm");
         if (MessageBox.Show(this, L.F("prefs.backup.confirm",
                 "Put back the library database from {0}?\n\nChanges made since then (ratings, tags, play history kept in this PC) "
-                + "are replaced. Tier Player first backs up the data as it is now, so this can be undone, then restarts.", when),
+                + L.T("preferences.data.are replaced. Tier Player first backs up the dat", "are replaced. Tier Player first backs up the data as it is now, so this can be undone, then restarts."), when),
                 Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         try { Backups.Restore(path); }
         catch (Exception ex)

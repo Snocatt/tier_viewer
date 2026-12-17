@@ -43,9 +43,9 @@ public partial class MainWindow
     {
         _unratedOnly = on;
         UpdateModes();
-        if (!on) { Osd("Unrated only: off"); return; }
+        if (!on) { Osd(L.T("main.modes.Unrated only: off", "Unrated only: off")); return; }
         int left = _library?.Items.Count(i => i.Stars == null && Playlist.InScope(i)) ?? 0;
-        Osd($"Unrated only: {left} to rate. Rating one moves to the next");
+        Osd(L.F("main.modes.Unrated only: {} to rate. Rating one moves to th", "Unrated only: {0} to rate. Rating one moves to the next", left));
         if (_current == null || _current.Stars != null) MoveToNextUnrated();
     }
 
@@ -72,7 +72,7 @@ public partial class MainWindow
         // Not after the current one: start again from the top.
         var first = Playlist.PlayOrder().FirstOrDefault(i => i.Stars == null && Playable()(i) && i != _current);
         if (first != null) { Play(first); return; }
-        Osd("Everything here is rated");
+        Osd(L.T("main.modes.Everything here is rated", "Everything here is rated"));
     }
 
     void UnratedBadge_Click(object sender, MouseButtonEventArgs e) => RunCommand("unrated");
@@ -81,7 +81,7 @@ public partial class MainWindow
 
     void ShowHistory()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.modes.Open a folder first", "Open a folder first")); return; }
         new HistoryWindow(_library) { Owner = this }.ShowDialog();
     }
 
@@ -92,7 +92,7 @@ public partial class MainWindow
 
     void ShowTrophyRoom(int page)
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.modes.Open a folder first", "Open a folder first")); return; }
         new TrophyRoomWindow(_library, page, (title, files) =>
         {
             var entries = files.OrderBy(_ => Random.Shared.Next()).Take(64).ToList();
@@ -105,7 +105,7 @@ public partial class MainWindow
 
     void StartTournament(TournamentMode start = TournamentMode.Random)
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.modes.Open a folder first", "Open a folder first")); return; }
         var choice = TournamentSetup.Ask(this, _library, start);
         if (choice == null) return;
         bool wasPlaying = _mpv != null && !_paused && _current != null;
@@ -128,14 +128,14 @@ public partial class MainWindow
         UpdateModes();
         ResetSkim();
         if (ReaderOpen) Osd(on ? L.F("viewer.skimOn", "Quick skim: {0} pages of each volume", SkimPages) : L.T("viewer.skimOff", "Quick skim: off"));
-        else Osd(on ? $"Quick skim: {Settings.Current.SkimSeconds:0.#} s at 5 points of each file" : "Quick skim: off");
+        else Osd(on ? L.F("main.modes.Quick skim: {} s at 5 points of each file", "Quick skim: {0:0.#} s at 5 points of each file", Settings.Current.SkimSeconds) : L.T("main.modes.Quick skim: off", "Quick skim: off"));
     }
 
     void ResetSkim()
     {
         _skimStep = 0;
         _skimUntil = -1;
-        if (_skim) SkimText.Text = "Skim";
+        if (_skim) SkimText.Text = L.T("main.modes.Skim", "Skim");
     }
 
     /// <summary>Called from the UI timer: jump between the skim points, then on to the next file.</summary>
@@ -154,7 +154,7 @@ public partial class MainWindow
         var at = SkimPoints[_skimStep] * _duration;
         _skimStep++;
         _skimUntil = at + seg;
-        SkimText.Text = $"Skim {_skimStep}/{SkimPoints.Length}";
+        SkimText.Text = L.F("main.modes.Skim {}/{}", "Skim {0}/{1}", _skimStep, SkimPoints.Length);
         try { _mpv.Command("seek", at.ToString("0.###", CultureInfo.InvariantCulture), "absolute+exact"); } catch { }
     }
 
@@ -170,7 +170,7 @@ public partial class MainWindow
         var items = Playlist.PlayOrder().Where(i => group.Items.Contains(i) && (ok(i) || i == _current)).ToList();
         if (items.Count == 0) return;
         var target = first ? items[0] : items[^1];
-        if (target == _current) { Osd(first ? "Already the first file here" : "Already the last file here"); return; }
+        if (target == _current) { Osd(first ? L.T("main.modes.Already the first file here", "Already the first file here") : L.T("main.modes.Already the last file here", "Already the last file here")); return; }
         Play(target);
     }
 
@@ -182,7 +182,7 @@ public partial class MainWindow
         int? next = item.Stars is not { } now
             ? (delta > 0 ? stars[0] : null)
             : delta > 0 ? stars.Where(s => s > now).Cast<int?>().Min() : stars.Where(s => s < now).Cast<int?>().Max();
-        if (next == null) { Osd(item.Stars == null ? "Not rated yet" : delta > 0 ? "Already the top tier" : "Already the lowest tier"); return; }
+        if (next == null) { Osd(item.Stars == null ? L.T("main.modes.Not rated yet", "Not rated yet") : delta > 0 ? L.T("main.modes.Already the top tier", "Already the top tier") : L.T("main.modes.Already the lowest tier", "Already the lowest tier")); return; }
         _library.Rate(item, next);
         AfterRating(item);
     }
@@ -209,9 +209,9 @@ public partial class MainWindow
         if (_library == null || _current == null) return;
         var global = _library.GlobalTagCounts();
         _tagPick = _library.TagCounts().Where(c => c.Count > 0 || global.GetValueOrDefault(TagDb.AsciiLower(c.Tag)) > 0).Take(9).Select(c => c.Tag).ToList();
-        if (_tagPick.Count == 0) { _tagPick = null; Osd("No tags yet (t adds one)"); return; }
+        if (_tagPick.Count == 0) { _tagPick = null; Osd(L.T("main.modes.No tags yet (t adds one)", "No tags yet (t adds one)")); return; }
         _tagPickUntil = DateTime.Now.AddSeconds(5);
-        Osd("Tag:  " + string.Join("   ", _tagPick.Select((t, i) => $"{i + 1} {(_current.Tags.Contains(t) ? "✓" : "")}{t}")) + "   (Esc: cancel)");
+        Osd(L.T("main.modes.Tag:", "Tag:  ") + string.Join("   ", _tagPick.Select((t, i) => $"{i + 1} {(_current.Tags.Contains(t) ? "✓" : "")}{t}")) + L.T("main.modes.(Esc: cancel)", "   (Esc: cancel)"));
     }
 
     /// <summary>A digit while picking a tag. Returns true when it was used.</summary>
@@ -221,7 +221,7 @@ public partial class MainWindow
         var list = _tagPick;
         _tagPick = null;
         if (DateTime.Now > _tagPickUntil || _current == null || _library == null) return false;
-        if (digit < 1 || digit > list.Count) { Osd("No tag on that number"); return true; }
+        if (digit < 1 || digit > list.Count) { Osd(L.T("main.modes.No tag on that number", "No tag on that number")); return true; }
         _library.ToggleTag(_current, list[digit - 1]);
         return true;
     }

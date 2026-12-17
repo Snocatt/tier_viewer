@@ -14,7 +14,7 @@ public sealed partial class PreferencesWindow
         Array.FindIndex(MainWindow.SubLanguages, l => l.Lang == Settings.Current.SubtitleShow));
     readonly int _subSizeStart = NearestSize(Settings.Current.SubtitleScale);
     readonly ComboBox _subSize = Choice(100, SubSizes.Select(p => p + "%"), NearestSize(Settings.Current.SubtitleScale));
-    readonly CheckBox _subAutoSize = new() { Content = "Grow and shrink with the window", IsChecked = Settings.Current.SubtitleAutoSize };
+    readonly CheckBox _subAutoSize = new() { Content = L.T("preferences.subtitles.Grow and shrink with the window", "Grow and shrink with the window"), IsChecked = Settings.Current.SubtitleAutoSize };
     readonly List<(string Lang, CheckBox Box)> _subLangs = SubtitleTranslator.Languages
         .Select(l => (l.Key, new CheckBox { Content = l.Value, IsChecked = Settings.Current.SubtitleLanguages.Contains(l.Key), Margin = new Thickness(0, 0, 14, 0) }))
         .ToList();
@@ -30,22 +30,22 @@ public sealed partial class PreferencesWindow
     StackPanel BuildSubtitles()
     {
         var page = new StackPanel();
-        page.Children.Add(Section("Showing"));
-        page.Children.Add(Ui.Row("Show AI subtitles in", _subShow));
-        page.Children.Add(Ui.Row("Size", _subSize, "Z / z change it while watching"));
+        page.Children.Add(Section(L.T("preferences.subtitles.Showing", "Showing")));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Show AI subtitles in", "Show AI subtitles in"), _subShow));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Size", "Size"), _subSize, L.T("preferences.subtitles.Z / z change it while watching", "Z / z change it while watching")));
         page.Children.Add(Ui.Spaced(_subAutoSize));
 
-        page.Children.Add(Section("Making AI subtitles"));
+        page.Children.Add(Section(L.T("preferences.subtitles.Making AI subtitles", "Making AI subtitles")));
         var langs = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (_, box) in _subLangs) { box.Foreground = Ui.Res("TextBrush"); langs.Children.Add(box); }
-        page.Children.Add(Ui.Row("Translate into", langs));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Translate into", "Translate into"), langs));
         foreach (var m in WhisperModels) _whisperModel.Items.Add(m);
-        page.Children.Add(Ui.Row("Translation model", _subModel, "(empty: as on the AI page)"));
-        page.Children.Add(Ui.Row("Listening model", _whisperModel));
-        page.Children.Add(Ui.Note("Whisper model for the Japanese transcript. large-v2 makes up fewer lines; large-v3-turbo is faster.", bottom: 2));
-        page.Children.Add(Ui.Row("Speed", _whisperSpeed));
-        page.Children.Add(Ui.Row("Pause above GPU temperature", _gpuLimit, "°C   (0 = never pause)"));
-        page.Children.Add(Related(Cmd("Open the AI subtitle helper…", "subhelper"), ("AI providers and keys ›", () => ShowPage("AI"))));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Translation model", "Translation model"), _subModel, L.T("preferences.subtitles.(empty: as on the AI page)", "(empty: as on the AI page)")));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Listening model", "Listening model"), _whisperModel));
+        page.Children.Add(Ui.Note(L.T("preferences.subtitles.Whisper model for the Japanese transcript. large", "Whisper model for the Japanese transcript. large-v2 makes up fewer lines; large-v3-turbo is faster."), bottom: 2));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Speed", "Speed"), _whisperSpeed));
+        page.Children.Add(Ui.Row(L.T("preferences.subtitles.Pause above GPU temperature", "Pause above GPU temperature"), _gpuLimit, L.T("preferences.subtitles.°C (0 = never pause)", "°C   (0 = never pause)")));
+        page.Children.Add(Related(Cmd(L.T("preferences.subtitles.Open the AI subtitle helper…", "Open the AI subtitle helper…"), "subhelper"), (L.T("preferences.subtitles.AI providers and keys ›", "AI providers and keys ›"), () => ShowPage("AI"))));
         return page;
     }
 
@@ -71,8 +71,8 @@ public sealed partial class PreferencesWindow
 
     bool CheckSubtitles()
     {
-        if (!TryInt(_gpuLimit, 0, 110, out _)) return Fail("Subtitles", "The GPU temperature must be a whole number from 0 to 110.");
-        if (_whisperModel.Text.Trim() == "") return Fail("Subtitles", "Pick a listening model.");
+        if (!TryInt(_gpuLimit, 0, 110, out _)) return Fail("Subtitles", L.T("preferences.subtitles.The GPU temperature must be a whole number from", "The GPU temperature must be a whole number from 0 to 110."));
+        if (_whisperModel.Text.Trim() == "") return Fail("Subtitles", L.T("preferences.subtitles.Pick a listening model.", "Pick a listening model."));
         return true;
     }
 

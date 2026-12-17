@@ -91,7 +91,7 @@ public partial class PlaylistView
     static string Bytes(long b)
     {
         double gb = b / 1073741824.0;
-        return b < 1048576 ? "< 1 MB" : gb < 1 ? $"{b / 1048576.0:0} MB" : gb < 10 ? $"{gb:0.#} GB" : $"{gb:0} GB";
+        return b < 1048576 ? L.T("playlistview.groups.< 1 MB", "< 1 MB") : gb < 1 ? L.F("playlistview.groups.{} MB", "{0:0} MB", b / 1048576.0) : gb < 10 ? L.F("playlistview.groups.{} GB", "{0:0.#} GB", gb) : L.F("playlistview.groups.{} GB", "{0:0} GB", gb);
     }
 
     // ---------------- saved views ----------------

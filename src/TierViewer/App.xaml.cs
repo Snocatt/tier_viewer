@@ -30,7 +30,7 @@ public partial class App : Application
             int added = 0;
             try { added = ExplorerMenu.QueueSubtitles(e.Args.Skip(1)); } catch { }
             if (added == 0)
-                MessageBox.Show("Nothing to add: the chosen videos already have their AI subtitles, or there are no videos.",
+                MessageBox.Show(L.T("app.xaml.Nothing to add: the chosen videos already have t", "Nothing to add: the chosen videos already have their AI subtitles, or there are no videos."),
                     AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             Environment.Exit(0);
             return;

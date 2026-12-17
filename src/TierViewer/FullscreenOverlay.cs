@@ -26,7 +26,7 @@ public sealed class FullscreenOverlay : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ShowActivated = false; // keys keep going to the video
-        Title = AppInfo.Name + " controls";
+        Title = AppInfo.Name + L.T("fullscreenoverlay.controls", " controls");
 
         // Fully transparent pixels let clicks through to the video, so only the bars catch the mouse.
         _top = new Border

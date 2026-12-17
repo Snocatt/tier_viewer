@@ -24,16 +24,16 @@ public sealed class SubtitleQueueWindow : Window
     List<Pick> _files = new();
     readonly RadioButton _pickFiles = new();
     readonly RadioButton _pickCurrent = new(), _pickSelected = new(), _pickShown = new();
-    readonly CheckBox _ko = new() { Content = "Korean" }, _en = new() { Content = "English" };
-    readonly CheckBox _sounds = new() { Content = "Leave moans and other wordless sounds out of the translations" };
+    readonly CheckBox _ko = new() { Content = L.T("subtitlequeue.Korean", "Korean") }, _en = new() { Content = L.T("subtitlequeue.English", "English") };
+    readonly CheckBox _sounds = new() { Content = L.T("subtitlequeue.Leave moans and other wordless sounds out of the", "Leave moans and other wordless sounds out of the translations") };
     readonly CheckBox _skip = new() { Content = L.T("subs.skip", "Skip videos that already have these subtitles (untick: make them again, the old files go to the Recycle Bin)"), IsChecked = true };
     readonly RadioButton _fast = new() { Content = L.T("subs.fast", "Fast (about 5 minutes for a 4-hour video on an RTX 5080; misses quiet lines)") };
     readonly RadioButton _careful = new() { Content = L.T("subs.careful", "Careful (more accurate: also hears whispers and short words, makes up less; several times slower)") };
     readonly TextBlock _estimate = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-    readonly Button _add = new() { Content = "Add to the list", MinWidth = 120, IsDefault = true };
+    readonly Button _add = new() { Content = L.T("subtitlequeue.Add to the list", "Add to the list"), MinWidth = 120, IsDefault = true };
     readonly ListBox _list = new() { SelectionMode = SelectionMode.Extended, BorderThickness = new Thickness(1) };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap }, _gpu = new() { Margin = new Thickness(0, 2, 0, 0) };
-    readonly Button _pause = new() { Content = "Pause", MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _pause = new() { Content = L.T("subtitlequeue.Pause", "Pause"), MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly Brush _muted;
     bool _paused, _readingGpu;
@@ -45,7 +45,7 @@ public sealed class SubtitleQueueWindow : Window
         _current = current is { IsOnline: false, IsVolume: false } ? new Pick(current.FullPath, current.Duration) : null;
         _selected = selected.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
         _shown = shown.Where(Local).Select(i => new Pick(i.FullPath, i.Duration)).ToList();
-        Title = "AI subtitle helper";
+        Title = L.T("subtitlequeue.AI subtitle helper", "AI subtitle helper");
         Width = 680;
         Height = 720;
         WindowStartupLocation = standalone ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
@@ -56,27 +56,27 @@ public sealed class SubtitleQueueWindow : Window
         SourceInitialized += (_, _) => Theme.UseDarkTitleBar(this);
 
         var top = new StackPanel { Margin = new Thickness(14, 12, 14, 0) };
-        top.Children.Add(Heading("Videos"));
-        _pickCurrent.Content = _current == null ? "This video (none is open)" : "This video: " + Path.GetFileName(_current.FullPath);
+        top.Children.Add(Heading(L.T("subtitlequeue.Videos", "Videos")));
+        _pickCurrent.Content = _current == null ? L.T("subtitlequeue.This video (none is open)", "This video (none is open)") : L.T("subtitlequeue.This video:", "This video: ") + Path.GetFileName(_current.FullPath);
         _pickCurrent.IsEnabled = _current != null;
-        _pickSelected.Content = $"Selected in the list ({_selected.Count})";
+        _pickSelected.Content = L.F("subtitlequeue.Selected in the list ({})", "Selected in the list ({0})", _selected.Count);
         _pickSelected.IsEnabled = _selected.Count > 0;
-        _pickShown.Content = $"Everything shown in the list ({_shown.Count})";
+        _pickShown.Content = L.F("subtitlequeue.Everything shown in the list ({})", "Everything shown in the list ({0})", _shown.Count);
         _pickShown.IsEnabled = _shown.Count > 0;
         (_selected.Count > 1 ? _pickSelected : _current != null ? _pickCurrent : _selected.Count > 0 ? _pickSelected : _shown.Count > 0 ? _pickShown : _pickFiles).IsChecked = true;
         // Opened from the notification-area icon there is no player list to choose from: only files and folders.
         foreach (var r in new[] { _pickCurrent, _pickSelected, _pickShown }) { r.GroupName = "pick"; Dress(r); if (!standalone) top.Children.Add(r); }
         _pickFiles.GroupName = "pick";
-        _pickFiles.Content = "Files or a folder I choose";
+        _pickFiles.Content = L.T("subtitlequeue.Files or a folder I choose", "Files or a folder I choose");
         Dress(_pickFiles);
         _pickFiles.VerticalAlignment = VerticalAlignment.Center;
-        var files = Make("Files...", null, ChooseFiles);
-        var folder = Make("Folder...", null, ChooseFolder);
+        var files = Make(L.T("subtitlequeue.Files...", "Files..."), null, ChooseFiles);
+        var folder = Make(L.T("subtitlequeue.Folder...", "Folder..."), null, ChooseFolder);
         files.Margin = new Thickness(12, 0, 8, 0);
         folder.Margin = new Thickness(0);
         top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0), Children = { _pickFiles, files, folder } });
 
-        top.Children.Add(Heading("Translate the Japanese into"));
+        top.Children.Add(Heading(L.T("subtitlequeue.Translate the Japanese into", "Translate the Japanese into")));
         _ko.IsChecked = Settings.Current.SubtitleLanguages.Contains("ko");
         _en.IsChecked = Settings.Current.SubtitleLanguages.Contains("en");
         var langs = new StackPanel { Orientation = Orientation.Horizontal };
@@ -86,11 +86,11 @@ public sealed class SubtitleQueueWindow : Window
         top.Children.Add(new TextBlock
         {
             Foreground = _muted, TextWrapping = TextWrapping.Wrap,
-            Text = ai == Ai.None ? "AI is off (Preferences › AI): only the Japanese lines will be made."
-                : $"A Japanese subtitle file is always made. Translation: {Ai.Info(ai).Name}, {Ai.For("subtitles")?.Model}.",
+            Text = ai == Ai.None ? L.T("subtitlequeue.AI is off (Preferences › AI): only the Japanese", "AI is off (Preferences › AI): only the Japanese lines will be made.")
+                : L.F("subtitlequeue.A Japanese subtitle file is always made. Transla", "A Japanese subtitle file is always made. Translation: {0}, {1}.", Ai.Info(ai).Name, Ai.For("subtitles")?.Model),
         });
 
-        top.Children.Add(Heading("Speed"));
+        top.Children.Add(Heading(L.T("subtitlequeue.Speed", "Speed")));
         (Settings.Current.WhisperBatch > 1 ? _fast : _careful).IsChecked = true;
         foreach (var r in new[] { _fast, _careful }) { r.GroupName = "speed"; Dress(r); top.Children.Add(r); }
         // Tested 2026-12-17: dialogue is fine, moans/whispers under music are often misheard (no model did better yet).
@@ -109,7 +109,7 @@ public sealed class SubtitleQueueWindow : Window
         top.Children.Add(_skip);
         top.Children.Add(_estimate);
         top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _add } });
-        top.Children.Add(Heading("The list"));
+        top.Children.Add(Heading(L.T("subtitlequeue.The list", "The list")));
 
         _list.Background = (Brush)Application.Current.FindResource("BgBrush");
         _list.Foreground = Foreground;
@@ -117,16 +117,16 @@ public sealed class SubtitleQueueWindow : Window
         _list.Margin = new Thickness(14, 0, 14, 0);
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
 
-        var stop = Make("Stop", "S", () => { SubtitleQueue.Stop(Picked()); Refresh(); });
-        var again = Make("Start again", "R", () => { Restart(); });
-        var remove = Make("Remove", "Del", () => { SubtitleQueue.Remove(Picked()); Refresh(); });
-        var clear = Make("Clear finished", null, () => { SubtitleQueue.ClearFinished(); Refresh(); });
+        var stop = Make(L.T("subtitlequeue.Stop", "Stop"), "S", () => { SubtitleQueue.Stop(Picked()); Refresh(); });
+        var again = Make(L.T("subtitlequeue.Start again", "Start again"), "R", () => { Restart(); });
+        var remove = Make(L.T("subtitlequeue.Remove", "Remove"), "Del", () => { SubtitleQueue.Remove(Picked()); Refresh(); });
+        var clear = Make(L.T("subtitlequeue.Clear finished", "Clear finished"), null, () => { SubtitleQueue.ClearFinished(); Refresh(); });
         var up = Make("↑", null, () => { foreach (var v in Picked()) SubtitleQueue.Move(v, -1); Refresh(); });
         var down = Make("↓", null, () => { foreach (var v in Picked().AsEnumerable().Reverse()) SubtitleQueue.Move(v, 1); Refresh(); });
         up.MinWidth = down.MinWidth = 34;
         _pause.ToolTip = "Space";
         _pause.Click += (_, _) => TogglePause();
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 80 };
+        var close = new Button { Content = L.T("subtitlequeue.Close", "Close"), IsCancel = true, MinWidth = 80 };
         var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _pause, stop, again, remove, clear, up, down } };
         var bottom = new DockPanel { Margin = new Thickness(14, 8, 14, 14) };
         DockPanel.SetDock(close, Dock.Right);
@@ -186,22 +186,22 @@ public sealed class SubtitleQueueWindow : Window
     /// <summary>The videos the choices above stand for, without the ones that are finished already.</summary>
     void ChooseFiles()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Videos to subtitle", Filter = "Videos|" + string.Join(";", Config.MediaExtensions.Select(e => "*" + e)) + "|All files|*.*" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = L.T("subtitlequeue.Videos to subtitle", "Videos to subtitle"), Filter = "Videos|" + string.Join(";", Config.MediaExtensions.Select(e => "*" + e)) + "|All files|*.*" };
         if (dialog.ShowDialog(this) == true) SetFiles(dialog.FileNames);
     }
 
     void ChooseFolder()
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder with videos to subtitle (subfolders too)" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = L.T("subtitlequeue.Folder with videos to subtitle (subfolders too)", "Folder with videos to subtitle (subfolders too)") };
         if (dialog.ShowDialog(this) != true) return;
         try { SetFiles(Directory.EnumerateFiles(dialog.FolderName, "*", SearchOption.AllDirectories).Where(Library.IsMedia).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)); }
-        catch (Exception ex) { _estimate.Text = "Could not read the folder: " + ex.Message; }
+        catch (Exception ex) { _estimate.Text = L.T("subtitlequeue.Could not read the folder:", "Could not read the folder: ") + ex.Message; }
     }
 
     void SetFiles(IEnumerable<string> paths)
     {
         _files = paths.Select(p => new Pick(p, ShellDuration.Get(p))).ToList();
-        _pickFiles.Content = $"Files or a folder I choose ({_files.Count})";
+        _pickFiles.Content = L.F("subtitlequeue.Files or a folder I choose ({})", "Files or a folder I choose ({0})", _files.Count);
         _pickFiles.IsChecked = true;
         ShowEstimate();
     }
@@ -228,9 +228,9 @@ public sealed class SubtitleQueueWindow : Window
         var items = Chosen();
         int langs = Ai.ProviderFor("subtitles") == Ai.None ? 0 : Languages().Count;
         var length = TimeSpan.FromSeconds(items.Sum(i => i.Duration?.TotalSeconds ?? 0));
-        _estimate.Text = items.Count == 0 ? (_pickFiles.IsChecked == true && _files.Count == 0 ? "Choose files or a folder first." : "Nothing to add: these videos have their subtitles already.")
-            : $"{items.Count} video{(items.Count == 1 ? "" : "s")}, {(int)length.TotalHours}:{length.Minutes:00} of video: " +
-              SubtitleJob.Minutes(items.Sum(i => Seconds(i, langs))) + " of work.";
+        _estimate.Text = items.Count == 0 ? (_pickFiles.IsChecked == true && _files.Count == 0 ? L.T("subtitlequeue.Choose files or a folder first.", "Choose files or a folder first.") : L.T("subtitlequeue.Nothing to add: these videos have their subtitle", "Nothing to add: these videos have their subtitles already."))
+            : L.F("subtitlequeue.{} video{}, {}:{} of video:", "{0} video{1}, {2}:{3:00} of video: ", items.Count, (items.Count == 1 ? "" : "s"), (int)length.TotalHours, length.Minutes) +
+              SubtitleJob.Minutes(items.Sum(i => Seconds(i, langs))) + L.T("subtitlequeue.of work.", " of work.");
         _add.IsEnabled = items.Count > 0;
     }
 
@@ -272,23 +272,23 @@ public sealed class SubtitleQueueWindow : Window
         var q = SubtitleQueue.Read();
         var status = SubtitleQueue.Status();
         _paused = q.Paused;
-        _pause.Content = _paused ? "Go on" : "Pause";
+        _pause.Content = _paused ? L.T("subtitlequeue.Go on", "Go on") : L.T("subtitlequeue.Pause", "Pause");
         int waiting = q.Items.Count(i => i.State == "waiting");
         bool running = SubtitleQueue.WorkerRunning();
         var working = q.Items.FirstOrDefault(i => i.State == "working");
-        _status.Text = working != null && status != null ? $"{Path.GetFileName(working.Video)}: {status.Text.Split(" · ")[0]}" + (waiting > 0 ? $"   ({waiting} waiting)" : "")
-            : running ? "Starting…"
-            : waiting > 0 ? $"{waiting} waiting. The worker is not running: press Start again or reopen this window."
-            : q.Items.Count == 0 ? "The list is empty." : "Nothing is running.";
+        _status.Text = working != null && status != null ? $"{Path.GetFileName(working.Video)}: {status.Text.Split(" · ")[0]}" + (waiting > 0 ? L.F("subtitlequeue.({} waiting)", "   ({0} waiting)", waiting) : "")
+            : running ? L.T("subtitlequeue.Starting…", "Starting…")
+            : waiting > 0 ? L.F("subtitlequeue.{} waiting. The worker is not running: press Sta", "{0} waiting. The worker is not running: press Start again or reopen this window.", waiting)
+            : q.Items.Count == 0 ? L.T("subtitlequeue.The list is empty.", "The list is empty.") : L.T("subtitlequeue.Nothing is running.", "Nothing is running.");
 
         // Rebuild the rows only when something changed, so the selection and scrolling stay put.
         string Line(SubtitleQueueItem i) => i.State switch
         {
             "working" => status?.Text.Split(" · ")[0] ?? "starting",
-            "waiting" => SubtitleWork.Find(i.Video) is { } w ? $"waiting (heard {w.HeardPercent()}% so far)" : "waiting",
+            "waiting" => SubtitleWork.Find(i.Video) is { } w ? L.F("subtitlequeue.waiting (heard {}% so far)", "waiting (heard {0}% so far)", w.HeardPercent()) : "waiting",
             "done" => "done: " + i.Message,
-            "failed" => "not finished: " + i.Message + " (Start again goes on from there)",
-            _ => SubtitleWork.Find(i.Video) is { } w ? $"stopped (heard {w.HeardPercent()}%; Start again goes on from there)" : "stopped",
+            "failed" => L.T("subtitlequeue.not finished:", "not finished: ") + i.Message + L.T("subtitlequeue.(Start again goes on from there)", " (Start again goes on from there)"),
+            _ => SubtitleWork.Find(i.Video) is { } w ? L.F("subtitlequeue.stopped (heard {}%; Start again goes on from the", "stopped (heard {0}%; Start again goes on from there)", w.HeardPercent()) : "stopped",
         };
         var rows = q.Items.Select(i => (i.Video, i.State, Text: Line(i))).ToList();
         var key = string.Join("\n", rows.Select(r => r.Video + "|" + r.State + "|" + r.Text));
@@ -313,7 +313,7 @@ public sealed class SubtitleQueueWindow : Window
         Task.Run(GpuStatus.Read).ContinueWith(t =>
         {
             _readingGpu = false;
-            _gpu.Text = t.Result is { } g ? "Graphics card: " + g + (g.MemoryPercent >= 95 ? "   (memory almost full)" : "") : "";
+            _gpu.Text = t.Result is { } g ? L.T("subtitlequeue.Graphics card:", "Graphics card: ") + g + (g.MemoryPercent >= 95 ? L.T("subtitlequeue.(memory almost full)", "   (memory almost full)") : "") : "";
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 }

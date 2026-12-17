@@ -20,8 +20,8 @@ public sealed class ShortcutsWindow : Window
     readonly StackPanel _body = new() { Margin = new Thickness(20, 4, 20, 16) };
     readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly TextBox _search = new() { Width = 220, VerticalAlignment = VerticalAlignment.Center };
-    readonly ToggleButton _listTab = new() { Content = "Commands", Padding = new Thickness(12, 3, 12, 3) };
-    readonly ToggleButton _mapTab = new() { Content = "Keyboard map", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(6, 0, 0, 0) };
+    readonly ToggleButton _listTab = new() { Content = L.T("shortcuts.Commands", "Commands"), Padding = new Thickness(12, 3, 12, 3) };
+    readonly ToggleButton _mapTab = new() { Content = L.T("shortcuts.Keyboard map", "Keyboard map"), Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(6, 0, 0, 0) };
     readonly Dictionary<string, List<string>> _keys = new();
     readonly List<Hotkeys.Command> _shown = new();
     int _selected;
@@ -54,20 +54,20 @@ public sealed class ShortcutsWindow : Window
     /// <summary>Mouse and list actions that aren't rebindable, shown for reference.</summary>
     static readonly (string What, string[] Keys)[] Fixed =
     {
-        ("Play a file", new[] { "Double-click", "Enter" }),
-        ("Play only this group", new[] { "Double-click a header" }),
-        ("Add a group to the playing groups", new[] { "Ctrl+Click a header" }),
-        ("Select several files", new[] { "Ctrl+Click", "Shift+Click", "Drag" }),
-        ("Fold / unfold a group (or every selected group)", new[] { "←", "→" }),
-        ("Fold every group", new[] { "Ctrl+A", "←" }),
-        ("Menu for a file, a selection, a group or the list", new[] { "Right-click" }),
+        (L.T("shortcuts.Play a file", "Play a file"), new[] { L.T("shortcuts.Double-click", "Double-click"), "Enter" }),
+        (L.T("shortcuts.Play only this group", "Play only this group"), new[] { L.T("shortcuts.Double-click a header", "Double-click a header") }),
+        (L.T("shortcuts.Add a group to the playing groups", "Add a group to the playing groups"), new[] { L.T("shortcuts.Ctrl+Click a header", "Ctrl+Click a header") }),
+        (L.T("shortcuts.Select several files", "Select several files"), new[] { "Ctrl+Click", "Shift+Click", L.T("shortcuts.Drag", "Drag") }),
+        (L.T("shortcuts.Fold / unfold a group (or every selected group)", "Fold / unfold a group (or every selected group)"), new[] { "←", "→" }),
+        (L.T("shortcuts.Fold every group", "Fold every group"), new[] { "Ctrl+A", "←" }),
+        (L.T("shortcuts.Menu for a file, a selection, a group or the lis", "Menu for a file, a selection, a group or the list"), new[] { L.T("shortcuts.Right-click", "Right-click") }),
     };
 
     public ShortcutsWindow(Action applied, Action<string>? run = null)
     {
         _applied = applied;
         _run = run;
-        Title = run != null ? "Find a command" : "Keyboard shortcuts";
+        Title = run != null ? L.T("shortcuts.Find a command", "Find a command") : L.T("shortcuts.Keyboard shortcuts", "Keyboard shortcuts");
         Width = 900;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -84,7 +84,7 @@ public sealed class ShortcutsWindow : Window
         var searchBox = new Grid { VerticalAlignment = VerticalAlignment.Top };
         var hint = new TextBlock
         {
-            Text = "Search commands or keys", Foreground = Res("MutedBrush"), IsHitTestVisible = false,
+            Text = L.T("shortcuts.Search commands or keys", "Search commands or keys"), Foreground = Res("MutedBrush"), IsHitTestVisible = false,
             Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         };
         searchBox.Children.Add(_search);
@@ -106,9 +106,8 @@ public sealed class ShortcutsWindow : Window
                 new TextBlock { Text = Title, FontSize = 20, FontWeight = FontWeights.SemiBold },
                 new TextBlock
                 {
-                    Text = (run != null ? "Type to filter, ↑↓ to pick, Enter to run. " : "") +
-                           "To change a key, press F2 or click the keys, then press the new key. Press more keys to add them " +
-                           "(up to three). Backspace clears, Esc cancels. Changes are saved at once.",
+                    Text = (run != null ? L.T("shortcuts.Type to filter, ↑↓ to pick, Enter to run.", "Type to filter, ↑↓ to pick, Enter to run. ") : "") +
+                           L.T("shortcuts.To change a key, press F2 or click the keys, the", "To change a key, press F2 or click the keys, then press the new key. Press more keys to add them (up to three). Backspace clears, Esc cancels. Changes are saved at once."),
                     Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 16, 8),
                 },
                 new StackPanel { Orientation = Orientation.Horizontal, Children = { _listTab, _mapTab } },
@@ -116,15 +115,15 @@ public sealed class ShortcutsWindow : Window
         });
 
         // Footer: restore defaults, close.
-        var restore = new Button { Content = "Restore all defaults", MinWidth = 140 };
+        var restore = new Button { Content = L.T("shortcuts.Restore all defaults", "Restore all defaults"), MinWidth = 140 };
         restore.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Put every shortcut back to its default key?", "Keyboard shortcuts",
+            if (MessageBox.Show(this, L.T("shortcuts.Put every shortcut back to its default key?", "Put every shortcut back to its default key?"), L.T("shortcuts.Keyboard shortcuts", "Keyboard shortcuts"),
                     MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             foreach (var c in Hotkeys.All()) _keys[c.Id] = c.DefaultKeys.ToList();
             Save();
         };
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var close = new Button { Content = L.T("shortcuts.Close", "Close"), IsCancel = true, MinWidth = 90 };
         close.Click += (_, _) => Close();
         var footer = new DockPanel { Margin = new Thickness(20, 10, 20, 14) };
         DockPanel.SetDock(close, Dock.Right);
@@ -137,7 +136,7 @@ public sealed class ShortcutsWindow : Window
                 restore,
                 new TextBlock
                 {
-                    Text = run != null ? "↑↓ move   Enter run   F2 change the key   Esc close" : "↑↓ move   F2 change the key   Esc close",
+                    Text = run != null ? L.T("shortcuts.↑↓ move Enter run F2 change the key Esc close", "↑↓ move   Enter run   F2 change the key   Esc close") : L.T("shortcuts.↑↓ move F2 change the key Esc close", "↑↓ move   F2 change the key   Esc close"),
                     Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
                 },
             },
@@ -184,7 +183,7 @@ public sealed class ShortcutsWindow : Window
         {
             var shown = all.Where(c => c.Group == group && Match($"{c.Name} {c.Id} {group} {korean}", _keys[c.Id])).ToList();
             if (shown.Count == 0) continue;
-            var card = Section(group);
+            var card = Section(L.T("group." + group, group));
             foreach (var c in shown)
             {
                 _shown.Add(c);
@@ -196,11 +195,11 @@ public sealed class ShortcutsWindow : Window
         var fixedRows = Fixed.Where(f => Match(f.What, f.Keys)).ToList();
         if (fixedRows.Count > 0)
         {
-            var card = Section("Mouse and list (fixed)");
+            var card = Section(L.T("shortcuts.Mouse and list (fixed)", "Mouse and list (fixed)"));
             foreach (var (what, keys) in fixedRows) card.Children.Add(Row(what, Caps(keys, null), null, false));
         }
         if (_body.Children.Count == 0)
-            _body.Children.Add(new TextBlock { Text = "No command or key matches the search.", Foreground = Res("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
+            _body.Children.Add(new TextBlock { Text = L.T("shortcuts.No command or key matches the search.", "No command or key matches the search."), Foreground = Res("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
         if (_selectedRow is { } row) Dispatcher.BeginInvoke(() => row.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
@@ -227,10 +226,10 @@ public sealed class ShortcutsWindow : Window
         var keys = _keys[c.Id];
         bool capturing = _capturing == c.Id;
         var caps = capturing
-            ? new TextBlock { Text = keys.Count == 0 || _fresh ? "Press a key…" : string.Join("  ", keys.Select(Hotkeys.Display)) + "  + …",
+            ? new TextBlock { Text = keys.Count == 0 || _fresh ? L.T("shortcuts.Press a key…", "Press a key…") : string.Join("  ", keys.Select(Hotkeys.Display)) + "  + …",
                               Foreground = Res("AccentBrush"), VerticalAlignment = VerticalAlignment.Center }
             : Caps(keys.Select(Hotkeys.Display), k => clashes.TryGetValue(Layer(c.Id) + keys.First(x => Hotkeys.Display(x) == k), out var other)
-                ? "Also used by: " + string.Join(", ", other.Where(o => o != c.Id).Select(NameOf)) : null);
+                ? L.T("shortcuts.Also used by:", "Also used by: ") + string.Join(", ", other.Where(o => o != c.Id).Select(NameOf)) : null);
 
         var keyBox = new Border
         {
@@ -239,7 +238,7 @@ public sealed class ShortcutsWindow : Window
             BorderBrush = capturing ? Res("AccentBrush") : Brushes.Transparent,
             Background = capturing ? Res("AccentSoftBrush") : Brushes.Transparent,
             Cursor = editable ? Cursors.Hand : null,
-            ToolTip = editable ? "Click, then press a key" : "Quick-tag keys are set in Preferences → Tiers and tags",
+            ToolTip = editable ? L.T("shortcuts.Click, then press a key", "Click, then press a key") : L.T("shortcuts.Quick-tag keys are set in Preferences → Tiers an", "Quick-tag keys are set in Preferences → Tiers and tags"),
         };
         if (capturing) _captureBox = keyBox;
         if (editable)
@@ -256,7 +255,7 @@ public sealed class ShortcutsWindow : Window
             {
                 Content = "", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 11,
                 Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Back to the default: " + (c.DefaultKeys.Length == 0 ? "none" : string.Join(", ", c.DefaultKeys.Select(Hotkeys.Display))),
+                ToolTip = L.T("shortcuts.Back to the default:", "Back to the default: ") + (c.DefaultKeys.Length == 0 ? "none" : string.Join(", ", c.DefaultKeys.Select(Hotkeys.Display))),
             };
             reset.Click += (_, _) => { _keys[c.Id] = c.DefaultKeys.ToList(); Save(); };
         }
@@ -295,7 +294,7 @@ public sealed class ShortcutsWindow : Window
 
         _body.Children.Add(new TextBlock
         {
-            Text = "Each key: what it does alone, and below it, with Shift. Dim keys are free. Hover for the full name.",
+            Text = L.T("shortcuts.Each key: what it does alone, and below it, with", "Each key: what it does alone, and below it, with Shift. Dim keys are free. Hover for the full name."),
             Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 10, 0, 10),
         });
         int row = 0;
@@ -315,9 +314,9 @@ public sealed class ShortcutsWindow : Window
         }
 
         var legend = new WrapPanel { Margin = new Thickness(2, 12, 0, 0) };
-        foreach (var (label, group) in new[] { ("Watch", MainWindow.Groups.Playback), ("Rate", MainWindow.Groups.Rate),
-                     ("Tag", MainWindow.Groups.Tag), ("Organize", MainWindow.Groups.Organize), ("Enjoy", MainWindow.Groups.Enjoy),
-                     ("Common", MainWindow.Groups.Help) })
+        foreach (var (label, group) in new[] { (L.T("shortcuts.Watch", "Watch"), MainWindow.Groups.Playback), (L.T("shortcuts.Rate", "Rate"), MainWindow.Groups.Rate),
+                     (L.T("shortcuts.Tag", "Tag"), MainWindow.Groups.Tag), (L.T("shortcuts.Organize", "Organize"), MainWindow.Groups.Organize), (L.T("shortcuts.Enjoy", "Enjoy"), MainWindow.Groups.Enjoy),
+                     (L.T("shortcuts.Common", "Common"), MainWindow.Groups.Help) })
             legend.Children.Add(new TextBlock { Text = "■ " + label, Foreground = StageBrush(group), Margin = new Thickness(0, 0, 16, 0) });
         _body.Children.Add(legend);
     }
@@ -332,14 +331,14 @@ public sealed class ShortcutsWindow : Window
         stack.Children.Add(new TextBlock { Text = Short(withShift), FontSize = 9, TextTrimming = TextTrimming.CharacterEllipsis,
                                            Foreground = withShift != null ? StageBrush(withShift.Group) : Res("MutedBrush") });
         var tip = string.Join("\n", new[] { alone != null ? $"{key}: {alone.Name}" : null,
-                                            withShift != null ? $"Shift+{key}: {withShift.Name}" : null }.Where(t => t != null));
+                                            withShift != null ? L.F("shortcuts.Shift+{}: {}", "Shift+{0}: {1}", key, withShift.Name) : null }.Where(t => t != null));
         return new Border
         {
             Width = 62, Height = 52, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(4, 2, 3, 2), CornerRadius = new CornerRadius(5),
             Background = Res("CardBrush"), BorderThickness = new Thickness(1),
             BorderBrush = alone == null && withShift == null
                 ? new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)) : Res("BorderBrush"),
-            Child = stack, ToolTip = tip.Length > 0 ? tip : "Free",
+            Child = stack, ToolTip = tip.Length > 0 ? tip : L.T("shortcuts.Free", "Free"),
         };
     }
 
@@ -352,7 +351,7 @@ public sealed class ShortcutsWindow : Window
         DockPanel.SetDock(right, Dock.Right);
         row.Children.Add(right);
         var label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        if (changed) label.Inlines.Add(new System.Windows.Documents.Run("   changed") { Foreground = Res("MutedBrush"), FontSize = 11 });
+        if (changed) label.Inlines.Add(new System.Windows.Documents.Run(L.T("shortcuts.changed", "   changed")) { Foreground = Res("MutedBrush"), FontSize = 11 });
         row.Children.Add(label);
         return row;
     }

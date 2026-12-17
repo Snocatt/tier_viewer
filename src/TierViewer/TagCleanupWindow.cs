@@ -35,7 +35,7 @@ public sealed class TagCleanupWindow : Window
     readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     readonly Button _merge = new() { Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0), IsDefault = false };
-    readonly Button _undo = new() { Content = "Undo (Ctrl+Z)", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
+    readonly Button _undo = new() { Content = L.T("tagcleanup.Undo (Ctrl+Z)", "Undo (Ctrl+Z)"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
     readonly Button _ask = new() { Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
     /// <summary>Groups the AI found (kept until the window closes; refreshed after each merge).</summary>
     List<TagClusters.Cluster> _aiFound = new();
@@ -51,7 +51,7 @@ public sealed class TagCleanupWindow : Window
     public TagCleanupWindow(Library library)
     {
         _library = library;
-        Title = "Clean up tags";
+        Title = L.T("tagcleanup.Clean up tags", "Clean up tags");
         Width = 680;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -65,11 +65,11 @@ public sealed class TagCleanupWindow : Window
         top.Children.Add(new TextBlock
         {
             Foreground = _muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
-            Text = "↑↓ group · Space tick group · 1–9 tick a tag · F2 or Shift+1–9 name to keep · N not the same · A tick all · Enter merge ticked · Ctrl+Z undo",
+            Text = L.T("tagcleanup.↑↓ group · Space tick group · 1–9 tick a tag · F", "↑↓ group · Space tick group · 1–9 tick a tag · F2 or Shift+1–9 name to keep · N not the same · A tick all · Enter merge ticked · Ctrl+Z undo"),
         });
         _scroll = new ScrollViewer { Content = _cards, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(14, 0, 14, 0), Focusable = false };
 
-        var close = new Button { Content = "Close", IsCancel = true, Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
+        var close = new Button { Content = L.T("tagcleanup.Close", "Close"), IsCancel = true, Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 0, 0) };
         var bottom = new DockPanel { Margin = new Thickness(14, 10, 14, 14) };
         foreach (var b in new[] { close, _merge, _undo }) { DockPanel.SetDock(b, Dock.Right); bottom.Children.Add(b); }
         DockPanel.SetDock(_ask, Dock.Left);
@@ -105,10 +105,10 @@ public sealed class TagCleanupWindow : Window
         foreach (var c in _aiClusters) _groups.Add(MakeGroup(c));
         foreach (var g in _groups) _cards.Children.Add(g.Card);
         if (_groups.Count == 0)
-            _cards.Children.Add(new TextBlock { Text = "No similar tags left. Nice and tidy.", Foreground = _muted, Margin = new Thickness(0, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
+            _cards.Children.Add(new TextBlock { Text = L.T("tagcleanup.No similar tags left. Nice and tidy.", "No similar tags left. Nice and tidy."), Foreground = _muted, Margin = new Thickness(0, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
         int tags = clusters.Concat(_aiClusters).Sum(c => c.Others.Count + 1);
-        _summary.Text = _groups.Count == 0 ? "Tags that look like the same thing are grouped here." :
-            $"{_groups.Count} groups of similar tags ({tags} tags). Sure matches are ticked; looser ones (name inside a name, always together) are not.";
+        _summary.Text = _groups.Count == 0 ? L.T("tagcleanup.Tags that look like the same thing are grouped h", "Tags that look like the same thing are grouped here.") :
+            L.F("tagcleanup.{} groups of similar tags ({} tags). Sure matche", "{0} groups of similar tags ({1} tags). Sure matches are ticked; looser ones (name inside a name, always together) are not.", _groups.Count, tags);
         if (_aiClusters.Count > 0) _summary.Text += " " + L.F("tagcleanup.ai.summary", "{0} of the groups come from AI (same meaning, other spelling or language): check them before merging.", _aiClusters.Count);
         _current = Math.Clamp(_current, 0, Math.Max(0, _groups.Count - 1));
         Highlight();
@@ -170,14 +170,14 @@ public sealed class TagCleanupWindow : Window
         all.AddRange(c.Others.Select(o => (o.Tag, o.Count, o.Here, (TagClusters.Why?)o.Why)));
         bool sure = c.Others.Any(o => TagClusters.Strong(o.Why));
 
-        var on = new CheckBox { IsChecked = sure, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Merge this group (Space)" };
-        var name = new TextBox { MinWidth = 220, Text = c.Target, Padding = new Thickness(4, 1, 4, 1), ToolTip = "Name to keep (F2 to type; Shift+1–9 or double-click a tag below to keep its name)" };
-        var notSame = new Button { Content = "Not the same", Padding = new Thickness(10, 1, 10, 1), ToolTip = "Don't suggest these together again (N)" };
+        var on = new CheckBox { IsChecked = sure, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("tagcleanup.Merge this group (Space)", "Merge this group (Space)") };
+        var name = new TextBox { MinWidth = 220, Text = c.Target, Padding = new Thickness(4, 1, 4, 1), ToolTip = L.T("tagcleanup.Name to keep (F2 to type; Shift+1–9 or double-cl", "Name to keep (F2 to type; Shift+1–9 or double-click a tag below to keep its name)") };
+        var notSame = new Button { Content = L.T("tagcleanup.Not the same", "Not the same"), Padding = new Thickness(10, 1, 10, 1), ToolTip = L.T("tagcleanup.Don't suggest these together again (N)", "Don't suggest these together again (N)") };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(notSame, Dock.Right);
         head.Children.Add(notSame);
         head.Children.Add(on);
-        head.Children.Add(new TextBlock { Text = "Keep as  #", Foreground = _muted, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = L.T("tagcleanup.Keep as #", "Keep as  #"), Foreground = _muted, VerticalAlignment = VerticalAlignment.Center });
         head.Children.Add(new Border { Child = name, HorizontalAlignment = HorizontalAlignment.Left });
 
         var body = new StackPanel { Margin = new Thickness(24, 0, 0, 0) };
@@ -186,8 +186,8 @@ public sealed class TagCleanupWindow : Window
         foreach (var (tag, count, here, why) in all)
         {
             i++;
-            var files = (here == 1 ? "1 file" : $"{here} files") + (count > here ? $" · {count} in all" : "");
-            var reason = why is { } w ? TagClusters.Describe(w) : "most used";
+            var files = (here == 1 ? L.T("tagcleanup.1 file", "1 file") : L.F("tagcleanup.{} files", "{0} files", here)) + (count > here ? L.F("tagcleanup.· {} in all", " · {0} in all", count) : "");
+            var reason = why is { } w ? TagClusters.Describe(w) : L.T("tagcleanup.most used", "most used");
             var box = new CheckBox
             {
                 IsChecked = why is not { } ww || TagClusters.Strong(ww), Margin = new Thickness(0, 1, 0, 1), Foreground = Foreground,
@@ -239,10 +239,10 @@ public sealed class TagCleanupWindow : Window
     {
         var chosen = Chosen;
         int tags = chosen.Sum(g => g.Ticked.Count(t => !string.Equals(t, g.KeepName, StringComparison.OrdinalIgnoreCase)));
-        _merge.Content = chosen.Count == 0 ? "Merge ticked (Enter)" : $"Merge {chosen.Count} {(chosen.Count == 1 ? "group" : "groups")} (Enter)";
+        _merge.Content = chosen.Count == 0 ? L.T("tagcleanup.Merge ticked (Enter)", "Merge ticked (Enter)") : L.F("tagcleanup.Merge {} {} (Enter)", "Merge {0} {1} (Enter)", chosen.Count, (chosen.Count == 1 ? "group" : "groups"));
         _merge.IsEnabled = chosen.Count > 0;
         _undo.IsEnabled = _steps.Count > 0;
-        if (_status.Tag is not string) _status.Text = chosen.Count == 0 ? "" : $"{tags} {(tags == 1 ? "tag" : "tags")} will be folded into {chosen.Count} {(chosen.Count == 1 ? "name" : "names")}, in every library.";
+        if (_status.Tag is not string) _status.Text = chosen.Count == 0 ? "" : L.F("tagcleanup.{} {} will be folded into {} {}, in every librar", "{0} {1} will be folded into {2} {3}, in every library.", tags, (tags == 1 ? "tag" : "tags"), chosen.Count, (chosen.Count == 1 ? "name" : "names"));
         _status.Tag = null;
     }
 
@@ -316,14 +316,14 @@ public sealed class TagCleanupWindow : Window
 
     void NotSame(Group g)
     {
-        _steps.Push(Snapshot("Not the same: #" + g.Cluster.Target));
+        _steps.Push(Snapshot(L.T("tagcleanup.Not the same: #", "Not the same: #") + g.Cluster.Target));
         var tags = g.Tags.Select(t => t.Tag).ToList();
         for (int i = 0; i < tags.Count; i++)
             for (int j = i + 1; j < tags.Count; j++)
                 Settings.Current.IgnoredMerges.Add(TagClusters.PairKey(tags[i], tags[j]));
         Settings.Current.Save();
         Fill();
-        Say($"#{string.Join(", #", tags)} won't be suggested together again (Ctrl+Z undoes).");
+        Say(L.F("tagcleanup.#{} won't be suggested together again (Ctrl+Z un", "#{0} won't be suggested together again (Ctrl+Z undoes).", string.Join(", #", tags)));
     }
 
     void Merge()
@@ -348,15 +348,15 @@ public sealed class TagCleanupWindow : Window
         }
         s.Save();
         CentralDb.Current.SaveIfChanged();
-        var what = $"Merged {folded} {(folded == 1 ? "tag" : "tags")} into {chosen.Count} {(chosen.Count == 1 ? "name" : "names")}";
+        var what = L.F("tagcleanup.Merged {} {} into {} {}", "Merged {0} {1} into {2} {3}", folded, (folded == 1 ? "tag" : "tags"), chosen.Count, (chosen.Count == 1 ? "name" : "names"));
         _steps.Push(step with { LibraryUndos = undos, What = what });
         Fill();
-        Say(what + ". Ctrl+Z undoes.");
+        Say(what + L.T("tagcleanup.. Ctrl+Z undoes.", ". Ctrl+Z undoes."));
     }
 
     void Undo()
     {
-        if (_steps.Count == 0) { Say("Nothing to undo here."); return; }
+        if (_steps.Count == 0) { Say(L.T("tagcleanup.Nothing to undo here.", "Nothing to undo here.")); return; }
         var step = _steps.Pop();
         for (int i = 0; i < step.LibraryUndos; i++) _library.Undo();
         CentralDb.Current.RestoreTagState(step.Central);
@@ -369,6 +369,6 @@ public sealed class TagCleanupWindow : Window
         foreach (var (k, v) in step.Categories) s.TagCategories[k] = v;
         s.Save();
         Fill();
-        Say("Undone: " + (step.What == "" ? "last change" : step.What) + ".");
+        Say(L.T("tagcleanup.Undone:", "Undone: ") + (step.What == "" ? L.T("tagcleanup.last change", "last change") : step.What) + ".");
     }
 }

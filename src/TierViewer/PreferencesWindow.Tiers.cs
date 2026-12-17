@@ -27,8 +27,7 @@ public sealed partial class PreferencesWindow
     StackPanel BuildTiers()
     {
         var page = new StackPanel();
-        page.Children.Add(Ui.Note("Tier names are what the list shows; folder names on disk (1_S, 2_A, …) stay the same. " +
-            $"S to D are fixed. Up to {Config.MaxExtraTiers} more tiers can follow D (number keys 6–9). Click a colour to change it.", top: 8));
+        page.Children.Add(Ui.Note(L.F("preferences.tiers.Tier names are what the list shows; folder names", "Tier names are what the list shows; folder names on disk (1_S, 2_A, …) stay the same. S to D are fixed. Up to {0} more tiers can follow D (number keys 6–9). Click a colour to change it.", Config.MaxExtraTiers), top: 8));
         foreach (var t in Config.Tiers)
         {
             var row = new TierRow { Old = t, Folder = t.Folder, Extra = t.Extra };
@@ -40,7 +39,7 @@ public sealed partial class PreferencesWindow
         FillTiers();
         page.Children.Add(_tierList);
         page.Children.Add(_addTier);
-        page.Children.Add(Related(Cmd("Reorganize folders by tags…", "reorganize"), Cmd("Tier in file names…", "tiernames"),
+        page.Children.Add(Related(Cmd(L.T("preferences.tiers.Reorganize folders by tags…", "Reorganize folders by tags…"), "reorganize"), Cmd(L.T("preferences.tiers.Tier in file names…", "Tier in file names…"), "tiernames"),
             Cmd("Export tier list image…", "exportimage")));
         return page;
     }
@@ -61,7 +60,7 @@ public sealed partial class PreferencesWindow
                 Width = 22, Height = 22, CornerRadius = new CornerRadius(3), Cursor = Cursors.Hand,
                 Background = new SolidColorBrush(Theme.Parse(color) ?? Colors.Gray),
                 BorderBrush = (Brush)Application.Current.FindResource("BorderBrush"), BorderThickness = new Thickness(1),
-                ToolTip = "Click: pick a colour. Right-click: default colour.",
+                ToolTip = L.T("preferences.tiers.Click: pick a colour. Right-click: default colou", "Click: pick a colour. Right-click: default colour."),
             };
             var current = row;
             swatch.MouseLeftButtonUp += (_, _) => PickColor(current);
@@ -72,12 +71,12 @@ public sealed partial class PreferencesWindow
             r.Children.Add(current.Name);
             r.Children.Add(new TextBlock
             {
-                Text = $"folder {row.Folder}   ·   key {key}" + (row.Old == null ? "   ·   new" : ""), Width = 230,
+                Text = L.F("preferences.tiers.folder {} · key {}", "folder {0}   ·   key {1}", row.Folder, key) + (row.Old == null ? L.T("preferences.tiers.· new", "   ·   new") : ""), Width = 230,
                 VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.FindResource("MutedBrush"),
             });
             if (row.Extra)
             {
-                var del = new Button { Content = "Delete…", Padding = new Thickness(8, 1, 8, 1) };
+                var del = new Button { Content = L.T("preferences.tiers.Delete…", "Delete…"), Padding = new Thickness(8, 1, 8, 1) };
                 del.Click += (_, _) => DeleteTier(current, del);
                 r.Children.Add(del);
             }
@@ -90,9 +89,9 @@ public sealed partial class PreferencesWindow
     {
         int extras = _tierRows.Count(r => r.Extra);
         var last = _tierRows[^1].Name.Text.Trim();
-        _addTier.Content = $"+ Add a tier after {(last == "" ? "the last" : last)}";
+        _addTier.Content = L.F("preferences.tiers.+ Add a tier after {}", "+ Add a tier after {0}", (last == "" ? "the last" : last));
         _addTier.IsEnabled = extras < Config.MaxExtraTiers;
-        _addTier.ToolTip = _addTier.IsEnabled ? null : $"At most {Config.MaxExtraTiers} tiers after D";
+        _addTier.ToolTip = _addTier.IsEnabled ? null : L.F("preferences.tiers.At most {} tiers after D", "At most {0} tiers after D", Config.MaxExtraTiers);
     }
 
     string DefaultColor(TierRow row)
@@ -134,7 +133,7 @@ public sealed partial class PreferencesWindow
             return;
         }
         var menu = new ContextMenu { PlacementTarget = anchor };
-        menu.Items.Add(new MenuItem { Header = $"Move its {count} file{(count == 1 ? "" : "s")} to:", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = L.F("preferences.tiers.Move its {} file{} to:", "Move its {0} file{1} to:", count, (count == 1 ? "" : "s")), IsEnabled = false });
         foreach (var other in _tierRows.Where(r => r != row && r.Old != null))
         {
             var target = other.Old!.Stars;
@@ -142,7 +141,7 @@ public sealed partial class PreferencesWindow
             mi.Click += (_, _) => Remove(target);
             menu.Items.Add(mi);
         }
-        var unrated = new MenuItem { Header = "Unrated" };
+        var unrated = new MenuItem { Header = L.T("preferences.tiers.Unrated", "Unrated") };
         unrated.Click += (_, _) => Remove(null);
         menu.Items.Add(unrated);
         menu.IsOpen = true;
@@ -163,9 +162,9 @@ public sealed partial class PreferencesWindow
     bool SaveTiers(Settings s)
     {
         var names = _tierRows.Select(r => r.Name.Text.Trim()).ToList();
-        if (names.Any(n => n == "")) return Fail("Tiers", "Every tier needs a name.");
+        if (names.Any(n => n == "")) return Fail("Tiers", L.T("preferences.tiers.Every tier needs a name.", "Every tier needs a name."));
         if (names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } dup)
-            return Fail("Tiers", $"Two tiers are named \"{dup.Key}\".");
+            return Fail("Tiers", L.F("preferences.tiers.Two tiers are named '{}'.", "Two tiers are named \"{0}\".", dup.Key));
 
         // Files move while the old tiers still apply (stars change once added tiers are renumbered).
         if (_library != null && _deletedTiers.Count > 0)
@@ -174,7 +173,7 @@ public sealed partial class PreferencesWindow
                 .SelectMany(d => _library.Items.Where(i => i.Stars == d.Tier.Stars).ToList().Select(i => (Item: i, d.To)))
                 .ToList();
             if (moves.Count > 0)
-                _library.Batch("Delete tier " + string.Join(", ", _deletedTiers.Select(d => d.Tier.Label)),
+                _library.Batch(L.T("preferences.tiers.Delete tier", "Delete tier ") + string.Join(", ", _deletedTiers.Select(d => d.Tier.Label)),
                     () => { using (_library.Source("tier deleted")) foreach (var (item, to) in moves) _library.Rate(item, to); });
         }
 

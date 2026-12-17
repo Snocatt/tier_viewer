@@ -241,7 +241,7 @@ public static class YtDlp
     }
     static bool _prepared;
 
-    public static string? Missing => Path_ == null ? "Online video support is not installed (yt-dlp is missing)." : null;
+    public static string? Missing => Path_ == null ? L.T("onlinevideo.Online video support is not installed (yt-dlp is", "Online video support is not installed (yt-dlp is missing).") : null;
 
     /// <summary>Run yt-dlp and return its standard output (JSON lines for -J / -j).</summary>
     public static async Task<string> Run(IEnumerable<string> args, CancellationToken ct)
@@ -269,7 +269,7 @@ public static class YtDlp
         {
             var line = err.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.StartsWith("ERROR")) ?? err.Trim();
             line = Regex.Replace(line, @"^ERROR:\s*(\[[^\]]+\]\s*)?", "");
-            throw new InvalidOperationException(line.Length > 200 ? line[..200] : line == "" ? "yt-dlp failed" : line);
+            throw new InvalidOperationException(line.Length > 200 ? line[..200] : line == "" ? L.T("onlinevideo.yt-dlp failed", "yt-dlp failed") : line);
         }
         return output;
     }
@@ -422,7 +422,7 @@ public sealed class OnlineVideoProvider : ITagProvider
         return new LookupCandidate
         {
             Provider = this, Id = v.Ref.Key, Kind = v.Ref.Site, Title = v.Title == "" ? v.Ref.Url : v.Title, Exact = exact,
-            Subtitle = string.Join(" · ", new[] { v.Ref.SiteName, v.Channel, v.LengthText, exact ? "same video" : sameLength ? "same length" : "" }.Where(x => x != "")),
+            Subtitle = string.Join(" · ", new[] { v.Ref.SiteName, v.Channel, v.LengthText, exact ? L.T("onlinevideo.same video", "same video") : sameLength ? L.T("onlinevideo.same length", "same length") : "" }.Where(x => x != "")),
             Tags = v.Tags.Count > 0 || v.Categories.Count > 0 || v.Description != "" ? v.TagSuggestions() : null,
         };
     }
@@ -465,7 +465,7 @@ public sealed class OnlineVideoProvider : ITagProvider
         var key = Rule34VideoProvider.Norm(words);
         list.AddRange(found.Where(f => list.All(x => x.Id != f.Ref.Key))
             .Select(f => (f, c: Candidate(f, exact: false)))
-            .OrderBy(x => x.c.Subtitle.EndsWith("same length") ? 0 : 1)
+            .OrderBy(x => x.c.Subtitle.EndsWith(L.T("onlinevideo.same length", "same length")) ? 0 : 1)
             .ThenBy(x => Rule34VideoProvider.Norm(x.f.Title) == key ? 0 : 1)
             .Select(x => x.c));
         return list;

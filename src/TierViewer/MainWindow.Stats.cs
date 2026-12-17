@@ -60,11 +60,11 @@ public partial class MainWindow
 
     void ExportImage()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.stats.Open a folder first", "Open a folder first")); return; }
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Export tier list image",
-            FileName = System.IO.Path.GetFileName(_library.Root.TrimEnd('\\')) + " tier list.png",
+            Title = L.T("main.stats.Export tier list image", "Export tier list image"),
+            FileName = System.IO.Path.GetFileName(_library.Root.TrimEnd('\\')) + L.T("main.stats.tier list.png", " tier list.png"),
             Filter = "PNG image|*.png",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
         };
@@ -73,28 +73,28 @@ public partial class MainWindow
         try
         {
             TierListImage.Save(_library, dialog.FileName, includeUnrated: false);
-            Osd("Saved: " + System.IO.Path.GetFileName(dialog.FileName));
+            Osd(L.T("main.stats.Saved:", "Saved: ") + System.IO.Path.GetFileName(dialog.FileName));
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
         }
-        catch (Exception ex) { Osd("Could not save the image: " + ex.Message); }
+        catch (Exception ex) { Osd(L.T("main.stats.Could not save the image:", "Could not save the image: ") + ex.Message); }
         finally { Mouse.OverrideCursor = null; }
     }
 
     void ShowDuplicates()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.stats.Open a folder first", "Open a folder first")); return; }
         new DuplicatesWindow(_library, item => RemoveItem(item, trash: true)) { Owner = this }.ShowDialog();
     }
 
     void RenameTier()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.stats.Open a folder first", "Open a folder first")); return; }
         new RenameWindow(_library) { Owner = this }.ShowDialog();
     }
 
     void ShowStats()
     {
-        if (_library == null) { Osd("Open a folder first"); return; }
+        if (_library == null) { Osd(L.T("main.stats.Open a folder first", "Open a folder first")); return; }
         FlushWatch();
         new StatsWindow(_library) { Owner = this }.ShowDialog();
     }

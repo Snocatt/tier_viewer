@@ -139,7 +139,7 @@ public partial class MainWindow
             TrySet(prop, value);
             changed.Add(prop);
         }
-        Osd(changed.Count == 0 ? "Settings: nothing to reset" : "Reset: " + string.Join(", ", changed));
+        Osd(changed.Count == 0 ? L.T("main.player.Settings: nothing to reset", "Settings: nothing to reset") : L.T("main.player.Reset:", "Reset: ") + string.Join(", ", changed));
     }
 
     void SetFullscreen(bool on)

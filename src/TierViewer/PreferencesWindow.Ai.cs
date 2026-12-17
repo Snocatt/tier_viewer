@@ -22,43 +22,42 @@ public sealed partial class PreferencesWindow
     StackPanel BuildAi()
     {
         var body = new StackPanel();
-        body.Children.Add(Section("Provider"));
-        body.Children.Add(Ui.Note("Optional. AI sorts tags into categories and translates subtitles. Ollama runs models on this PC, " +
-            "free and with no content limits: install it from ollama.com, then run  ollama pull gemma4:12b  (needs about 8 GB of graphics memory)."));
+        body.Children.Add(Section(L.T("preferences.ai.Provider", "Provider")));
+        body.Children.Add(Ui.Note(L.T("preferences.ai.Optional. AI sorts tags into categories and tran", "Optional. AI sorts tags into categories and translates subtitles. Ollama runs models on this PC, free and with no content limits: install it from ollama.com, then run  ollama pull gemma4:12b  (needs about 8 GB of graphics memory).")));
         foreach (var p in Ai.Providers) _aiProvider.Items.Add(p.Name);
         _aiProvider.SelectedIndex = Math.Max(0, Array.FindIndex(Ai.Providers, p => p.Id == Settings.Current.AiProvider));
-        body.Children.Add(Ui.Row("Provider", _aiProvider));
+        body.Children.Add(Ui.Row(L.T("preferences.ai.Provider", "Provider"), _aiProvider));
         body.Children.Add(new Border { Child = _aiBadge }); // wrapped: the search shows and hides the wrapper, the provider choice the row
-        _aiUrlRow = Ui.Row("Server address", _aiUrl);
+        _aiUrlRow = Ui.Row(L.T("preferences.ai.Server address", "Server address"), _aiUrl);
         body.Children.Add(new Border { Child = _aiUrlRow });
-        var refresh = new Button { Content = "↻", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(8, 0, 8, 0), ToolTip = "Load the server's model list" };
+        var refresh = new Button { Content = "↻", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(8, 0, 8, 0), ToolTip = L.T("preferences.ai.Load the server's model list", "Load the server's model list") };
         refresh.Click += async (_, _) => await LoadModels(true);
-        var modelRow = Ui.Row("Model", _aiModel);
+        var modelRow = Ui.Row(L.T("preferences.ai.Model", "Model"), _aiModel);
         modelRow.Children.Add(refresh);
         body.Children.Add(modelRow);
         var keyRow = new StackPanel();
-        keyRow.Children.Add(Ui.Row("API key", _aiKey));
+        keyRow.Children.Add(Ui.Row(L.T("preferences.ai.API key", "API key"), _aiKey));
         keyRow.Children.Add(new TextBlock
         {
-            Text = "Kept in the Windows Credential Manager, not in the settings file.", Margin = new Thickness(170, 0, 0, 0),
+            Text = L.T("preferences.ai.Kept in the Windows Credential Manager, not in t", "Kept in the Windows Credential Manager, not in the settings file."), Margin = new Thickness(170, 0, 0, 0),
             Foreground = Ui.MutedBrush,
         });
         _aiKeyRow = keyRow;
         body.Children.Add(new Border { Child = keyRow });
-        var test = new Button { Content = "Test connection", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+        var test = new Button { Content = L.T("preferences.ai.Test connection", "Test connection"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         test.Click += async (_, _) => await TestAi();
         body.Children.Add(test);
         body.Children.Add(_aiStatus);
 
-        body.Children.Add(Section("Provider per feature"));
+        body.Children.Add(Section(L.T("preferences.ai.Provider per feature", "Provider per feature")));
         foreach (var (key, label) in Ai.Features)
         {
             var box = new ComboBox { Width = 220 };
-            box.Items.Add("Same as above");
+            box.Items.Add(L.T("preferences.ai.Same as above", "Same as above"));
             foreach (var p in Ai.Providers) box.Items.Add(p.Name);
             var own = Settings.Current.AiFeatures.GetValueOrDefault(key);
             box.SelectedIndex = string.IsNullOrEmpty(own) ? 0 : 1 + Math.Max(0, Array.FindIndex(Ai.Providers, p => p.Id == own));
-            var model = new TextBox { Width = 160, Margin = new Thickness(8, 0, 0, 0), Text = Settings.Current.AiFeatureModels.GetValueOrDefault(key) ?? "", ToolTip = "Model for this feature only (empty = the provider's model), e.g. gemma4:26b" };
+            var model = new TextBox { Width = 160, Margin = new Thickness(8, 0, 0, 0), Text = Settings.Current.AiFeatureModels.GetValueOrDefault(key) ?? "", ToolTip = L.T("preferences.ai.Model for this feature only (empty = the provide", "Model for this feature only (empty = the provider's model), e.g. gemma4:26b") };
             _aiFeatureBoxes.Add((key, box, model));
             body.Children.Add(Ui.Row(label, new StackPanel { Orientation = Orientation.Horizontal, Children = { box, model } }));
         }
@@ -66,7 +65,7 @@ public sealed partial class PreferencesWindow
         _aiProvider.SelectionChanged += async (_, _) => { KeepAiEdits(); ShowAiProvider(); await LoadModels(false); };
         ShowAiProvider();
         Loaded += async (_, _) => await LoadModels(false);
-        body.Children.Add(Related(Cmd("Sort tags into categories with AI…", "tagai"), ("AI subtitle settings ›", () => ShowPage("Subtitles"))));
+        body.Children.Add(Related(Cmd(L.T("preferences.ai.Sort tags into categories with AI…", "Sort tags into categories with AI…"), "tagai"), (L.T("preferences.ai.AI subtitle settings ›", "AI subtitle settings ›"), () => ShowPage("Subtitles"))));
         return body;
     }
 
@@ -104,7 +103,7 @@ public sealed partial class PreferencesWindow
         }
         _aiKey.Password = "";
         if (info.NeedsKey)
-            _aiKey.ToolTip = (e.Key ?? Secrets.Get(id)) is { Length: > 0 } ? "A key is saved. Type a new one to replace it." : "No key saved yet.";
+            _aiKey.ToolTip = (e.Key ?? Secrets.Get(id)) is { Length: > 0 } ? L.T("preferences.ai.A key is saved. Type a new one to replace it.", "A key is saved. Type a new one to replace it.") : L.T("preferences.ai.No key saved yet.", "No key saved yet.");
     }
 
     AiClient? EditedClient()
@@ -134,36 +133,36 @@ public sealed partial class PreferencesWindow
             foreach (var m in models) _aiModel.Items.Add(m);
             _aiModel.Text = keep;
             _aiStatus.Foreground = Ui.MutedBrush;
-            _aiStatus.Text = models.Count == 0 ? "Connected, but the server lists no models."
-                : $"Connected: {models.Count} model{(models.Count == 1 ? "" : "s")} available." +
-                  (models.Contains(keep) || keep.Length == 0 ? "" : $" \"{keep}\" is not one of them.");
+            _aiStatus.Text = models.Count == 0 ? L.T("preferences.ai.Connected, but the server lists no models.", "Connected, but the server lists no models.")
+                : L.F("preferences.ai.Connected: {} model{} available.", "Connected: {0} model{1} available.", models.Count, (models.Count == 1 ? "" : "s")) +
+                  (models.Contains(keep) || keep.Length == 0 ? "" : L.F("preferences.ai.'{}' is not one of them.", " \"{0}\" is not one of them.", keep));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             if (shown != AiSelected) return;
-            if (!loud && AiSelected == "ollama") { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = "Ollama is not running on this PC (or not installed)."; }
-            else if (loud) { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = "Could not reach the server: " + ex.Message; }
+            if (!loud && AiSelected == "ollama") { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = L.T("preferences.ai.Ollama is not running on this PC (or not install", "Ollama is not running on this PC (or not installed)."); }
+            else if (loud) { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = L.T("preferences.ai.Could not reach the server:", "Could not reach the server: ") + ex.Message; }
         }
     }
 
     async Task TestAi()
     {
         var client = EditedClient();
-        if (client == null) { _aiStatus.Text = "AI is off."; return; }
+        if (client == null) { _aiStatus.Text = L.T("preferences.ai.AI is off.", "AI is off."); return; }
         _aiStatus.Foreground = Ui.MutedBrush;
-        _aiStatus.Text = $"Asking {client.Model}… (a local model can take a minute to load the first time)";
+        _aiStatus.Text = L.F("preferences.ai.Asking {}… (a local model can take a minute to l", "Asking {0}… (a local model can take a minute to load the first time)", client.Model);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             var r = await client.ChatAsync("Answer with one word.", "Say OK.", null, cts.Token);
-            if (r.Ok) { _aiStatus.Foreground = Brushes.LightGreen; _aiStatus.Text = $"Works: {client.Model} answered in {sw.Elapsed.TotalSeconds:0.0} s."; }
-            else { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = r.Blocked ? "The service blocked the test message." : "Failed: " + r.Error; }
+            if (r.Ok) { _aiStatus.Foreground = Brushes.LightGreen; _aiStatus.Text = L.F("preferences.ai.Works: {} answered in {} s.", "Works: {0} answered in {1:0.0} s.", client.Model, sw.Elapsed.TotalSeconds); }
+            else { _aiStatus.Foreground = Brushes.Orange; _aiStatus.Text = r.Blocked ? L.T("preferences.ai.The service blocked the test message.", "The service blocked the test message.") : L.T("preferences.ai.Failed:", "Failed: ") + r.Error; }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _aiStatus.Foreground = Brushes.Orange;
-            _aiStatus.Text = "Failed: " + (ex is TaskCanceledException ? "no answer in time." : ex.Message);
+            _aiStatus.Text = L.T("preferences.ai.Failed:", "Failed: ") + (ex is TaskCanceledException ? L.T("preferences.ai.no answer in time.", "no answer in time.") : ex.Message);
         }
     }
 

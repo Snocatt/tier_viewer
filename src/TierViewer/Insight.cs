@@ -30,7 +30,7 @@ public static partial class Insight
         var now = DateTime.Now;
         CentralDb.Usage? U(MediaItem i) => db.UsageOf(i);
         int Marks(MediaItem i) => db.MomentsOf(i).Count;
-        static string Plays(int n) => n == 1 ? "1 play" : $"{n} plays";
+        static string Plays(int n) => n == 1 ? L.T("insight.1 play", "1 play") : L.F("insight.{} plays", "{0} plays", n);
         var groups = new List<InsightGroup>();
         void Add(string id, string section, string title, string desc, IEnumerable<(MediaItem, string)> list)
         {
@@ -41,17 +41,17 @@ public static partial class Insight
         AddReading(items, Add);
 
         // ---- Enjoy ----
-        Add("favorites", "Enjoy", "Your Favorites", "Played the most, watched to the end, or marked with favourite moments.",
+        Add("favorites", "Enjoy", L.T("insight.Your Favorites", "Your Favorites"), L.T("insight.Played the most, watched to the end, or marked w", "Played the most, watched to the end, or marked with favourite moments."),
             items.Select(i => (i, u: U(i), m: Marks(i)))
                 .Where(x => (x.u?.Plays ?? 0) >= 2 || x.m > 0)
                 .OrderByDescending(x => (x.u?.Plays ?? 0) + 2 * (x.u?.Finished ?? 0) + 3 * x.m)
-                .Select(x => (x.i, string.Join(" · ", new[] { (x.u?.Plays ?? 0) > 0 ? Plays(x.u!.Plays) : "", x.m > 0 ? (x.i.IsVolume ? (x.m == 1 ? L.T("insight.favPage1", "1 favourite page") : L.F("insight.favPages", "{0} favourite pages", x.m)) : $"{x.m} moment{(x.m == 1 ? "" : "s")}") : "" }.Where(s => s != "")))));
+                .Select(x => (x.i, string.Join(" · ", new[] { (x.u?.Plays ?? 0) > 0 ? Plays(x.u!.Plays) : "", x.m > 0 ? (x.i.IsVolume ? (x.m == 1 ? L.T("insight.favPage1", "1 favourite page") : L.F("insight.favPages", "{0} favourite pages", x.m)) : L.F("insight.{} moment{}", "{0} moment{1}", x.m, (x.m == 1 ? "" : "s"))) : "" }.Where(s => s != "")))));
 
         var yearAgo = now.Date.AddYears(-1).ToString("yyyy-MM-dd");
         if (db.Daily.TryGetValue(yearAgo, out var day) && day.Count > 0)
-            Add("onthisday", "Enjoy", "On This Day", $"What you watched on {now.AddYears(-1):MMMM d, yyyy}.",
+            Add("onthisday", "Enjoy", L.T("insight.On This Day", "On This Day"), L.F("insight.What you watched on {}.", "What you watched on {0:MMMM d, yyyy}.", now.AddYears(-1)),
                 items.Select(i => (i, s: day.GetValueOrDefault(CentralDb.StatsId(i)))).Where(x => x.s > 0)
-                    .OrderByDescending(x => x.s).Select(x => (x.i, x.s < 60 ? "a year ago" : $"a year ago · {x.s / 60:0} min")));
+                    .OrderByDescending(x => x.s).Select(x => (x.i, x.s < 60 ? L.T("insight.a year ago", "a year ago") : L.F("insight.a year ago · {} min", "a year ago · {0:0} min", x.s / 60))));
 
         // The same few for the whole day (seeded by the date), not played in the last week if possible.
         int seed = 17;
@@ -59,44 +59,44 @@ public static partial class Insight
         var rnd = new Random(seed);
         var fresh = items.Where(i => U(i)?.LastPlayed is not { } last || (now - last).TotalDays > 7).ToList();
         var pool = fresh.Count >= 5 ? fresh : items.ToList();
-        Add("random", "Enjoy", "Random Pick", "A few random picks, new every day.",
-            pool.OrderBy(i => i.Number).OrderBy(_ => rnd.Next()).Take(5).Select(i => (i, i.Stars == null ? "unrated" : $"{i.TierLabel} tier")));
+        Add("random", "Enjoy", L.T("insight.Random Pick", "Random Pick"), L.T("insight.A few random picks, new every day.", "A few random picks, new every day."),
+            pool.OrderBy(i => i.Number).OrderBy(_ => rnd.Next()).Take(5).Select(i => (i, i.Stars == null ? "unrated" : L.F("insight.{} tier", "{0} tier", i.TierLabel))));
 
         // ---- Rediscover ----
-        Add("gems", "Rediscover", "Forgotten Gems", "Your top tiers, not played for over 2 months.",
+        Add("gems", "Rediscover", L.T("insight.Forgotten Gems", "Forgotten Gems"), L.T("insight.Your top tiers, not played for over 2 months.", "Your top tiers, not played for over 2 months."),
             items.Where(i => i.Stars >= top - 1)
                 .Select(i => (i, last: U(i)?.LastPlayed))
                 .Where(x => x.last is not { } l || (now - l).TotalDays > 60)
                 .OrderBy(x => x.last == null).ThenBy(x => x.last)
-                .Select(x => (x.i, x.last is { } l ? $"{(now - l).TotalDays:0} days ago" : "not played here yet")));
+                .Select(x => (x.i, x.last is { } l ? L.F("insight.{} days ago", "{0:0} days ago", (now - l).TotalDays) : L.T("insight.not played here yet", "not played here yet"))));
 
-        Add("never", "Rediscover", "Never Watched", "Never played in Tier Player yet. Newest first.",
+        Add("never", "Rediscover", L.T("insight.Never Watched", "Never Watched"), L.T("insight.Never played in Tier Player yet. Newest first.", "Never played in Tier Player yet. Newest first."),
             items.Where(i => U(i) is not { } u || (u.Plays == 0 && u.Opens == 0 && u.Seconds < 1))
                 .OrderByDescending(i => i.Modified)
                 .Select(i => (i, "added " + i.Modified.ToString(i.Modified.Year == now.Year ? "MMM d" : "MMM yyyy"))));
 
         // ---- Re-rate ----
-        Add("rising", "Re-rate", "Rising Stars", "Not in the top tier, but you keep coming back. Promote?",
+        Add("rising", "Re-rate", L.T("insight.Rising Stars", "Rising Stars"), L.T("insight.Not in the top tier, but you keep coming back. P", "Not in the top tier, but you keep coming back. Promote?"),
             items.Where(i => i.Stars != top && (U(i)?.Plays ?? 0) >= 3)
                 .OrderByDescending(i => U(i)!.Plays).Select(i => (i, Plays(U(i)!.Plays))));
 
         var fading = items.Where(i => i.Stars == top && U(i) is { } u &&
                                       ((u.Opens >= 3 && u.FinishRate < 40) || (u.Skips >= 2 && u.Skips > u.Finished)))
             .ToList();
-        Add("fading", "Re-rate", "Fading Stars", "Top tier, but often left early or skipped. Still deserved?",
+        Add("fading", "Re-rate", L.T("insight.Fading Stars", "Fading Stars"), L.T("insight.Top tier, but often left early or skipped. Still", "Top tier, but often left early or skipped. Still deserved?"),
             fading.OrderBy(i => U(i)!.FinishRate ?? 100).Select(i => (i, U(i)!.Opens >= 3 && U(i)!.FinishRate < 40
-                ? $"{U(i)!.FinishRate:0}% completed" : $"skipped {U(i)!.Skips}×")));
+                ? L.F("insight.{}% completed", "{0:0}% completed", U(i)!.FinishRate) : L.F("insight.skipped {}×", "skipped {0}×", U(i)!.Skips))));
 
-        Add("underdogs", "Re-rate", "Underdogs", "Low tier or unrated, but winning in the arena.",
+        Add("underdogs", "Re-rate", L.T("insight.Underdogs", "Underdogs"), L.T("insight.Low tier or unrated, but winning in the arena.", "Low tier or unrated, but winning in the arena."),
             items.Where(i => (i.Stars == null || i.Stars <= top - 2) && U(i) is { } u && u.Wins + u.Losses >= 3
                              && (PlaylistView.WinRate(i) >= 60 || u.Rating >= 1550))
                 .OrderByDescending(i => U(i)!.Rating)
-                .Select(i => (i, $"win {PlaylistView.WinRate(i):0}% · Elo {U(i)!.Rating:0}")));
+                .Select(i => (i, L.F("insight.win {}% · Elo {}", "win {0:0}% · Elo {1:0}", PlaylistView.WinRate(i), U(i)!.Rating))));
 
         var fadingSet = fading.ToHashSet();
-        Add("skips", "Re-rate", "Skip Often", "Usually left within the first 10 seconds.",
+        Add("skips", "Re-rate", L.T("insight.Skip Often", "Skip Often"), L.T("insight.Usually left within the first 10 seconds.", "Usually left within the first 10 seconds."),
             items.Where(i => !fadingSet.Contains(i) && U(i) is { } u && u.Skips >= 2 && u.Skips > u.Finished)
-                .OrderByDescending(i => U(i)!.Skips).Select(i => (i, $"skipped {U(i)!.Skips}×")));
+                .OrderByDescending(i => U(i)!.Skips).Select(i => (i, L.F("insight.skipped {}×", "skipped {0}×", U(i)!.Skips))));
 
         return groups;
     }
@@ -183,14 +183,14 @@ public sealed class InsightView : UserControl
         _body.Children.Clear();
         if (!_compact)
         {
-            _body.Children.Add(new TextBlock { Text = "Insight", FontSize = 30, FontWeight = FontWeights.SemiBold });
-            var hint = $"{fileCount} files. Click a cover to play its group from there.";
-            if (HomeKey != "") hint += $"  {HomeKey} opens this screen again.";
+            _body.Children.Add(new TextBlock { Text = L.T("insight.Insight", "Insight"), FontSize = 30, FontWeight = FontWeights.SemiBold });
+            var hint = L.F("insight.{} files. Click a cover to play its group from t", "{0} files. Click a cover to play its group from there.", fileCount);
+            if (HomeKey != "") hint += L.F("insight.{} opens this screen again.", "  {0} opens this screen again.", HomeKey);
             _body.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 14, Margin = new Thickness(0, 2, 0, 8) });
             if (MixedKinds) _body.Children.Add(KindSwitch());
             if (Steps.Count > 0)
             {
-                _body.Children.Add(Heading("NEXT STEPS", Find("AccentBrush")));
+                _body.Children.Add(Heading(L.T("insight.NEXT STEPS", "NEXT STEPS"), Find("AccentBrush")));
                 var row = new UniformGrid { Rows = 1, Columns = Steps.Count, Margin = new Thickness(0, 6, 0, 0) };
                 foreach (var s in Steps) row.Children.Add(Tile(s.Stage.ToUpperInvariant(), s.Headline, s.Hint, $"{s.Button}{(s.Key != "" ? " · " + s.Key : "")}", s.Run));
                 _body.Children.Add(row);
@@ -198,18 +198,18 @@ public sealed class InsightView : UserControl
         }
         if (_compact && MixedKinds) _body.Children.Add(KindSwitch());
         if (groups.Count == 0)
-            _body.Children.Add(new TextBlock { Text = "Nothing to show yet. Play a few files and come back.", Foreground = Find("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
+            _body.Children.Add(new TextBlock { Text = L.T("insight.Nothing to show yet. Play a few files and come b", "Nothing to show yet. Play a few files and come back."), Foreground = Find("MutedBrush"), Margin = new Thickness(0, 12, 0, 0) });
         foreach (var (section, color) in Insight.Sections)
         {
             var list = groups.Where(g => g.Section == section).ToList();
             if (list.Count == 0) continue;
             var brush = Hex(color);
-            _body.Children.Add(Heading(section.ToUpperInvariant(), brush));
+            _body.Children.Add(Heading(L.T("insight.section." + section, section).ToUpperInvariant(), brush));
             foreach (var g in list) _body.Children.Add(GroupBox(g, brush));
         }
         if (!_compact && Tools.Count > 0)
         {
-            _body.Children.Add(Heading("TOOLS", Find("MutedBrush")));
+            _body.Children.Add(Heading(L.T("insight.TOOLS", "TOOLS"), Find("MutedBrush")));
             var row = new UniformGrid { Columns = Math.Min(Tools.Count, 3), Margin = new Thickness(0, 6, 0, 0) };
             foreach (var t in Tools) row.Children.Add(Tile(null, t.Name, t.Hint, t.Key, t.Run));
             _body.Children.Add(row);
@@ -259,9 +259,9 @@ public sealed class InsightView : UserControl
             b.Click += (_, _) => click();
             return b;
         }
-        buttons.Children.Add(Btn("▶ Play", "Play only this group", () => PlayRequested?.Invoke(g, null)));
-        buttons.Children.Add(Btn("Tournament", g.Items.Count < 2 ? "Needs at least 2 files" : "A tournament with these files", () => TournamentRequested?.Invoke(g), g.Items.Count >= 2));
-        buttons.Children.Add(Btn("Re-rate", "Play these one by one: rating one moves on to the next", () => RerateRequested?.Invoke(g)));
+        buttons.Children.Add(Btn(L.T("insight.▶ Play", "▶ Play"), L.T("insight.Play only this group", "Play only this group"), () => PlayRequested?.Invoke(g, null)));
+        buttons.Children.Add(Btn(L.T("insight.Tournament", "Tournament"), g.Items.Count < 2 ? L.T("insight.Needs at least 2 files", "Needs at least 2 files") : L.T("insight.A tournament with these files", "A tournament with these files"), () => TournamentRequested?.Invoke(g), g.Items.Count >= 2));
+        buttons.Children.Add(Btn(L.T("insight.Re-rate", "Re-rate"), L.T("insight.Play these one by one: rating one moves on to th", "Play these one by one: rating one moves on to the next"), () => RerateRequested?.Invoke(g)));
         header.Children.Add(buttons);
         var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = _compact ? 14 : 18, FontWeight = FontWeights.SemiBold };
         title.Inlines.Add(new System.Windows.Documents.Run(g.Title));
@@ -281,7 +281,7 @@ public sealed class InsightView : UserControl
         {
             var more = new TextBlock
             {
-                Text = all ? "Show fewer ▴" : $"Show all {g.Items.Count} ▾", Foreground = accent, Cursor = Cursors.Hand,
+                Text = all ? L.T("insight.Show fewer ▴", "Show fewer ▴") : L.F("insight.Show all {} ▾", "Show all {0} ▾", g.Items.Count), Foreground = accent, Cursor = Cursors.Hand,
                 Margin = new Thickness(0, 4, 0, 0), FontSize = _compact ? 12 : 13, HorizontalAlignment = HorizontalAlignment.Left,
             };
             more.MouseLeftButtonUp += (_, _) => { if (!_expanded.Remove(g.Id)) _expanded.Add(g.Id); Render(); };

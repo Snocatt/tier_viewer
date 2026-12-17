@@ -13,7 +13,7 @@ public sealed record GpuStatus(int Load, int MemoryUsed, int MemoryTotal, int Te
 
     /// <summary>"GPU 93% · VRAM 7.0/16 GB · 64°C"</summary>
     public override string ToString() =>
-        string.Format(CultureInfo.InvariantCulture, "GPU {0}% · VRAM {1:0.0}/{2:0} GB · {3}°C", Load, MemoryUsed / 1024.0, MemoryTotal / 1024.0, Temperature);
+        string.Format(CultureInfo.InvariantCulture, L.T("gpustatus.GPU {}% · VRAM {}/{} GB · {}°C", "GPU {0}% · VRAM {1:0.0}/{2:0} GB · {3}°C"), Load, MemoryUsed / 1024.0, MemoryTotal / 1024.0, Temperature);
 
     static string? _exe;
     static bool _missing;

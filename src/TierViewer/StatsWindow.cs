@@ -11,7 +11,7 @@ public sealed class StatsWindow : Window
 
     public StatsWindow(Library library)
     {
-        Title = "Statistics";
+        Title = L.T("stats.Statistics", "Statistics");
         Width = 720;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -30,42 +30,42 @@ public sealed class StatsWindow : Window
         var body = new StackPanel { Margin = new Thickness(18, 6, 18, 18) };
         int rated = items.Count(i => i.Stars != null);
 
-        body.Children.Add(Ui.Heading("Library"));
+        body.Children.Add(Ui.Heading(L.T("stats.Library", "Library")));
         body.Children.Add(Table(new[] { "", "" }, new[]
         {
-            new[] { "Files", items.Count.ToString() },
-            new[] { "Rated / unrated", $"{rated} / {items.Count - rated}" },
-            new[] { "Total length", Time(Length(items)) },
-            new[] { "Time watched", Time(items.Sum(Watched)) },
-            new[] { "Plays", items.Sum(Plays).ToString() },
-            new[] { "Favourite moments (c)", items.Sum(Moments).ToString() },
+            new[] { L.T("stats.Files", "Files"), items.Count.ToString() },
+            new[] { L.T("stats.Rated / unrated", "Rated / unrated"), $"{rated} / {items.Count - rated}" },
+            new[] { L.T("stats.Total length", "Total length"), Time(Length(items)) },
+            new[] { L.T("stats.Time watched", "Time watched"), Time(items.Sum(Watched)) },
+            new[] { L.T("stats.Plays", "Plays"), items.Sum(Plays).ToString() },
+            new[] { L.T("stats.Favourite moments (c)", "Favourite moments (c)"), items.Sum(Moments).ToString() },
         }, header: false));
 
-        body.Children.Add(Ui.Heading("By tier"));
+        body.Children.Add(Ui.Heading(L.T("stats.By tier", "By tier")));
         var tierRows = new List<string[]>();
         foreach (var tier in Config.Tiers)
             tierRows.Add(TierRow($"{tier.Label}  {Config.StarsText(tier.Stars)}", items.Where(i => i.Stars == tier.Stars).ToList()));
-        tierRows.Add(TierRow("Unrated", items.Where(i => i.Stars == null).ToList()));
-        body.Children.Add(Table(new[] { "Tier", "Files", "Length", "Plays", "Watched", "Moments", "Plays / file" }, tierRows));
-        body.Children.Add(Ui.Note("Plays per file shows which tiers you actually come back to."));
+        tierRows.Add(TierRow(L.T("stats.Unrated", "Unrated"), items.Where(i => i.Stars == null).ToList()));
+        body.Children.Add(Table(new[] { L.T("stats.Tier", "Tier"), L.T("stats.Files", "Files"), L.T("stats.Length", "Length"), L.T("stats.Plays", "Plays"), L.T("stats.Watched", "Watched"), L.T("stats.Moments", "Moments"), L.T("stats.Plays / file", "Plays / file") }, tierRows));
+        body.Children.Add(Ui.Note(L.T("stats.Plays per file shows which tiers you actually co", "Plays per file shows which tiers you actually come back to.")));
 
-        body.Children.Add(Ui.Heading("Most played"));
-        body.Children.Add(Table(new[] { "Name", "Tier", "Plays", "Watched" },
+        body.Children.Add(Ui.Heading(L.T("stats.Most played", "Most played")));
+        body.Children.Add(Table(new[] { L.T("stats.Name", "Name"), L.T("stats.Tier", "Tier"), L.T("stats.Plays", "Plays"), L.T("stats.Watched", "Watched") },
             items.Where(i => Plays(i) > 0).OrderByDescending(Plays).ThenByDescending(Watched).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, Plays(i).ToString(), Time(Watched(i)) }).ToList()));
 
-        body.Children.Add(Ui.Heading("Most favourite moments"));
-        body.Children.Add(Table(new[] { "Name", "Tier", "Moments", "Plays" },
+        body.Children.Add(Ui.Heading(L.T("stats.Most favourite moments", "Most favourite moments")));
+        body.Children.Add(Table(new[] { L.T("stats.Name", "Name"), L.T("stats.Tier", "Tier"), L.T("stats.Moments", "Moments"), L.T("stats.Plays", "Plays") },
             items.Where(i => Moments(i) > 0).OrderByDescending(Moments).ThenByDescending(Plays).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, Moments(i).ToString(), Plays(i).ToString() }).ToList()));
 
-        body.Children.Add(Ui.Heading("Tournament record"));
-        body.Children.Add(Table(new[] { "Name", "Tier", "Wins", "Losses" },
+        body.Children.Add(Ui.Heading(L.T("stats.Tournament record", "Tournament record")));
+        body.Children.Add(Table(new[] { L.T("stats.Name", "Name"), L.T("stats.Tier", "Tier"), L.T("stats.Wins", "Wins"), L.T("stats.Losses", "Losses") },
             items.Where(i => (usage[i]?.Wins ?? 0) + (usage[i]?.Losses ?? 0) > 0)
                  .OrderByDescending(i => usage[i]!.Wins).ThenBy(i => usage[i]!.Losses).Take(10)
                  .Select(i => new[] { i.Name, i.TierLabel, usage[i]!.Wins.ToString(), usage[i]!.Losses.ToString() }).ToList()));
 
-        body.Children.Add(Ui.Heading("Tags"));
+        body.Children.Add(Ui.Heading(L.T("stats.Tags", "Tags")));
         var tagRows = items.SelectMany(i => i.Tags.Select(t => (Tag: TagDb.AsciiLower(t), Item: i)))
             .GroupBy(x => x.Tag)
             .Select(g =>
@@ -83,15 +83,15 @@ public sealed class StatsWindow : Window
                 "#" + x.Key, x.Files.ToString(), x.AvgTier is { } a ? AvgTierText(a) : "–", Time(x.Secs), x.Marks.ToString(),
                 x.Win is { } r ? $"{r:0}%" : "–",
             }).ToList();
-        body.Children.Add(Table(new[] { "Tag", "Files", "Avg tier", "Watched", "Marks", "Win %" }, tagRows));
-        body.Children.Add(Ui.Note("Avg tier: the average rating of the tag's rated files, shown as the nearest tier (S+ / A- … for in-between)."));
+        body.Children.Add(Table(new[] { L.T("stats.Tag", "Tag"), L.T("stats.Files", "Files"), L.T("stats.Avg tier", "Avg tier"), L.T("stats.Watched", "Watched"), L.T("stats.Marks", "Marks"), L.T("stats.Win %", "Win %") }, tagRows));
+        body.Children.Add(Ui.Note(L.T("stats.Avg tier: the average rating of the tag's rated", "Avg tier: the average rating of the tag's rated files, shown as the nearest tier (S+ / A- … for in-between).")));
 
-        body.Children.Add(Ui.Heading("Rated but never played here"));
+        body.Children.Add(Ui.Heading(L.T("stats.Rated but never played here", "Rated but never played here")));
         var never = items.Where(i => i.Stars != null && Plays(i) == 0).Take(10).Select(i => new[] { i.Name, i.TierLabel }).ToList();
-        body.Children.Add(Table(new[] { "Name", "Tier" }, never));
-        body.Children.Add(Ui.Note("Plays and watch time are counted from now on. A play counts after 30 seconds or a third of the file."));
+        body.Children.Add(Table(new[] { L.T("stats.Name", "Name"), L.T("stats.Tier", "Tier") }, never));
+        body.Children.Add(Ui.Note(L.T("stats.Plays and watch time are counted from now on. A", "Plays and watch time are counted from now on. A play counts after 30 seconds or a third of the file.")));
 
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(18, 8, 18, 14) };
+        var close = new Button { Content = L.T("stats.Close", "Close"), IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(18, 8, 18, 14) };
         var root = new DockPanel();
         DockPanel.SetDock(close, Dock.Bottom);
         root.Children.Add(close);
@@ -114,7 +114,7 @@ public sealed class StatsWindow : Window
 
     FrameworkElement Table(string[] columns, IList<string[]> rows, bool header = true)
     {
-        if (rows.Count == 0) return Ui.Note("Nothing yet.");
+        if (rows.Count == 0) return Ui.Note(L.T("stats.Nothing yet.", "Nothing yet."));
         var grid = new Grid();
         for (int c = 0; c < columns.Length; c++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = c == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });

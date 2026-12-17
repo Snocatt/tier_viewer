@@ -18,13 +18,13 @@ public partial class MainWindow
 
     void AskFolder()
     {
-        var dialog = new OpenFolderDialog { Title = "Choose a video folder", AddToRecent = Modes.KeepRecent };
+        var dialog = new OpenFolderDialog { Title = L.T("main.opening.Choose a video folder", "Choose a video folder"), AddToRecent = Modes.KeepRecent };
         if (dialog.ShowDialog(this) == true) OpenPaths([dialog.FolderName]);
     }
 
     void OpenFiles()
     {
-        var dialog = new OpenFileDialog { Title = "Choose videos", Multiselect = true, AddToRecent = Modes.KeepRecent,
+        var dialog = new OpenFileDialog { Title = L.T("main.opening.Choose videos", "Choose videos"), Multiselect = true, AddToRecent = Modes.KeepRecent,
             Filter = "Videos|*.mp4;*.mkv;*.webm;*.avi;*.mov;*.wmv;*.flv;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts|All files|*.*" };
         if (dialog.ShowDialog(this) == true) OpenPaths(dialog.FileNames);
     }
@@ -32,10 +32,10 @@ public partial class MainWindow
     /// <summary>Open items shared by the empty-area menus of the video and the list.</summary>
     void AddOpenItems(ItemCollection items)
     {
-        items.Add(Item("Open files…", OpenFiles));
-        items.Add(Item("Open folder…", AskFolder));
-        items.Add(Item("Open address…", AskAddress, key: "openurl"));
-        var recent = new MenuItem { Header = "Open recent" };
+        items.Add(Item(L.T("main.opening.Open files…", "Open files…"), OpenFiles));
+        items.Add(Item(L.T("main.opening.Open folder…", "Open folder…"), AskFolder));
+        items.Add(Item(L.T("main.opening.Open address…", "Open address…"), AskAddress, key: "openurl"));
+        var recent = new MenuItem { Header = L.T("main.opening.Open recent", "Open recent") };
         foreach (var path in Modes.KeepRecent ? Settings.Current.Recent : [])
         {
             var p = path;
@@ -51,11 +51,11 @@ public partial class MainWindow
         var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         AddOpenItems(cm.Items);
         cm.Items.Add(new Separator());
-        cm.Items.Add(Item("Streaming Center…", () => RunCommand("streaming"), key: "streaming"));
-        cm.Items.Add(Item("Start a tournament…", () => RunCommand("tournament"), enabled: _library != null, key: "tournament"));
+        cm.Items.Add(Item(L.T("main.opening.Streaming Center…", "Streaming Center…"), () => RunCommand("streaming"), key: "streaming"));
+        cm.Items.Add(Item(L.T("main.opening.Start a tournament…", "Start a tournament…"), () => RunCommand("tournament"), enabled: _library != null, key: "tournament"));
         cm.Items.Add(new Separator());
-        cm.Items.Add(Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
-        cm.Items.Add(Item("Preferences…", () => RunCommand("prefs"), key: "prefs"));
+        cm.Items.Add(Item(_fullscreen ? L.T("main.opening.Exit fullscreen", "Exit fullscreen") : L.T("main.opening.Fullscreen", "Fullscreen"), () => RunCommand("fullscreen"), key: "fullscreen"));
+        cm.Items.Add(Item(L.T("main.opening.Preferences…", "Preferences…"), () => RunCommand("prefs"), key: "prefs"));
         cm.IsOpen = true;
     }
 
@@ -65,14 +65,14 @@ public partial class MainWindow
         foreach (var path in Modes.KeepRecent ? Settings.Current.Recent : [])
         {
             var exists = Directory.Exists(path) || File.Exists(path);
-            var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : "Not found" };
+            var mi = new MenuItem { Header = path.Replace("_", "__"), IsEnabled = exists, ToolTip = exists ? null : L.T("main.opening.Not found", "Not found") };
             mi.Click += (_, _) => OpenPaths([path]);
             recentItems.Add(mi);
         }
         if (recentItems.Count > 0)
         {
             recentItems.Add(new Separator());
-            var clear = new MenuItem { Header = "Clear the list" };
+            var clear = new MenuItem { Header = L.T("main.opening.Clear the list", "Clear the list") };
             clear.Click += (_, _) => { Settings.Current.Recent.Clear(); Settings.Current.Save(); };
             recentItems.Add(clear);
         }
@@ -110,7 +110,7 @@ public partial class MainWindow
         var library = Library.Open(paths);
         if (library == null)
         {
-            StatusText.Text = $"No videos found in {(paths.Count == 1 ? paths[0] : $"{paths.Count} items")}";
+            StatusText.Text = L.F("main.opening.No videos found in {}", "No videos found in {0}", (paths.Count == 1 ? paths[0] : $"{paths.Count} items"));
             return;
         }
 
@@ -127,10 +127,10 @@ public partial class MainWindow
     {
         var added = library.AddFiles(paths);
         library.Opened.AddRange(paths);
-        if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd("Nothing new to add: those videos are already in the list"); return; }
+        if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd(L.T("main.opening.Nothing new to add: those videos are already in", "Nothing new to add: those videos are already in the list")); return; }
         if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Settings.Current.AddRecent(paths);
-        Osd($"Added {added.Count} video{(added.Count == 1 ? "" : "s")} to the list");
+        Osd(L.F("main.opening.Added {} video{} to the list", "Added {0} video{1} to the list", added.Count, (added.Count == 1 ? "" : "s")));
         LoadDurations(library);
         LoadFingerprints(library);
         if (OpenedPicture(library) is { } volume) Play(volume);
@@ -168,7 +168,7 @@ public partial class MainWindow
         var order = Playlist.PlayOrder();
         if (play && OpenedPicture(_library) is { } picked) Play(picked);
         else if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
-        else if (order.Count == 0) Osd("No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)");
+        else if (order.Count == 0) Osd(L.T("main.opening.No videos yet: paste a YouTube or Dailymotion ad", "No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)"));
         AfterOpenInsight();
         LoadDurations(_library);
         LoadFingerprints(_library);

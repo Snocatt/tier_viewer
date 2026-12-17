@@ -19,7 +19,7 @@ public sealed class TournamentWindow : Window
     readonly Side[] _sides = new Side[2];
     readonly TextBlock _round = new() { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly ProgressBar _progress = new() { Height = 8, Width = 320, Margin = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
-    readonly Button _undo = new() { Content = "↑ Previous match", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
+    readonly Button _undo = new() { Content = L.T("tournament.↑ Previous match", "↑ Previous match"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
     readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(150) };
     readonly Grid _matchView = new();
     readonly Border _body = new() { Margin = new Thickness(16, 0, 16, 0) };
@@ -97,7 +97,7 @@ public sealed class TournamentWindow : Window
         _mode = mode;
         _t = new Tournament(entries, seeded);
         _matchesTotal = Math.Max(1, entries.Count - 1);
-        Title = $"Tournament · {title}";
+        Title = L.F("tournament.Tournament · {}", "Tournament · {0}", title);
         Width = 1280;
         Height = 780;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -109,7 +109,7 @@ public sealed class TournamentWindow : Window
         _progress.BorderThickness = new Thickness(0);
 
         var header = new DockPanel { Margin = new Thickness(16, 12, 16, 10) };
-        var end = new Button { Content = "End", Padding = new Thickness(12, 3, 12, 3), ToolTip = "Stop here (Esc)" };
+        var end = new Button { Content = L.T("tournament.End", "End"), Padding = new Thickness(12, 3, 12, 3), ToolTip = L.T("tournament.Stop here (Esc)", "Stop here (Esc)") };
         end.Click += (_, _) => Close();
         _undo.Click += (_, _) => UndoPick();
         DockPanel.SetDock(end, Dock.Right);
@@ -130,7 +130,7 @@ public sealed class TournamentWindow : Window
             var panel = new System.Windows.Forms.Panel { BackColor = System.Drawing.Color.Black, Enabled = false };
             var side = new Side { Panel = panel, Host = new WindowsFormsHost { Child = panel } };
             int index = i;
-            side.Pick.Content = i == 0 ? "1  ·  This one" : "This one  ·  2";
+            side.Pick.Content = i == 0 ? L.T("tournament.1 · This one", "1  ·  This one") : L.T("tournament.This one · 2", "This one  ·  2");
             side.Pick.Click += (_, _) => PickSide(index);
             var col = new DockPanel();
             var bottom = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -152,7 +152,7 @@ public sealed class TournamentWindow : Window
         var hint = new TextBlock
         {
             Text = allComics ? L.T("arena.comicHint", "1 / 2 or Enter pick   ·   ← / → look at a side (again: next page)   ·   ↓ next page   ·   ↑ previous match")
-                : "1 / 2 or Enter pick   ·   ← / → watch a side (again: later highlight)   ·   ↓ later highlight   ·   H hold side   ·   Space pause   ·   ↑ previous match   ·   mouse over a side to watch it",
+                : L.T("tournament.1 / 2 or Enter pick · ← / → watch a side (again:", "1 / 2 or Enter pick   ·   ← / → watch a side (again: later highlight)   ·   ↓ later highlight   ·   H hold side   ·   Space pause   ·   ↑ previous match   ·   mouse over a side to watch it"),
             Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 12),
         };
 
@@ -239,7 +239,7 @@ public sealed class TournamentWindow : Window
     void ShowMatch()
     {
         var (a, b) = _t.Pair;
-        _round.Text = $"{_t.RoundName}  ·  match {_t.MatchNumber} of {_t.MatchesThisRound}";
+        _round.Text = L.F("tournament.{} · match {} of {}", "{0}  ·  match {1} of {2}", _t.RoundName, _t.MatchNumber, _t.MatchesThisRound);
         _progress.Value = 100.0 * _played / _matchesTotal;
         _undo.IsEnabled = _t.CanUndo;
         Show(_sides[0], a);
@@ -385,12 +385,12 @@ public sealed class TournamentWindow : Window
 
     void UpdateStatus()
     {
-        string side = _active == 0 ? "Left" : "Right";
+        string side = _active == 0 ? L.T("tournament.Left", "Left") : L.T("tournament.Right", "Right");
         _status.Text = ComicMatch ? (_active == 0 ? L.T("arena.left", "Left") : L.T("arena.right", "Right"))
-            : _paused ? $"Paused · {side}"
-            : _held ? $"Holding {side} (H)"
-            : _hoverPin ? $"{side} · mouse"
-            : $"{side} · switch in {Math.Max(0, Math.Ceiling((_switchAt - DateTime.Now).TotalSeconds)):0}s";
+            : _paused ? L.F("tournament.Paused · {}", "Paused · {0}", side)
+            : _held ? L.F("tournament.Holding {} (H)", "Holding {0} (H)", side)
+            : _hoverPin ? L.F("tournament.{} · mouse", "{0} · mouse", side)
+            : L.F("tournament.{} · switch in {}s", "{0} · switch in {1:0}s", side, Math.Max(0, Math.Ceiling((_switchAt - DateTime.Now).TotalSeconds)));
     }
 
     void UpdateInfo(Side side, MediaItem item)
@@ -398,7 +398,7 @@ public sealed class TournamentWindow : Window
         var (w, l) = _t.RecordOf(item);
         var len = ComicOf(item) is { } c ? ComicArena.Describe(c)
             : item.Duration is { } t ? (t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss")) : "?";
-        side.Info.Text = $"{(item.Stars != null ? item.TierLabel + " tier" : "unrated")}  ·  {len}  ·  this tournament {w}W {l}L";
+        side.Info.Text = L.F("tournament.{} · {} · this tournament {}W {}L", "{0}  ·  {1}  ·  this tournament {2}W {3}L", (item.Stars != null ? item.TierLabel + " tier" : "unrated"), len, w, l);
         FillTierButtons(side.Tiers, item, () => UpdateInfo(side, item));
     }
 
@@ -414,7 +414,7 @@ public sealed class TournamentWindow : Window
                 Content = tier.Label, MinWidth = 34, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(6, 1, 6, 1),
                 Foreground = on ? Brushes.Black : Theme.TierBrush(tier.Stars),
                 Background = on ? Theme.TierBrush(tier.Stars) : Brushes.Transparent,
-                ToolTip = on ? "Current tier (click to clear)" : $"Change to {tier.Label}",
+                ToolTip = on ? L.T("tournament.Current tier (click to clear)", "Current tier (click to clear)") : L.F("tournament.Change to {}", "Change to {0}", tier.Label),
                 Focusable = false,
             };
             int stars = tier.Stars;
@@ -457,7 +457,7 @@ public sealed class TournamentWindow : Window
     void ShowResult()
     {
         foreach (var s in _sides) { try { s.Mpv?.Command("stop"); } catch { } s.Item = null; }
-        _round.Text = "Result";
+        _round.Text = L.T("tournament.Result", "Result");
         _status.Text = "";
         _progress.Value = 100;
         _undo.IsEnabled = _t.CanUndo;
@@ -466,33 +466,33 @@ public sealed class TournamentWindow : Window
         var list = new StackPanel();
         list.Children.Add(new TextBlock
         {
-            Text = $"Winner: {Display(_t.Champion!)}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
+            Text = L.F("tournament.Winner: {}", "Winner: {0}", Display(_t.Champion!)), FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
         });
         // Winning a tournament of 4 or more puts the file in the Trophy Room's Hall of Fame for good.
         if (_record && ranking.Count >= 4 && CentralDb.Current.Induct(_t.Champion!, "champion", Title.Replace("Tournament · ", "")))
         {
             CentralDb.Current.SaveIfChanged();
-            list.Children.Add(new TextBlock { Text = "🏆 Enters the Hall of Fame (Trophy Room)", FontSize = 15, Foreground = Brushes.Gold, Margin = new Thickness(0, 0, 0, 6) });
+            list.Children.Add(new TextBlock { Text = L.T("tournament.🏆 Enters the Hall of Fame (Trophy Room)", "🏆 Enters the Hall of Fame (Trophy Room)"), FontSize = 15, Foreground = Brushes.Gold, Margin = new Thickness(0, 0, 0, 6) });
         }
         list.Children.Add(new TextBlock
         {
             Text = _mode switch
             {
-                TournamentMode.Promotion => "Promotion match: the winner (and the finalist) may deserve a higher tier.",
-                TournamentMode.Relegation => "Relegation match: files that lost their first match may deserve a lower tier.",
-                TournamentMode.Tags => "Tag vs tag: which tags you like most, by their best file. Per-tag numbers are in Statistics.",
-                _ => "Re-evaluation: does the order match your tiers?",
-            } + " Tiers change only when you click a tier button.",
+                TournamentMode.Promotion => L.T("tournament.Promotion match: the winner (and the finalist) m", "Promotion match: the winner (and the finalist) may deserve a higher tier."),
+                TournamentMode.Relegation => L.T("tournament.Relegation match: files that lost their first ma", "Relegation match: files that lost their first match may deserve a lower tier."),
+                TournamentMode.Tags => L.T("tournament.Tag vs tag: which tags you like most, by their b", "Tag vs tag: which tags you like most, by their best file. Per-tag numbers are in Statistics."),
+                _ => L.T("tournament.Re-evaluation: does the order match your tiers?", "Re-evaluation: does the order match your tiers?"),
+            } + L.T("tournament.Tiers change only when you click a tier button.", " Tiers change only when you click a tier button."),
             Opacity = 0.7, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap,
         });
 
         var suggestions = new List<(Button Button, Action Apply)>();
-        var head = Row("Name", "Reached", "This tournament", "All time", null);
+        var head = Row(L.T("tournament.Name", "Name"), L.T("tournament.Reached", "Reached"), L.T("tournament.This tournament", "This tournament"), L.T("tournament.All time", "All time"), null);
         head.Opacity = 0.6;
         list.Children.Add(head);
         foreach (var (item, depth) in ranking)
         {
-            string reached = depth < 0 ? "winner" : depth == 0 ? "final" : depth == 1 ? "semifinal" : depth == 2 ? "quarterfinal" : $"round of {1 << (depth + 1)}";
+            string reached = depth < 0 ? "winner" : depth == 0 ? "final" : depth == 1 ? "semifinal" : depth == 2 ? "quarterfinal" : L.F("tournament.round of {}", "round of {0}", 1 << (depth + 1));
             var (w, l) = _t.RecordOf(item);
             var all = CentralDb.Current.UsageOf(item);
             var tiers = new StackPanel { Orientation = Orientation.Horizontal };
@@ -505,7 +505,7 @@ public sealed class TournamentWindow : Window
                 {
                     Content = $"{(up ? "↑" : "↓")} {tier.Label}?", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(6, 1, 6, 1),
                     Foreground = Theme.TierBrush(to), Focusable = false,
-                    ToolTip = up ? $"Beat a higher tier here. Click to move to {tier.Label}." : $"Lost to a lower tier here. Click to move to {tier.Label}.",
+                    ToolTip = up ? L.F("tournament.Beat a higher tier here. Click to move to {}.", "Beat a higher tier here. Click to move to {0}.", tier.Label) : L.F("tournament.Lost to a lower tier here. Click to move to {}.", "Lost to a lower tier here. Click to move to {0}.", tier.Label),
                 };
                 void Apply() { if (!b.IsEnabled) return; RateEntry(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
                 b.Click += (_, _) => Apply();
@@ -515,20 +515,20 @@ public sealed class TournamentWindow : Window
             list.Children.Add(Row(Display(item), reached, $"{w}W {l}L", $"{all?.Wins ?? 0}W {all?.Losses ?? 0}L", tiers));
         }
 
-        var close = new Button { Content = "Close", Padding = new Thickness(16, 4, 16, 4), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var close = new Button { Content = L.T("tournament.Close", "Close"), Padding = new Thickness(16, 4, 16, 4), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         close.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         if (suggestions.Count > 0)
         {
             var all = new Button
             {
-                Content = $"Apply {suggestions.Count} suggestion{(suggestions.Count == 1 ? "" : "s")}", Padding = new Thickness(16, 4, 16, 4), Margin = new Thickness(0, 12, 8, 0),
-                ToolTip = "Move every suggested file one tier, undone as one step (u)",
+                Content = L.F("tournament.Apply {} suggestion{}", "Apply {0} suggestion{1}", suggestions.Count, (suggestions.Count == 1 ? "" : "s")), Padding = new Thickness(16, 4, 16, 4), Margin = new Thickness(0, 12, 8, 0),
+                ToolTip = L.T("tournament.Move every suggested file one tier, undone as on", "Move every suggested file one tier, undone as one step (u)"),
             };
             all.Click += (_, _) =>
             {
                 var todo = suggestions.Where(s => s.Button.IsEnabled).ToList();
-                if (todo.Count > 0) _library.Batch("Tournament suggestions", () => { foreach (var s in todo) s.Apply(); });
+                if (todo.Count > 0) _library.Batch(L.T("tournament.Tournament suggestions", "Tournament suggestions"), () => { foreach (var s in todo) s.Apply(); });
                 all.IsEnabled = false;
             };
             buttons.Children.Add(all);
@@ -569,7 +569,7 @@ public sealed class TournamentWindow : Window
             new TextBlock { Text = reached, VerticalAlignment = VerticalAlignment.Center },
             new TextBlock { Text = record, VerticalAlignment = VerticalAlignment.Center },
             new TextBlock { Text = allTime, VerticalAlignment = VerticalAlignment.Center },
-            tiers ?? new TextBlock { Text = "Tier" },
+            tiers ?? new TextBlock { Text = L.T("tournament.Tier", "Tier") },
         };
         for (int c = 0; c < cells.Length; c++) { Grid.SetColumn(cells[c], c); g.Children.Add(cells[c]); }
         return g;
@@ -592,16 +592,16 @@ public static class TournamentSetup
     {
         var w = new Window
         {
-            Title = "Tournament", Owner = owner, Width = 480, SizeToContent = SizeToContent.Height,
+            Title = L.T("tournament.Tournament", "Tournament"), Owner = owner, Width = 480, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize,
             Background = (Brush)Application.Current.FindResource("PanelBrush"),
             Foreground = (Brush)Application.Current.FindResource("TextBrush"),
         };
         RadioButton Mode(string text, bool on) => new() { Content = text, IsChecked = on, Foreground = w.Foreground, Margin = new Thickness(0, 2, 0, 2) };
-        var random = Mode("Random: any tier, to re-evaluate", start == TournamentMode.Random);
-        var promo = Mode("Promotion: inside one tier, who should move up", start == TournamentMode.Promotion);
-        var releg = Mode("Relegation: inside one tier, who should move down", start == TournamentMode.Relegation);
-        var tagsMode = Mode("Tag vs tag: the best file of each tag stands for it", start == TournamentMode.Tags);
+        var random = Mode(L.T("tournament.Random: any tier, to re-evaluate", "Random: any tier, to re-evaluate"), start == TournamentMode.Random);
+        var promo = Mode(L.T("tournament.Promotion: inside one tier, who should move up", "Promotion: inside one tier, who should move up"), start == TournamentMode.Promotion);
+        var releg = Mode(L.T("tournament.Relegation: inside one tier, who should move dow", "Relegation: inside one tier, who should move down"), start == TournamentMode.Relegation);
+        var tagsMode = Mode(L.T("tournament.Tag vs tag: the best file of each tag stands for", "Tag vs tag: the best file of each tag stands for it"), start == TournamentMode.Tags);
         // Videos and comics never meet (spec): pick what the entrants are, when the library has comics.
         var kinds = new List<(ArenaKind Kind, string Label)>();
         if (library.Items.Any(i => !i.IsVolume)) kinds.Add((ArenaKind.Videos, L.T("arena.kindVideos", "Videos")));
@@ -621,7 +621,7 @@ public static class TournamentSetup
         tier.SelectedIndex = 0;
 
         // Folders that hold files, plus the whole library.
-        var folders = new List<(string Label, string Path)> { ("Whole library", library.Root) };
+        var folders = new List<(string Label, string Path)> { (L.T("tournament.Whole library", "Whole library"), library.Root) };
         foreach (var dir in library.Items.Where(i => !i.IsOnline).Select(i => Path.GetDirectoryName(i.FullPath)!).Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             if (!string.Equals(dir.TrimEnd('\\'), library.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
@@ -633,14 +633,14 @@ public static class TournamentSetup
         // Only files with this tag (any tag for "tag vs tag" picks the tags to enter instead).
         var tagCounts = library.TagCounts().Where(c => c.Count > 0).ToList();
         var tagFilter = new ComboBox { Width = 380, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
-        tagFilter.Items.Add("Any tag (or none)");
+        tagFilter.Items.Add(L.T("tournament.Any tag (or none)", "Any tag (or none)"));
         foreach (var c in tagCounts) tagFilter.Items.Add($"#{c.Tag}  ({c.Count})");
         tagFilter.SelectedIndex = 0;
         string? TagChoice() => tagFilter.SelectedIndex > 0 ? tagCounts[tagFilter.SelectedIndex - 1].Tag : null;
 
         var size = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
         var info = new TextBlock { Opacity = 0.7, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
-        var ok = new Button { Content = "Start", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = L.T("tournament.Start", "Start"), IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
 
         TournamentMode CurrentMode() => promo.IsChecked == true ? TournamentMode.Promotion : releg.IsChecked == true ? TournamentMode.Relegation
             : tagsMode.IsChecked == true && Kind() is ArenaKind.Videos or ArenaKind.Volumes ? TournamentMode.Tags : TournamentMode.Random;
@@ -686,15 +686,15 @@ public static class TournamentSetup
             int n = EntrantCount();
             var keep = size.SelectedItem as string;
             size.Items.Clear();
-            for (int k = 128; k >= 2; k /= 2) if (k <= n) size.Items.Add($"Round of {k}");
+            for (int k = 128; k >= 2; k /= 2) if (k <= n) size.Items.Add(L.F("tournament.Round of {}", "Round of {0}", k));
             if (keep != null && size.Items.Contains(keep)) size.SelectedItem = keep;
             else if (size.Items.Count > 0) size.SelectedIndex = 0;
-            info.Text = n < 2 ? (CurrentMode() == TournamentMode.Tags ? "At least 2 tags with files are needed here." : "At least 2 files are needed here.")
-                : CurrentMode() == TournamentMode.Tags ? $"{n} tags to draw from at random."
+            info.Text = n < 2 ? (CurrentMode() == TournamentMode.Tags ? L.T("tournament.At least 2 tags with files are needed here.", "At least 2 tags with files are needed here.") : L.T("tournament.At least 2 files are needed here.", "At least 2 files are needed here."))
+                : CurrentMode() == TournamentMode.Tags ? L.F("tournament.{} tags to draw from at random.", "{0} tags to draw from at random.", n)
                 : Kind() == ArenaKind.Series ? L.F("arena.nSeries", "{0} series to draw from at random.", n)
                 : Kind() == ArenaKind.Pages ? L.F("arena.nPages", "{0} favourite pages to draw from at random.", n)
                 : Kind() == ArenaKind.Volumes ? L.F("arena.nVolumes", "{0} volumes to draw from at random.", n)
-                : $"{n} files to draw from at random.";
+                : L.F("tournament.{} files to draw from at random.", "{0} files to draw from at random.", n);
             ok.IsEnabled = n >= 2;
             updating = false;
         }
@@ -704,7 +704,7 @@ public static class TournamentSetup
         folder.SelectionChanged += (_, _) => Update();
         kind.SelectionChanged += (_, _) => Update();
 
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = L.T("tournament.Cancel", "Cancel"), IsCancel = true, MinWidth = 90 };
         Choice? result = null;
         ok.Click += (_, _) =>
         {
@@ -715,11 +715,11 @@ public static class TournamentSetup
             var title = mode switch
             {
                 TournamentMode.Random => "random",
-                TournamentMode.Tags => "tag vs tag",
-                _ => $"{(mode == TournamentMode.Promotion ? "promotion" : "relegation")} in {Config.Tiers[tier.SelectedIndex].Label}",
+                TournamentMode.Tags => L.T("tournament.tag vs tag", "tag vs tag"),
+                _ => L.F("tournament.{} in {}", "{0} in {1}", (mode == TournamentMode.Promotion ? "promotion" : "relegation"), Config.Tiers[tier.SelectedIndex].Label),
             };
             if (mode != TournamentMode.Tags && TagChoice() is { } tg) title += $" · #{tg}";
-            title += $" · {folders[folder.SelectedIndex].Label} · round of {count}";
+            title += L.F("tournament.· {} · round of {}", " · {0} · round of {1}", folders[folder.SelectedIndex].Label, count);
             if (Kind() is not ArenaKind.Videos) title = kinds[kind.SelectedIndex].Label.Split(" (")[0] + " · " + title;
             if (Kind() == ArenaKind.Series)
             {
@@ -762,22 +762,22 @@ public static class TournamentSetup
             body.Children.Add(Label(L.T("arena.entrants", "Entrants")));
             body.Children.Add(kind);
         }
-        body.Children.Add(Label("Kind"));
+        body.Children.Add(Label(L.T("tournament.Kind", "Kind")));
         body.Children.Add(random);
         body.Children.Add(promo);
         body.Children.Add(releg);
         body.Children.Add(tagsMode);
         body.Children.Add(tier);
-        body.Children.Add(Label("Files from (subfolders included)"));
+        body.Children.Add(Label(L.T("tournament.Files from (subfolders included)", "Files from (subfolders included)")));
         body.Children.Add(folder);
-        body.Children.Add(Label("Only files with the tag"));
+        body.Children.Add(Label(L.T("tournament.Only files with the tag", "Only files with the tag")));
         body.Children.Add(tagFilter);
-        body.Children.Add(Label("Size"));
+        body.Children.Add(Label(L.T("tournament.Size", "Size")));
         body.Children.Add(size);
         body.Children.Add(info);
         body.Children.Add(new TextBlock
         {
-            Text = "Entries are drawn at random. The tournament counts wins and losses; it never changes tiers by itself.",
+            Text = L.T("tournament.Entries are drawn at random. The tournament coun", "Entries are drawn at random. The tournament counts wins and losses; it never changes tiers by itself."),
             Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0),
         });
         body.Children.Add(buttons);

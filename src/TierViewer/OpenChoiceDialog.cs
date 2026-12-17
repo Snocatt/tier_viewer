@@ -14,7 +14,7 @@ public enum OpenChoice { Cancel, Add, New }
 public sealed class OpenChoiceDialog : Window
 {
     OpenChoice _choice = OpenChoice.Cancel;
-    readonly CheckBox _remember = new() { Content = "Remember my choice (D)  - change it in Preferences, Library" };
+    readonly CheckBox _remember = new() { Content = L.T("openchoicedialog.Remember my choice (D) - change it in Preference", "Remember my choice (D)  - change it in Preferences, Library") };
 
     OpenChoiceDialog(IReadOnlyList<string> paths)
     {
@@ -27,17 +27,17 @@ public sealed class OpenChoiceDialog : Window
 
         // Privacy: the dialog names what is being opened only in personal mode.
         var what = paths.Count == 1 && !Modes.Private ? $"\"{Path.GetFileName(paths[0].TrimEnd('\\', '/'))}\""
-                 : paths.Count == 1 ? (Directory.Exists(paths[0]) ? "this folder" : "this file")
-                 : $"these {paths.Count} items";
-        var add = Ui.Btn("Add to current list  (A)", () => Close(OpenChoice.Add));
+                 : paths.Count == 1 ? (Directory.Exists(paths[0]) ? L.T("openchoicedialog.this folder", "this folder") : L.T("openchoicedialog.this file", "this file"))
+                 : L.F("openchoicedialog.these {} items", "these {0} items", paths.Count);
+        var add = Ui.Btn(L.T("openchoicedialog.Add to current list (A)", "Add to current list  (A)"), () => Close(OpenChoice.Add));
         add.IsDefault = true;
-        var fresh = Ui.Btn("Open as new list  (S)", () => Close(OpenChoice.New));
-        var cancel = Ui.Btn("Cancel", () => Close(OpenChoice.Cancel));
+        var fresh = Ui.Btn(L.T("openchoicedialog.Open as new list (S)", "Open as new list  (S)"), () => Close(OpenChoice.New));
+        var cancel = Ui.Btn(L.T("openchoicedialog.Cancel", "Cancel"), () => Close(OpenChoice.Cancel));
         cancel.IsCancel = true;
 
         var panel = new StackPanel { Margin = new Thickness(18, 10, 18, 16), MaxWidth = 520 };
-        panel.Children.Add(Ui.Heading($"Open {what}", top: 0));
-        panel.Children.Add(Ui.Note("A list is already open. Add to it, or open as a new list? Enter = add."));
+        panel.Children.Add(Ui.Heading(L.F("openchoicedialog.Open {}", "Open {0}", what), top: 0));
+        panel.Children.Add(Ui.Note(L.T("openchoicedialog.A list is already open. Add to it, or open as a", "A list is already open. Add to it, or open as a new list? Enter = add.")));
         panel.Children.Add(Ui.Spaced(_remember));
         panel.Children.Add(Ui.Buttons(add, fresh, cancel));
         Content = panel;

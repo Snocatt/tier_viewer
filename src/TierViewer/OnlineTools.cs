@@ -45,18 +45,16 @@ public static class OnlineTools
         try
         {
             var answer = MessageBox.Show(owner,
-                "Online videos need three free helper programs that are not installed yet:\n\n" +
-                "  • yt-dlp (reads video sites)\n  • Deno (needed by YouTube)\n  • ffmpeg (joins the best video and audio)\n\n" +
-                "Download them now from their official GitHub pages? (about 200 MB)",
+                L.T("onlinetools.Online videos need three free helper programs th", "Online videos need three free helper programs that are not installed yet:\n\n  • yt-dlp (reads video sites)\n  • Deno (needed by YouTube)\n  • ffmpeg (joins the best video and audio)\n\nDownload them now from their official GitHub pages? (about 200 MB)"),
                 AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return false;
 
-            var text = new TextBlock { Text = "Starting…", Margin = new Thickness(16), TextWrapping = TextWrapping.Wrap };
+            var text = new TextBlock { Text = L.T("onlinetools.Starting…", "Starting…"), Margin = new Thickness(16), TextWrapping = TextWrapping.Wrap };
             var bar = new ProgressBar { Height = 14, Margin = new Thickness(16, 0, 16, 16), Minimum = 0, Maximum = 100 };
             var cts = new CancellationTokenSource();
             var win = new Window
             {
-                Title = "Online video support", Owner = owner, Width = 420, SizeToContent = SizeToContent.Height,
+                Title = L.T("onlinetools.Online video support", "Online video support"), Owner = owner, Width = 420, SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
                 Content = new StackPanel { Children = { text, bar } },
             };
@@ -71,7 +69,7 @@ public static class OnlineTools
             {
                 win.Close();
                 if (!cts.IsCancellationRequested)
-                    MessageBox.Show(owner, "Could not download the online video tools:\n" + ex.Message, AppInfo.Name);
+                    MessageBox.Show(owner, L.T("onlinetools.Could not download the online video tools:", "Could not download the online video tools:\n") + ex.Message, AppInfo.Name);
             }
             YtDlp.Reset();
             return YtDlp.Missing == null;
@@ -89,13 +87,13 @@ public static class OnlineTools
         {
             // Deno and ffmpeg first: yt-dlp's arrival is what marks the set as present.
             var deno = Path.Combine(tmp, "deno.zip");
-            await Fetch(http, DenoUrl, deno, p => progress("Downloading Deno…", p * 0.3), ct);
+            await Fetch(http, DenoUrl, deno, p => progress(L.T("onlinetools.Downloading Deno…", "Downloading Deno…"), p * 0.3), ct);
             Extract(deno, "deno.exe", dir);
             var ff = Path.Combine(tmp, "ffmpeg.zip");
-            await Fetch(http, FfmpegUrl, ff, p => progress("Downloading ffmpeg…", 30 + p * 0.55), ct);
+            await Fetch(http, FfmpegUrl, ff, p => progress(L.T("onlinetools.Downloading ffmpeg…", "Downloading ffmpeg…"), 30 + p * 0.55), ct);
             Extract(ff, "ffmpeg.exe", dir);
             var y = Path.Combine(tmp, "yt-dlp.exe");
-            await Fetch(http, YtDlpUrl, y, p => progress("Downloading yt-dlp…", 85 + p * 0.15), ct);
+            await Fetch(http, YtDlpUrl, y, p => progress(L.T("onlinetools.Downloading yt-dlp…", "Downloading yt-dlp…"), 85 + p * 0.15), ct);
             File.Move(y, Path.Combine(dir, "yt-dlp.exe"), true);
         }
         finally { try { Directory.Delete(tmp, true); } catch { } }

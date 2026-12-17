@@ -153,15 +153,15 @@ public partial class MainWindow
                 return;
             case "audiotracks":
                 var audio = Tracks().Where(t => t.Type == "audio").ToList();
-                if (audio.Count == 0) { items.Add(Item("(no audio tracks)", () => { }, enabled: false)); items.Add(new Separator()); return; }
+                if (audio.Count == 0) { items.Add(Item(L.T("main.menubar.(no audio tracks)", "(no audio tracks)"), () => { }, enabled: false)); items.Add(new Separator()); return; }
                 foreach (var t in audio) items.Add(Item(t.Label, () => TrySet("aid", t.Id), t.Selected));
-                items.Add(Item("No audio", () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
+                items.Add(Item(L.T("main.menubar.No audio", "No audio"), () => TrySet("aid", "no"), !audio.Any(t => t.Selected)));
                 items.Add(new Separator());
                 return;
             case "subtracks":
                 var subs = Tracks().Where(t => t.Type == "sub").ToList();
                 foreach (var t in subs) items.Add(Item(t.Label, () => TrySet("sid", t.Id), t.Selected));
-                items.Add(Item("Off", () => TrySet("sid", "no"), !subs.Any(t => t.Selected)));
+                items.Add(Item(L.T("main.menubar.Off", "Off"), () => TrySet("sid", "no"), !subs.Any(t => t.Selected)));
                 items.Add(new Separator());
                 return;
             case "aisubs":
@@ -172,16 +172,16 @@ public partial class MainWindow
             case "picture": AddPictureItems(items); return;
             case "quality": AddQualityItems(items); return;
             case "groupby":
-                items.Add(Item("Switch list view (tiers / folders / tags)", () => RunCommand("view"), key: "view"));
+                items.Add(Item(L.T("main.menubar.Switch list view (tiers / folders / tags)", "Switch list view (tiers / folders / tags)"), () => RunCommand("view"), key: "view"));
                 var groupBy = new MenuItem { Header = L.T("menu.Group by", "Group by") };
                 Playlist.AddGroupingItems(groupBy.Items);
                 items.Add(groupBy);
                 return;
             case "views": Playlist.AddViewItems(items); return;
             case "panelshows":
-                var shows = new MenuItem { Header = "Panel shows" };
-                shows.Items.Add(Item("Playlist", () => Playlist.ShowInsight(false), !Playlist.InsightShown));
-                shows.Items.Add(Item("Insight", () => Playlist.ShowInsight(true), Playlist.InsightShown));
+                var shows = new MenuItem { Header = L.T("main.menubar.Panel shows", "Panel shows") };
+                shows.Items.Add(Item(L.T("main.menubar.Playlist", "Playlist"), () => Playlist.ShowInsight(false), !Playlist.InsightShown));
+                shows.Items.Add(Item(L.T("main.menubar.Insight", "Insight"), () => Playlist.ShowInsight(true), Playlist.InsightShown));
                 items.Add(shows);
                 return;
             case "columns": Playlist.AddColumnItems(items); return;
@@ -192,8 +192,8 @@ public partial class MainWindow
                 return;
             case "hidden": Playlist.AddHiddenItems(items); return;
             case "rate":
-                var rate = new MenuItem { Header = "Rate" };
-                foreach (var t in Config.Tiers) rate.Items.Add(Item($"Rate {t.Label}", () => RunCommand($"rate:{t.Stars}"), key: $"rate:{t.Stars}"));
+                var rate = new MenuItem { Header = L.T("main.menubar.Rate", "Rate") };
+                foreach (var t in Config.Tiers) rate.Items.Add(Item(L.F("main.menubar.Rate {}", "Rate {0}", t.Label), () => RunCommand($"rate:{t.Stars}"), key: $"rate:{t.Stars}"));
                 items.Add(rate);
                 return;
         }

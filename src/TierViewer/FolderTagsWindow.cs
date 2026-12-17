@@ -25,7 +25,7 @@ public sealed class FolderTagsWindow : Window
     {
         _library = library;
         _offer = offer;
-        Title = offer ? "New folder names found" : "Folder names to tags";
+        Title = offer ? L.T("foldertags.New folder names found", "New folder names found") : L.T("foldertags.Folder names to tags", "Folder names to tags");
         Width = 520;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -33,30 +33,30 @@ public sealed class FolderTagsWindow : Window
         ShowInTaskbar = false;
         Ui.Dress(this);
 
-        _deepest = new RadioButton { Content = "Only the folder each file is in", IsChecked = true, Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };
-        _every = new RadioButton { Content = "Every folder level (Anime \\ Naruto → #Anime and #Naruto)", Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };
+        _deepest = new RadioButton { Content = L.T("foldertags.Only the folder each file is in", "Only the folder each file is in"), IsChecked = true, Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };
+        _every = new RadioButton { Content = L.T("foldertags.Every folder level (Anime Naruto → #Anime and #N", "Every folder level (Anime \\ Naruto → #Anime and #Naruto)"), Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2) };
         _deepest.Checked += (_, _) => Fill();
         _every.Checked += (_, _) => Fill();
         _dontAsk = new CheckBox
         {
-            Content = "Don't ask again about the names I leave unticked", IsChecked = true, Foreground = Foreground,
+            Content = L.T("foldertags.Don't ask again about the names I leave unticked", "Don't ask again about the names I leave unticked"), IsChecked = true, Foreground = Foreground,
             Margin = new Thickness(0, 10, 0, 0), Visibility = offer ? Visibility.Visible : Visibility.Collapsed,
         };
 
-        var add = new Button { Content = "Add tags", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = offer ? "Not now" : "Cancel", IsCancel = true, MinWidth = 90 };
+        var add = new Button { Content = L.T("foldertags.Add tags", "Add tags"), IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = offer ? L.T("foldertags.Not now", "Not now") : L.T("foldertags.Cancel", "Cancel"), IsCancel = true, MinWidth = 90 };
         add.Click += (_, _) => Finish(true);
         cancel.Click += (_, _) => Finish(false);
-        var all = new Button { Content = "All", Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
-        var none = new Button { Content = "None", Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2) };
+        var all = new Button { Content = L.T("foldertags.All", "All"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
+        var none = new Button { Content = L.T("foldertags.None", "None"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2) };
         all.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = true; };
         none.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = false; };
 
         var top = new StackPanel();
         top.Children.Add(new TextBlock
         {
-            Text = offer ? "Some folders in this library have names that aren't tags yet. Add them as tags?"
-                         : "Each file gets its folder names as tags. Old tier folders and the hold folder are left out.",
+            Text = offer ? L.T("foldertags.Some folders in this library have names that are", "Some folders in this library have names that aren't tags yet. Add them as tags?")
+                         : L.T("foldertags.Each file gets its folder names as tags. Old tie", "Each file gets its folder names as tags. Old tier folders and the hold folder are left out."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         top.Children.Add(_deepest);
@@ -109,23 +109,23 @@ public sealed class FolderTagsWindow : Window
                 IsChecked = _ticks.TryGetValue(f.Tag, out var t) ? t : !ignored, Foreground = Foreground, Margin = new Thickness(0, 2, 0, 2),
                 Content = new TextBlock
                 {
-                    Text = $"#{f.Tag}   {f.Files.Count} file{(f.Files.Count == 1 ? "" : "s")}" + (f.Exists ? "   (tag exists)" : ignored ? "   (you said don't ask)" : ""),
+                    Text = L.F("foldertags.#{} {} file{}", "#{0}   {1} file{2}", f.Tag, f.Files.Count, (f.Files.Count == 1 ? "" : "s")) + (f.Exists ? L.T("foldertags.(tag exists)", "   (tag exists)") : ignored ? L.T("foldertags.(you said don't ask)", "   (you said don't ask)") : ""),
                 },
-                ToolTip = string.Join("\n", f.Files.Take(15).Select(i => i.Name)) + (f.Files.Count > 15 ? $"\n… and {f.Files.Count - 15} more" : ""),
+                ToolTip = string.Join("\n", f.Files.Take(15).Select(i => i.Name)) + (f.Files.Count > 15 ? L.F("foldertags.… and {} more", "\n… and {0} more", f.Files.Count - 15) : ""),
             };
             box.Checked += (_, _) => Summarize();
             box.Unchecked += (_, _) => Summarize();
             _rows.Add((f, box));
             _list.Children.Add(box);
         }
-        if (_rows.Count == 0) _list.Children.Add(new TextBlock { Text = "Nothing to add: every file already has its folder names as tags.", Foreground = _muted, TextWrapping = TextWrapping.Wrap });
+        if (_rows.Count == 0) _list.Children.Add(new TextBlock { Text = L.T("foldertags.Nothing to add: every file already has its folde", "Nothing to add: every file already has its folder names as tags."), Foreground = _muted, TextWrapping = TextWrapping.Wrap });
         Summarize();
     }
 
     void Summarize()
     {
         var on = _rows.Where(r => r.Box.IsChecked == true).ToList();
-        _summary.Text = $"{on.Count} of {_rows.Count} names ticked · {on.SelectMany(r => r.Tag.Files).Distinct().Count()} files get a tag. Undo with u.";
+        _summary.Text = L.F("foldertags.{} of {} names ticked · {} files get a tag. Undo", "{0} of {1} names ticked · {2} files get a tag. Undo with u.", on.Count, _rows.Count, on.SelectMany(r => r.Tag.Files).Distinct().Count());
     }
 
     void Finish(bool add)

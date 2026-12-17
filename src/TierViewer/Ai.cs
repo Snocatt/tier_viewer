@@ -25,18 +25,18 @@ public static class Ai
     public const string None = "none";
     public static readonly AiProviderInfo[] Providers =
     {
-        new(None, "None (AI off)", "", false, "", ""),
-        new("ollama", "Ollama (this PC)", "No content limits · runs on this PC · free", false, "http://localhost:11434", "gemma4:12b"),
-        new("gemini", "Google Gemini", "Some adult lines or tags may be blocked", true, "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
-        new("grok", "xAI Grok", "Adult content mostly allowed", true, "https://api.x.ai/v1", "grok-4-fast-non-reasoning"),
-        new("openai", "OpenAI-compatible", "OpenAI and Claude often refuse adult content; local servers (LM Studio, llama.cpp) have no limits", true, "https://api.openai.com/v1", "gpt-4.1-mini"),
+        new(None, L.T("ai.None (AI off)", "None (AI off)"), "", false, "", ""),
+        new("ollama", L.T("ai.Ollama (this PC)", "Ollama (this PC)"), L.T("ai.No content limits · runs on this PC · free", "No content limits · runs on this PC · free"), false, "http://localhost:11434", "gemma4:12b"),
+        new("gemini", L.T("ai.Google Gemini", "Google Gemini"), L.T("ai.Some adult lines or tags may be blocked", "Some adult lines or tags may be blocked"), true, "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
+        new("grok", L.T("ai.xAI Grok", "xAI Grok"), L.T("ai.Adult content mostly allowed", "Adult content mostly allowed"), true, "https://api.x.ai/v1", "grok-4-fast-non-reasoning"),
+        new("openai", L.T("ai.OpenAI-compatible", "OpenAI-compatible"), L.T("ai.OpenAI and Claude often refuse adult content; lo", "OpenAI and Claude often refuse adult content; local servers (LM Studio, llama.cpp) have no limits"), true, "https://api.openai.com/v1", "gpt-4.1-mini"),
     };
 
     /// <summary>Features that can use their own provider. Key → label.</summary>
     public static readonly (string Key, string Label)[] Features =
     {
-        ("tags", "Tag categories"),
-        ("subtitles", "Subtitle translation"),
+        ("tags", L.T("ai.Tag categories", "Tag categories")),
+        ("subtitles", L.T("ai.Subtitle translation", "Subtitle translation")),
     };
 
     public static AiProviderInfo Info(string? id) => Providers.FirstOrDefault(p => p.Id == id) ?? Providers[0];
@@ -168,7 +168,7 @@ public sealed class OllamaClient : AiClient
             var content = JsonNode.Parse(text)?["message"]?["content"]?.GetValue<string>()?.Trim();
             return string.IsNullOrEmpty(content) ? new AiReply(null, Blocked: true) : new AiReply(content);
         }
-        return new AiReply(null, Error: "No answer");
+        return new AiReply(null, Error: L.T("ai.No answer", "No answer"));
     }
 
     /// <summary>Ollama keeps a model in graphics memory for minutes after its last answer; this lets go of them now

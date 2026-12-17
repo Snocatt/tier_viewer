@@ -44,7 +44,7 @@ public static class Modes
     public static bool Preview => Thumbnails && S.InsightPreview;
     public static bool TitleShowsName => !Private && S.TitleShowsName;
 
-    public static string Name => Private ? "Privacy mode" : "Personal mode";
+    public static string Name => Private ? L.T("modes.Privacy mode", "Privacy mode") : L.T("modes.Personal mode", "Personal mode");
 
     /// <summary>A shortcut that starts Tier Player in personal mode.</summary>
     public static void MakeShortcut(string lnkPath)
@@ -59,7 +59,7 @@ public static class Modes
             link.Arguments = PersonalSwitch;
             link.WorkingDirectory = Path.GetDirectoryName(exe);
             link.IconLocation = exe + ",0";
-            link.Description = AppInfo.Name + " in personal mode";
+            link.Description = AppInfo.Name + L.T("modes.in personal mode", " in personal mode");
             link.Save();
         }
         finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
@@ -70,7 +70,7 @@ public static class Modes
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Save the personal shortcut",
+            Title = L.T("modes.Save the personal shortcut", "Save the personal shortcut"),
             FileName = AppInfo.Name + " (personal).lnk",
             Filter = "Shortcut|*.lnk",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
@@ -78,7 +78,7 @@ public static class Modes
         };
         if (dlg.ShowDialog(owner) != true) return null;
         try { MakeShortcut(dlg.FileName); return null; }
-        catch (Exception ex) { return "Could not make the shortcut: " + ex.Message; }
+        catch (Exception ex) { return L.T("modes.Could not make the shortcut:", "Could not make the shortcut: ") + ex.Message; }
     }
 
     /// <summary>Shown once (first start, or the first start after this update).</summary>
@@ -92,20 +92,17 @@ public static class Modes
         };
         Ui.Dress(w);
         var page = new System.Windows.Controls.StackPanel { Margin = new System.Windows.Thickness(20, 8, 20, 16) };
-        page.Children.Add(Ui.Heading("Privacy mode is the default"));
-        page.Children.Add(Ui.Note("Started from the desktop, the Start menu or Win+R, " + AppInfo.Name + " is in Privacy mode: it opens nothing by " +
-            "itself, keeps no recent list, shows file names instead of covers, doesn't continue where you left off and keeps file " +
-            "names out of the window title and taskbar."));
-        page.Children.Add(Ui.Note("Personal mode turns those on as you set them in Preferences › General" +
-            (s.Existing ? " (your current settings are kept there)" : "") + ". It starts from a personal shortcut, or when you " +
-            "open something inside a trusted folder."));
-        page.Children.Add(Ui.Note("Press B at any time to pause, mute and hide the player at once.", top: 4));
+        page.Children.Add(Ui.Heading(L.T("modes.Privacy mode is the default", "Privacy mode is the default")));
+        page.Children.Add(Ui.Note(L.T("modes.Started from the desktop, the Start menu or Win+", "Started from the desktop, the Start menu or Win+R, ") + AppInfo.Name + L.T("modes.is in Privacy mode: it opens nothing by itself,", " is in Privacy mode: it opens nothing by itself, keeps no recent list, shows file names instead of covers, doesn't continue where you left off and keeps file names out of the window title and taskbar.")));
+        page.Children.Add(Ui.Note(L.T("modes.Personal mode turns those on as you set them in", "Personal mode turns those on as you set them in Preferences › General") +
+            (s.Existing ? L.T("modes.(your current settings are kept there)", " (your current settings are kept there)") : "") + L.T("modes.. It starts from a personal shortcut, or when yo", ". It starts from a personal shortcut, or when you open something inside a trusted folder.")));
+        page.Children.Add(Ui.Note(L.T("modes.Press B at any time to pause, mute and hide the", "Press B at any time to pause, mute and hide the player at once."), top: 4));
         var error = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.IndianRed, TextWrapping = System.Windows.TextWrapping.Wrap };
         page.Children.Add(error);
         var prefs = false;
         page.Children.Add(Ui.Buttons(
-            Ui.Btn("Make a personal shortcut…", () => { error.Text = AskShortcut(w) ?? ""; }),
-            Ui.Btn("Preferences…", () => { prefs = true; w.Close(); }),
+            Ui.Btn(L.T("modes.Make a personal shortcut…", "Make a personal shortcut…"), () => { error.Text = AskShortcut(w) ?? ""; }),
+            Ui.Btn(L.T("modes.Preferences…", "Preferences…"), () => { prefs = true; w.Close(); }),
             Ui.Btn("OK", () => w.Close())));
         w.Content = page;
         w.ShowDialog();

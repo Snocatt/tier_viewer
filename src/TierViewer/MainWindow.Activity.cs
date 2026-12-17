@@ -22,7 +22,7 @@ public partial class MainWindow
         else _activities.Add((id, text, tip, click));
 
         if (_activities.Count == 0) { ActivityChip.Visibility = Visibility.Collapsed; return; }
-        ActivityChip.Content = _activities[0].Text + (_activities.Count > 1 ? $"   +{_activities.Count - 1} more" : "");
+        ActivityChip.Content = _activities[0].Text + (_activities.Count > 1 ? L.F("main.activity.+{} more", "   +{0} more", _activities.Count - 1) : "");
         ActivityChip.ToolTip = string.Join("\n\n", _activities.Select(a => a.Tip == "" ? a.Text : a.Text + "\n" + a.Tip));
         ActivityChip.Visibility = Visibility.Visible;
     }

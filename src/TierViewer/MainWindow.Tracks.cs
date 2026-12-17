@@ -38,17 +38,17 @@ public partial class MainWindow
     void ToggleLoudnorm()
     {
         try { _mpv?.Command("af", "toggle", LoudnormFilter); } catch { }
-        Osd(LoudnormOn ? "Even out loudness: on" : "Even out loudness: off");
+        Osd(LoudnormOn ? L.T("main.tracks.Even out loudness: on", "Even out loudness: on") : L.T("main.tracks.Even out loudness: off", "Even out loudness: off"));
     }
 
     void StepChapter(int dir)
     {
         int count = int.TryParse(_mpv?.GetString("chapters"), out var c) ? c : 0;
-        if (count == 0) { Osd("No chapters"); return; }
+        if (count == 0) { Osd(L.T("main.tracks.No chapters", "No chapters")); return; }
         try { _mpv?.Command("add", "chapter", dir.ToString()); } catch { }
         int now = int.TryParse(_mpv?.GetString("chapter"), out var n) ? n : 0;
         var title = _mpv?.GetString("chapter-metadata/title");
-        Osd($"Chapter {Math.Clamp(now + 1, 1, count)} of {count}" + (string.IsNullOrEmpty(title) ? "" : "  ·  " + title));
+        Osd(L.F("main.tracks.Chapter {} of {}", "Chapter {0} of {1}", Math.Clamp(now + 1, 1, count), count) + (string.IsNullOrEmpty(title) ? "" : "  ·  " + title));
     }
 
     /// <summary>Cycle audio ("aid") or subtitle ("sid") tracks and say which one is on.</summary>
@@ -56,7 +56,7 @@ public partial class MainWindow
     {
         var type = prop == "aid" ? "audio" : "sub";
         var list = Tracks().Where(t => t.Type == type).ToList();
-        if (list.Count == 0) { Osd($"{what}: none in this file"); return; }
+        if (list.Count == 0) { Osd(L.F("main.tracks.{}: none in this file", "{0}: none in this file", what)); return; }
         try { _mpv?.Command("cycle", prop); } catch { }
         var on = Tracks().FirstOrDefault(t => t.Type == type && t.Selected);
         Osd($"{what}: " + (on?.Label ?? "off"));
@@ -65,11 +65,11 @@ public partial class MainWindow
     void ToggleSubtitles()
     {
         try { _mpv?.Command("cycle", "sub-visibility"); } catch { }
-        Osd(_mpv?.GetString("sub-visibility") == "no" ? "Subtitles: hidden" : "Subtitles: shown");
+        Osd(_mpv?.GetString("sub-visibility") == "no" ? L.T("main.tracks.Subtitles: hidden", "Subtitles: hidden") : L.T("main.tracks.Subtitles: shown", "Subtitles: shown"));
     }
 
     static readonly (string Label, string Value)[] Aspects =
-        { ("Default", "-1"), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "2.33"), ("1:1", "1:1"), ("9:16", "9:16"), ("2.35:1", "2.35") };
+        { (L.T("main.tracks.Default", "Default"), "-1"), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "2.33"), ("1:1", "1:1"), ("9:16", "9:16"), ("2.35:1", "2.35") };
 
     void NextAspect()
     {
@@ -77,13 +77,13 @@ public partial class MainWindow
         int i = Array.FindIndex(Aspects, a => SameAspect(now, a.Value));
         var next = Aspects[(i + 1) % Aspects.Length];
         TrySet("video-aspect-override", next.Value);
-        Osd("Aspect ratio: " + next.Label);
+        Osd(L.T("main.tracks.Aspect ratio:", "Aspect ratio: ") + next.Label);
     }
 
     void ResetZoom()
     {
         TrySet("video-zoom", "0"); TrySet("panscan", "0"); TrySet("video-pan-x", "0"); TrySet("video-pan-y", "0");
-        Osd("Zoom: reset");
+        Osd(L.T("main.tracks.Zoom: reset", "Zoom: reset"));
     }
 
     void RotateBy(int deg)
@@ -91,7 +91,7 @@ public partial class MainWindow
         int now = int.TryParse(_mpv?.GetString("video-rotate"), out var r) ? r : 0;
         var next = (now + deg) % 360;
         TrySet("video-rotate", next.ToString());
-        Osd($"Rotate: {next}°");
+        Osd(L.F("main.tracks.Rotate: {}°", "Rotate: {0}°", next));
     }
 
     /// <summary>Brightness and contrast run from -100 to 100; 0 is the video as it is.</summary>
@@ -109,61 +109,61 @@ public partial class MainWindow
     {
         // Aspect ratio
         var aspectNow = _mpv?.GetString("video-aspect-override") ?? "-1";
-        var aspect = new MenuItem { Header = "Aspect ratio" };
+        var aspect = new MenuItem { Header = L.T("main.tracks.Aspect ratio", "Aspect ratio") };
         foreach (var (label, value) in Aspects)
-            aspect.Items.Add(Item(label, () => { TrySet("video-aspect-override", value); Osd("Aspect ratio: " + label); },
+            aspect.Items.Add(Item(label, () => { TrySet("video-aspect-override", value); Osd(L.T("main.tracks.Aspect ratio:", "Aspect ratio: ") + label); },
                                   SameAspect(aspectNow, value)));
         aspect.Items.Add(new Separator());
-        aspect.Items.Add(Item("Next aspect ratio", NextAspect, key: "aspect"));
+        aspect.Items.Add(Item(L.T("main.tracks.Next aspect ratio", "Next aspect ratio"), NextAspect, key: "aspect"));
         items.Add(aspect);
 
         // Crop to a ratio, centred
-        var crop = new MenuItem { Header = "Crop" };
+        var crop = new MenuItem { Header = L.T("main.tracks.Crop", "Crop") };
         var cropNow = _mpv?.GetString("video-crop") ?? "";
-        crop.Items.Add(Item("None", () => { TrySet("video-crop", ""); Osd("Crop: none"); }, cropNow is "" or "0x0"));
+        crop.Items.Add(Item(L.T("main.tracks.None", "None"), () => { TrySet("video-crop", ""); Osd(L.T("main.tracks.Crop: none", "Crop: none")); }, cropNow is "" or "0x0"));
         foreach (var (label, ratio) in new[] { ("16:9", 16.0 / 9), ("4:3", 4.0 / 3), ("21:9", 21.0 / 9), ("1:1", 1.0), ("9:16", 9.0 / 16) })
             crop.Items.Add(Item(label, () => CropTo(ratio, label), enabled: _videoW > 0 && _videoH > 0));
         items.Add(crop);
 
         // Zoom
-        var zoom = new MenuItem { Header = "Zoom" };
-        zoom.Items.Add(Item("Zoom in", () => ZoomBy(+0.1), key: "zoom:in"));
-        zoom.Items.Add(Item("Zoom out", () => ZoomBy(-0.1), key: "zoom:out"));
-        zoom.Items.Add(Item("Fill the window (crop edges)", () => { TrySet("panscan", "1"); Osd("Fill the window"); }));
-        zoom.Items.Add(Item("Reset", ResetZoom, key: "zoom:reset"));
+        var zoom = new MenuItem { Header = L.T("main.tracks.Zoom", "Zoom") };
+        zoom.Items.Add(Item(L.T("main.tracks.Zoom in", "Zoom in"), () => ZoomBy(+0.1), key: "zoom:in"));
+        zoom.Items.Add(Item(L.T("main.tracks.Zoom out", "Zoom out"), () => ZoomBy(-0.1), key: "zoom:out"));
+        zoom.Items.Add(Item(L.T("main.tracks.Fill the window (crop edges)", "Fill the window (crop edges)"), () => { TrySet("panscan", "1"); Osd(L.T("main.tracks.Fill the window", "Fill the window")); }));
+        zoom.Items.Add(Item(L.T("main.tracks.Reset", "Reset"), ResetZoom, key: "zoom:reset"));
         items.Add(zoom);
 
         // Rotate
-        var rotate = new MenuItem { Header = "Rotate" };
+        var rotate = new MenuItem { Header = L.T("main.tracks.Rotate", "Rotate") };
         int rotNow = int.TryParse(_mpv?.GetString("video-rotate"), out var r) ? r : 0;
         foreach (var deg in new[] { 0, 90, 180, 270 })
-            rotate.Items.Add(Item(deg == 0 ? "None" : $"{deg}°", () => { TrySet("video-rotate", deg.ToString()); Osd($"Rotate: {deg}°"); },
+            rotate.Items.Add(Item(deg == 0 ? L.T("main.tracks.None", "None") : $"{deg}°", () => { TrySet("video-rotate", deg.ToString()); Osd(L.F("main.tracks.Rotate: {}°", "Rotate: {0}°", deg)); },
                                   rotNow == deg));
         rotate.Items.Add(new Separator());
-        rotate.Items.Add(Item("Rotate 90°", () => RunCommand("rotate"), key: "rotate"));
+        rotate.Items.Add(Item(L.T("main.tracks.Rotate 90°", "Rotate 90°"), () => RunCommand("rotate"), key: "rotate"));
         items.Add(rotate);
 
         // Flip (mpv video filters; Ctrl+R clears them)
         var vf = _mpv?.GetString("vf") ?? "";
-        var flip = new MenuItem { Header = "Flip" };
-        flip.Items.Add(Item("Mirror (left ↔ right)", () => ToggleFlip("hflip", "Mirror"), vf.Contains("hflip")));
-        flip.Items.Add(Item("Upside down", () => ToggleFlip("vflip", "Upside down"), vf.Contains("vflip")));
+        var flip = new MenuItem { Header = L.T("main.tracks.Flip", "Flip") };
+        flip.Items.Add(Item(L.T("main.tracks.Mirror (left ↔ right)", "Mirror (left ↔ right)"), () => ToggleFlip("hflip", L.T("main.tracks.Mirror", "Mirror")), vf.Contains("hflip")));
+        flip.Items.Add(Item(L.T("main.tracks.Upside down", "Upside down"), () => ToggleFlip("vflip", L.T("main.tracks.Upside down", "Upside down")), vf.Contains("vflip")));
         items.Add(flip);
 
         // Picture: brightness and contrast (YUV video; mpv skips RGB sources)
-        var picture = new MenuItem { Header = "Brightness and contrast" };
-        picture.Items.Add(Item("Brighter", () => RunCommand("brightness:up"), key: "brightness:up"));
-        picture.Items.Add(Item("Darker", () => RunCommand("brightness:down"), key: "brightness:down"));
-        picture.Items.Add(Item("More contrast", () => RunCommand("contrast:up"), key: "contrast:up"));
-        picture.Items.Add(Item("Less contrast", () => RunCommand("contrast:down"), key: "contrast:down"));
-        picture.Items.Add(Item("Reset", () => RunCommand("picture:reset"), key: "picture:reset"));
+        var picture = new MenuItem { Header = L.T("main.tracks.Brightness and contrast", "Brightness and contrast") };
+        picture.Items.Add(Item(L.T("main.tracks.Brighter", "Brighter"), () => RunCommand("brightness:up"), key: "brightness:up"));
+        picture.Items.Add(Item(L.T("main.tracks.Darker", "Darker"), () => RunCommand("brightness:down"), key: "brightness:down"));
+        picture.Items.Add(Item(L.T("main.tracks.More contrast", "More contrast"), () => RunCommand("contrast:up"), key: "contrast:up"));
+        picture.Items.Add(Item(L.T("main.tracks.Less contrast", "Less contrast"), () => RunCommand("contrast:down"), key: "contrast:down"));
+        picture.Items.Add(Item(L.T("main.tracks.Reset", "Reset"), () => RunCommand("picture:reset"), key: "picture:reset"));
         items.Add(picture);
     }
 
     void ToggleFlip(string filter, string label)
     {
         try { _mpv?.Command("vf", "toggle", filter); } catch { }
-        Osd(label + ((_mpv?.GetString("vf") ?? "").Contains(filter) ? ": on" : ": off"));
+        Osd(label + ((_mpv?.GetString("vf") ?? "").Contains(filter) ? L.T("main.tracks.: on", ": on") : L.T("main.tracks.: off", ": off")));
     }
 
     /// <summary>Right-click on the video: display-only settings. mpv draws local and online videos
@@ -173,9 +173,9 @@ public partial class MainWindow
         var cm = new ContextMenu { PlacementTarget = VideoHost, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
         // The same skeleton as the list menus: rate and tag first, then player things, resetting last.
         FillMenu(cm.Items, VideoMenuLayout);
-        cm.Items.Insert(cm.Items.Count - 2, Item(_fullscreen ? "Exit fullscreen" : "Fullscreen", () => RunCommand("fullscreen"), key: "fullscreen"));
+        cm.Items.Insert(cm.Items.Count - 2, Item(_fullscreen ? L.T("main.tracks.Exit fullscreen", "Exit fullscreen") : L.T("main.tracks.Fullscreen", "Fullscreen"), () => RunCommand("fullscreen"), key: "fullscreen"));
         if (_current is { IsOnline: false } item)
-            cm.Items.Insert(cm.Items.Count - 2, Item("Show in Explorer", () =>
+            cm.Items.Insert(cm.Items.Count - 2, Item(L.T("main.tracks.Show in Explorer", "Show in Explorer"), () =>
                 System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{item.FullPath}\"")));
         cm.IsOpen = true;
     }
@@ -201,7 +201,7 @@ public partial class MainWindow
         var x = Math.Round((w - cw) / 2);
         var y = Math.Round((h - ch) / 2);
         TrySet("video-crop", $"{cw:0}x{ch:0}+{x:0}+{y:0}");
-        Osd("Crop: " + label);
+        Osd(L.T("main.tracks.Crop:", "Crop: ") + label);
     }
 
     void ZoomBy(double step)
@@ -209,7 +209,7 @@ public partial class MainWindow
         double now = double.TryParse(_mpv?.GetString("video-zoom"), NumberStyles.Float, CultureInfo.InvariantCulture, out var z) ? z : 0;
         var next = Math.Round(now + step, 2);
         TrySet("video-zoom", next.ToString(CultureInfo.InvariantCulture));
-        Osd($"Zoom: {Math.Pow(2, next) * 100:0}%"); // video-zoom is log2 of the scale
+        Osd(L.F("main.tracks.Zoom: {}%", "Zoom: {0:0}%", Math.Pow(2, next) * 100)); // video-zoom is log2 of the scale
     }
 
     void LoadSubtitle()
@@ -217,12 +217,12 @@ public partial class MainWindow
         if (_current == null) return;
         var dialog = new OpenFileDialog
         {
-            Title = "Load a subtitle file",
+            Title = L.T("main.tracks.Load a subtitle file", "Load a subtitle file"),
             InitialDirectory = System.IO.Path.GetDirectoryName(_current.FullPath),
             Filter = "Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx;*.sup|All files|*.*",
         };
         if (dialog.ShowDialog(this) != true) return;
-        try { _mpv?.Command("sub-add", dialog.FileName, "select"); Osd("Subtitle: " + System.IO.Path.GetFileName(dialog.FileName)); }
-        catch (Exception ex) { Osd("Could not load the subtitle: " + ex.Message); }
+        try { _mpv?.Command("sub-add", dialog.FileName, "select"); Osd(L.T("main.tracks.Subtitle:", "Subtitle: ") + System.IO.Path.GetFileName(dialog.FileName)); }
+        catch (Exception ex) { Osd(L.T("main.tracks.Could not load the subtitle:", "Could not load the subtitle: ") + ex.Message); }
     }
 }

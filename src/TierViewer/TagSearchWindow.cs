@@ -57,7 +57,7 @@ public sealed class TagSearchWindow : Window
     readonly StackPanel _tagPanel = new();
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock _hitTitle = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
-    readonly Button _add = new() { Content = "Add tags  (Ctrl+Enter)", MinWidth = 150, Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
+    readonly Button _add = new() { Content = L.T("tagsearch.Add tags (Ctrl+Enter)", "Add tags  (Ctrl+Enter)"), MinWidth = 150, Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
     readonly List<(CheckBox Box, TagSuggestion Tag)> _boxes = new();
     CancellationTokenSource? _cts;
 
@@ -85,7 +85,7 @@ public sealed class TagSearchWindow : Window
         if (_comic)
             foreach (var t in currentTags) if (TagStyle.CategoryOf(t) is { } cat) _filled.Add(cat);
         _batch = batch != null;
-        Title = (batch != null ? $"Tag search {batch} · " : "Tag search · ") + item.Name;
+        Title = (batch != null ? L.F("tagsearch.Tag search {} ·", "Tag search {0} · ", batch) : L.T("tagsearch.Tag search ·", "Tag search · ")) + item.Name;
         Width = 820;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -171,7 +171,7 @@ public sealed class TagSearchWindow : Window
         _source.SelectedIndex = _online.Known != null && !_comic ? 0 : Math.Max(0, _sources.FindIndex(s => s.Key == saved));
         _query.Text = Current.Query();
 
-        var search = new Button { Content = "Search", MinWidth = 80 };
+        var search = new Button { Content = L.T("tagsearch.Search", "Search"), MinWidth = 80 };
         search.Click += (_, _) => Search();
         _query.KeyDown += (_, e) =>
         {
@@ -223,8 +223,8 @@ public sealed class TagSearchWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12, 0, 0, 0),
             Content = new StackPanel { Children = { _hitTitle, _tickButtons, _tagPanel } },
         };
-        var all = new Button { Content = "All  (Ctrl+A)", Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 2, 8, 2) };
-        var none = new Button { Content = "None  (Ctrl+D)", Padding = new Thickness(8, 2, 8, 2) };
+        var all = new Button { Content = L.T("tagsearch.All (Ctrl+A)", "All  (Ctrl+A)"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 2, 8, 2) };
+        var none = new Button { Content = L.T("tagsearch.None (Ctrl+D)", "None  (Ctrl+D)"), Padding = new Thickness(8, 2, 8, 2) };
         all.Click += (_, _) => TickAll(true);
         none.Click += (_, _) => TickAll(false);
         _tickButtons.Children.Add(all);
@@ -236,12 +236,12 @@ public sealed class TagSearchWindow : Window
         middle.Children.Add(left);
         middle.Children.Add(right);
 
-        var cancel = new Button { Content = _batch ? "Skip  (Esc)" : "Close", IsCancel = true, MinWidth = 90 };
-        var stop = new Button { Content = "Stop", MinWidth = 70, Margin = new Thickness(8, 0, 0, 0), Visibility = _batch ? Visibility.Visible : Visibility.Collapsed };
+        var cancel = new Button { Content = _batch ? L.T("tagsearch.Skip (Esc)", "Skip  (Esc)") : L.T("tagsearch.Close", "Close"), IsCancel = true, MinWidth = 90 };
+        var stop = new Button { Content = L.T("tagsearch.Stop", "Stop"), MinWidth = 70, Margin = new Thickness(8, 0, 0, 0), Visibility = _batch ? Visibility.Visible : Visibility.Collapsed };
         stop.Click += (_, _) => { StopBatch = true; DialogResult = false; };
         var note = new TextBlock
         {
-            Text = "Tags go into categories (genre, actor, studio, series…). Nothing is written into the file.",
+            Text = L.T("tagsearch.Tags go into categories (genre, actor, studio, s", "Tags go into categories (genre, actor, studio, series…). Nothing is written into the file."),
             Foreground = muted, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
         };
         var footer = new DockPanel { Margin = new Thickness(14, 8, 14, 14) };
@@ -271,7 +271,7 @@ public sealed class TagSearchWindow : Window
         var query = _query.Text.Trim();
         _hits.Items.Clear();
         ShowHit();
-        if (query == "") { Status("Type a title or a product code."); return; }
+        if (query == "") { Status(L.T("tagsearch.Type a title or a product code.", "Type a title or a product code.")); return; }
 
         // Auto: a product code goes to R18.dev first; nothing found (or no code) falls back to TMDB.
         var src = Current;
@@ -286,9 +286,9 @@ public sealed class TagSearchWindow : Window
                 : p == _tmdb && i > 0 ? System.Text.RegularExpressions.Regex.Replace(query, @"[A-Za-z]{2,6}[-_]?\d{2,5}", " ").Trim()
                 : query;
             if (p == _r34 && order[0] == _r34v && !Rule34VideoProvider.Blocked) continue;
-            if (q == "") { notes.Add($"{p.Name}: no title to search."); continue; }
+            if (q == "") { notes.Add(L.F("tagsearch.{}: no title to search.", "{0}: no title to search.", p.Name)); continue; }
             if (p.Unavailable is { } why) { notes.Add(why); continue; }
-            if (held == null || p == _mal) Status($"Searching {p.Name} for \"{q}\"…");
+            if (held == null || p == _mal) Status(L.F("tagsearch.Searching {} for '{}'…", "Searching {0} for \"{1}\"…", p.Name, q));
             try
             {
                 // MyAnimeList failed after AniList: show AniList's list instead of asking the next site.
@@ -301,11 +301,11 @@ public sealed class TagSearchWindow : Window
                         : found.Count > 0 && found[0].Exact ? found.Concat(held).ToList() : held.Concat(found).ToList();
                     held = null;
                 }
-                if (found.Count == 0) { notes.Add($"{p.Name}: nothing found for \"{q}\"."); continue; }
+                if (found.Count == 0) { notes.Add(L.F("tagsearch.{}: nothing found for '{}'.", "{0}: nothing found for \"{1}\".", p.Name, q)); continue; }
                 // AniList lacks many adult OVAs: a non-exact AniList answer also asks MyAnimeList before showing.
                 if (p == _anime && !found[0].Exact && i + 1 < order.Length && order[i + 1] == _mal) { held = found; continue; }
                 foreach (var c in found) _hits.Items.Add(c);
-                Status($"{p.Name}: {found.Count} found. ↑/↓ pick, Tab to the tags, Ctrl+Enter adds them." +
+                Status(L.F("tagsearch.{}: {} found. ↑/↓ pick, Tab to the tags, Ctrl+En", "{0}: {1} found. ↑/↓ pick, Tab to the tags, Ctrl+Enter adds them.", p.Name, found.Count) +
                        (notes.Count > 0 ? "  (" + string.Join(" ", notes) + ")" : ""));
                 _hits.SelectedIndex = 0;
                 if (_query.IsKeyboardFocused) FocusHits();
@@ -320,8 +320,8 @@ public sealed class TagSearchWindow : Window
 
     static string Short(Exception ex) => ex switch
     {
-        TaskCanceledException => "no answer (timed out)",
-        System.Net.Http.HttpRequestException h => "could not connect" + (h.Message != "" ? $" ({h.Message})" : ""),
+        TaskCanceledException => L.T("tagsearch.no answer (timed out)", "no answer (timed out)"),
+        System.Net.Http.HttpRequestException h => L.T("tagsearch.could not connect", "could not connect") + (h.Message != "" ? $" ({h.Message})" : ""),
         _ => ex.Message,
     };
 
@@ -343,19 +343,19 @@ public sealed class TagSearchWindow : Window
         List<TagSuggestion> tags;
         try
         {
-            if (c.Tags == null) _tagPanel.Children.Add(new TextBlock { Text = "Loading tags…", Foreground = _status.Foreground });
+            if (c.Tags == null) _tagPanel.Children.Add(new TextBlock { Text = L.T("tagsearch.Loading tags…", "Loading tags…"), Foreground = _status.Foreground });
             tags = Adjust(TagCleanup.Clean(await c.Provider.TagsAsync(c, _cts?.Token ?? default)));
         }
         catch (Exception ex)
         {
             if (_hits.SelectedItem != c) return;
             _tagPanel.Children.Clear();
-            _tagPanel.Children.Add(new TextBlock { Text = "Could not load tags: " + Short(ex), Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap });
+            _tagPanel.Children.Add(new TextBlock { Text = L.T("tagsearch.Could not load tags:", "Could not load tags: ") + Short(ex), Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap });
             return;
         }
         if (_hits.SelectedItem != c) return; // another hit was picked meanwhile
         _tagPanel.Children.Clear();
-        if (tags.Count == 0) { _tagPanel.Children.Add(new TextBlock { Text = "No tags listed for this one.", Foreground = _status.Foreground }); return; }
+        if (tags.Count == 0) { _tagPanel.Children.Add(new TextBlock { Text = L.T("tagsearch.No tags listed for this one.", "No tags listed for this one."), Foreground = _status.Foreground }); return; }
 
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         foreach (var group in tags.GroupBy(t => t.Category))
@@ -367,8 +367,8 @@ public sealed class TagSearchWindow : Window
                 bool has = _have.Any(h => TagCleanup.Key(h) == TagCleanup.Key(t.Name));
                 var box = new CheckBox
                 {
-                    Content = t.Name.Replace('_', ' ') + (has ? "  (has it)" : ""), IsChecked = has || t.Checked, IsEnabled = !has,
-                    Foreground = Foreground, Margin = new Thickness(0, 2, 14, 2), ToolTip = t.Original != null ? "The site calls it: " + t.Original : null,
+                    Content = t.Name.Replace('_', ' ') + (has ? L.T("tagsearch.(has it)", "  (has it)") : ""), IsChecked = has || t.Checked, IsEnabled = !has,
+                    Foreground = Foreground, Margin = new Thickness(0, 2, 14, 2), ToolTip = t.Original != null ? L.T("tagsearch.The site calls it:", "The site calls it: ") + t.Original : null,
                 };
                 box.Checked += (_, _) => CountChosen();
                 box.Unchecked += (_, _) => CountChosen();
@@ -384,7 +384,7 @@ public sealed class TagSearchWindow : Window
     void CountChosen()
     {
         int n = _boxes.Count(b => b.Box.IsChecked == true);
-        _add.Content = n == 0 ? "Add tags  (Ctrl+Enter)" : $"Add {n} tag{(n == 1 ? "" : "s")}  (Ctrl+Enter)";
+        _add.Content = n == 0 ? L.T("tagsearch.Add tags (Ctrl+Enter)", "Add tags  (Ctrl+Enter)") : L.F("tagsearch.Add {} tag{} (Ctrl+Enter)", "Add {0} tag{1}  (Ctrl+Enter)", n, (n == 1 ? "" : "s"));
         _add.IsEnabled = n > 0;
     }
 
@@ -400,7 +400,7 @@ public sealed class TagSearchWindow : Window
             if (Chosen.Count == 0)
             {
                 if (_batch) { DialogResult = false; return; } // nothing to add: on to the next file
-                Status("Exact match, but it has no new tags for this file."); return;
+                Status(L.T("tagsearch.Exact match, but it has no new tags for this fil", "Exact match, but it has no new tags for this file.")); return;
             }
             AddedWithoutAsking = true;
             DialogResult = true;

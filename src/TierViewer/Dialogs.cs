@@ -25,7 +25,7 @@ public static class Dialogs
     /// <summary>A page holds several videos: tick the ones to keep. Returns null when cancelled.</summary>
     public static List<VideoInfo>? PickVideos(Window owner, string page, List<VideoInfo> videos)
     {
-        var dialog = NewDialog(owner, "Videos on " + page, 640);
+        var dialog = NewDialog(owner, L.T("dialogs.Videos on", "Videos on ") + page, 640);
         var boxes = videos.Select(v => new CheckBox
         {
             IsChecked = true, Foreground = dialog.Foreground, Margin = new Thickness(0, 2, 0, 2),
@@ -35,17 +35,17 @@ public static class Dialogs
         var list = new StackPanel();
         foreach (var b in boxes) list.Children.Add(b);
         var scroll = new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 8, 0, 0) };
-        var all = new Button { Content = "All" };
-        var none = new Button { Content = "None" };
+        var all = new Button { Content = L.T("dialogs.All", "All") };
+        var none = new Button { Content = L.T("dialogs.None", "None") };
         all.Click += (_, _) => boxes.ForEach(b => b.IsChecked = true);
         none.Click += (_, _) => boxes.ForEach(b => b.IsChecked = false);
-        var ok = new Button { Content = "Add", IsDefault = true };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var ok = new Button { Content = L.T("dialogs.Add", "Add"), IsDefault = true };
+        var cancel = new Button { Content = L.T("dialogs.Cancel", "Cancel"), IsCancel = true };
         ok.Click += (_, _) => dialog.DialogResult = true;
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(14),
-            Children = { new TextBlock { Text = $"{videos.Count} videos found. Untick the ones you don't want (they stay out when the page is read again).", TextWrapping = TextWrapping.Wrap }, scroll, Ui.Buttons(all, none, ok, cancel) },
+            Children = { new TextBlock { Text = L.F("dialogs.{} videos found. Untick the ones you don't want", "{0} videos found. Untick the ones you don't want (they stay out when the page is read again).", videos.Count), TextWrapping = TextWrapping.Wrap }, scroll, Ui.Buttons(all, none, ok, cancel) },
         };
         if (dialog.ShowDialog() != true) return null;
         return videos.Where((_, i) => boxes[i].IsChecked == true).ToList();
@@ -57,7 +57,7 @@ public static class Dialogs
         var dialog = NewDialog(owner, title, 420);
         var box = new TextBox { Text = initial, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(4, 2, 4, 2) };
         var ok = new Button { Content = "OK", IsDefault = true };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var cancel = new Button { Content = L.T("dialogs.Cancel", "Cancel"), IsCancel = true };
         ok.Click += (_, _) => dialog.DialogResult = true;
         dialog.Content = new StackPanel { Margin = new Thickness(14), Children = { new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap }, box, Ui.Buttons(ok, cancel) } };
         dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
@@ -95,10 +95,10 @@ public static class Dialogs
     /// <summary>Ask for one or more tags (comma separated). Returns null when cancelled.</summary>
     public static string? AskTag(Window owner, string itemName, List<(string Tag, int Count)> known, IEnumerable<string> existing)
     {
-        var dialog = NewDialog(owner, "Add tag", 420);
+        var dialog = NewDialog(owner, L.T("dialogs.Add tag", "Add tag"), 420);
         var box = new TagBox(() => known, () => existing) { Margin = new Thickness(0, 6, 0, 0) };
-        var ok = new Button { Content = "Add", IsDefault = false };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var ok = new Button { Content = L.T("dialogs.Add", "Add"), IsDefault = false };
+        var cancel = new Button { Content = L.T("dialogs.Cancel", "Cancel"), IsCancel = true };
         string? result = null;
         ok.Click += (_, _) => { result = box.Text; dialog.DialogResult = true; };
         box.Committed += text => { result = text; dialog.DialogResult = true; };
@@ -110,7 +110,7 @@ public static class Dialogs
             Children =
             {
                 new TextBlock { Text = itemName, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.Gray },
-                new TextBlock { Text = "Tag (several: separate with commas)", Margin = new Thickness(0, 8, 0, 0) },
+                new TextBlock { Text = L.T("dialogs.Tag (several: separate with commas)", "Tag (several: separate with commas)"), Margin = new Thickness(0, 8, 0, 0) },
                 box,
                 Ui.Buttons(ok, cancel),
             },

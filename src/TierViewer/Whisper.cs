@@ -85,7 +85,7 @@ public static class Whisper
     /// <summary>Hear a video from piece <see cref="Run.First"/> to its end. Returns an error, or null.</summary>
     public static async Task<string?> TranscribeAsync(Run run, CancellationToken ct)
     {
-        if (Find() is not { } exe) return "The speech recognition engine (Faster-Whisper-XXL) is not installed.";
+        if (Find() is not { } exe) return L.T("whisper.The speech recognition engine (Faster-Whisper-XX", "The speech recognition engine (Faster-Whisper-XXL) is not installed.");
         int count = Pieces(run.Length);
         var outDir = Path.Combine(Path.GetTempPath(), AppInfo.Id + "-whisper-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(outDir);
@@ -100,9 +100,9 @@ public static class Whisper
                 for (int k = run.First; k < count; k++)
                 {
                     var file = Path.Combine(run.WorkDir, $"piece{k:000}.mka");
-                    run.Progress?.Invoke(k * Piece.TotalSeconds, $"reading the sound, part {k - run.First + 1} of {count - run.First}");
+                    run.Progress?.Invoke(k * Piece.TotalSeconds, L.F("whisper.reading the sound, part {} of {}", "reading the sound, part {0} of {1}", k - run.First + 1, count - run.First));
                     if (!File.Exists(file) && !await CutAudio(exe, run.Video, k * Piece, k == count - 1 ? null : Piece + Overlap, file, ct))
-                        return "could not read the sound of the video";
+                        return L.T("whisper.could not read the sound of the video", "could not read the sound of the video");
                     inputs.Add((k, file));
                 }
             }
@@ -169,7 +169,7 @@ public static class Whisper
                 }
                 if (Download.Match(line) is { Success: true } d)
                 {
-                    run.Progress?.Invoke(run.First * Piece.TotalSeconds, $"downloading the speech model ({Settings.Current.WhisperModel}), {d.Groups[1].Value}%");
+                    run.Progress?.Invoke(run.First * Piece.TotalSeconds, L.F("whisper.downloading the speech model ({}), {}%", "downloading the speech model ({0}), {1}%", Settings.Current.WhisperModel, d.Groups[1].Value));
                     return;
                 }
                 if (Segment.Match(line) is { Success: true } m)
@@ -189,7 +189,7 @@ public static class Whisper
             string log; lock (tail) log = tail.ToString();
             if (log.Contains("out of memory", StringComparison.OrdinalIgnoreCase)) return OutOfMemory;
             var last = log.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Contains("Error", StringComparison.OrdinalIgnoreCase));
-            return "speech recognition failed: " + (last ?? "exit code " + p.ExitCode);
+            return L.T("whisper.speech recognition failed:", "speech recognition failed: ") + (last ?? L.T("whisper.exit code", "exit code ") + p.ExitCode);
         }
         finally { try { Directory.Delete(outDir, true); } catch { } }
     }

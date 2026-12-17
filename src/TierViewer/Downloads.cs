@@ -82,7 +82,7 @@ public static class Downloads
         if (saved == null)
         {
             var msg = Regex.Replace(errors.ToString().Trim(), @"^ERROR:\s*(\[[^\]]+\]\s*)?", "");
-            throw new InvalidOperationException(msg == "" ? "yt-dlp saved nothing" : msg.Length > 200 ? msg[..200] : msg);
+            throw new InvalidOperationException(msg == "" ? L.T("downloads.yt-dlp saved nothing", "yt-dlp saved nothing") : msg.Length > 200 ? msg[..200] : msg);
         }
         return saved;
     }

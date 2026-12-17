@@ -132,7 +132,7 @@ public partial class MainWindow
             _mpv?.Dispose();
             _mpv = null;
             _mpvFailed = true;
-            StatusText.Text = "Could not start mpv: " + ex.Message;
+            StatusText.Text = L.T("main.keys.Could not start mpv:", "Could not start mpv: ") + ex.Message;
             return false;
         }
     }
@@ -238,7 +238,7 @@ public partial class MainWindow
         if (GridKey(e)) return;
         if (CardKey(e)) return;
         if (_tagPick != null && DigitOf(e) is { } d) { RunCommand("digit:" + d); e.Handled = true; return; }
-        if (_tagPick != null && e.Key == Key.Escape) { _tagPick = null; Osd("Tag pick cancelled"); e.Handled = true; return; }
+        if (_tagPick != null && e.Key == Key.Escape) { _tagPick = null; Osd(L.T("main.keys.Tag pick cancelled", "Tag pick cancelled")); e.Handled = true; return; }
         // Arrow keys still move through the list when it has focus.
         if (e.Key is Key.Up or Key.Down && Keyboard.FocusedElement is ListViewItem or ListView) return;
         if (Lookup(e) is { } cmd)

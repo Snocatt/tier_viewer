@@ -15,7 +15,7 @@ public sealed class AboutWindow : Window
 
     public AboutWindow()
     {
-        Title = "About " + AppInfo.Name;
+        Title = L.T("about.About", "About ") + AppInfo.Name;
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -47,13 +47,12 @@ public sealed class AboutWindow : Window
             Children =
             {
                 logo,
-                new TextBlock { Text = "Watch and rate at the same time: sort videos into tiers, tag them, and play only what you choose.", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = $"{AppInfo.Name} {version} · playback by mpv (libmpv)", Foreground = muted, Margin = new Thickness(0, 10, 0, 0) },
+                new TextBlock { Text = L.T("about.Watch and rate at the same time: sort videos int", "Watch and rate at the same time: sort videos into tiers, tag them, and play only what you choose."), TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = L.F("about.{} {} · playback by mpv (libmpv)", "{0} {1} · playback by mpv (libmpv)", AppInfo.Name, version), Foreground = muted, Margin = new Thickness(0, 10, 0, 0) },
                 new TextBlock(link) { Margin = new Thickness(0, 4, 0, 0) },
                 new TextBlock
                 {
-                    Text = "Free software under the GNU GPL v3 (see LICENSE.txt and THIRD-PARTY-NOTICES.txt in the program folder). " +
-                           "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                    Text = L.T("about.Free software under the GNU GPL v3 (see LICENSE.", "Free software under the GNU GPL v3 (see LICENSE.txt and THIRD-PARTY-NOTICES.txt in the program folder). This product uses the TMDB API but is not endorsed or certified by TMDB."),
                     TextWrapping = TextWrapping.Wrap, Foreground = muted, FontSize = 11, Margin = new Thickness(0, 10, 0, 0),
                 },
                 ok,

@@ -16,19 +16,19 @@ namespace TierViewer;
 /// </summary>
 public sealed class FolderReorganizeWindow : Window
 {
-    const string Stop = "(stop here)";
+    static readonly string Stop = L.T("folderreorganize.(stop here)", "(stop here)");
     readonly Library _library;
     readonly string? _holdDir;
     string _mother;
     readonly List<string> _levels = new();
     readonly TextBlock _motherText = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly WrapPanel _template = new() { Margin = new Thickness(0, 8, 0, 0) };
-    readonly CheckBox _clean = new() { Content = "Remove folders left empty", IsChecked = true, Margin = new Thickness(0, 8, 0, 0) };
+    readonly CheckBox _clean = new() { Content = L.T("folderreorganize.Remove folders left empty", "Remove folders left empty"), IsChecked = true, Margin = new Thickness(0, 8, 0, 0) };
     readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
     readonly TreeView _now = new(), _after = new();
     readonly ListView _list = new();
-    readonly Button _run = new() { Content = "Move files" };
-    readonly Button _undo = new() { Content = "Undo last reorganize" };
+    readonly Button _run = new() { Content = L.T("folderreorganize.Move files", "Move files") };
+    readonly Button _undo = new() { Content = L.T("folderreorganize.Undo last reorganize", "Undo last reorganize") };
     readonly Brush _muted = (Brush)Application.Current.FindResource("MutedBrush");
     List<Library.FolderMove> _plan = new();
 
@@ -39,7 +39,7 @@ public sealed class FolderReorganizeWindow : Window
         _mother = Settings.Current.ReorganizeMother is { Length: > 0 } m && Directory.Exists(m) ? m : library.Root;
         _levels.AddRange((Settings.Current.ReorganizeTemplate ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Select(s => s.Trim().Trim('{', '}')).Where(s => s != ""));
-        Title = "Reorganize folders";
+        Title = L.T("folderreorganize.Reorganize folders", "Reorganize folders");
         Width = 1000;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -50,10 +50,10 @@ public sealed class FolderReorganizeWindow : Window
         _run.Click += (_, _) => Run();
         _undo.Click += (_, _) => Undo();
 
-        var browse = new Button { Content = "Browse…", Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0) };
+        var browse = new Button { Content = L.T("folderreorganize.Browse…", "Browse…"), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0) };
         browse.Click += (_, _) => Browse();
         var motherRow = new DockPanel();
-        var label = new TextBlock { Text = "Mother folder:  ", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+        var label = new TextBlock { Text = L.T("folderreorganize.Mother folder:", "Mother folder:  "), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
         DockPanel.SetDock(label, Dock.Left);
         DockPanel.SetDock(browse, Dock.Right);
         motherRow.Children.Add(label);
@@ -72,21 +72,21 @@ public sealed class FolderReorganizeWindow : Window
         trees.ColumnDefinitions.Add(new ColumnDefinition());
         trees.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
         trees.ColumnDefinitions.Add(new ColumnDefinition());
-        trees.Children.Add(Titled("Now", _now));
-        var right = Titled("After", _after);
+        trees.Children.Add(Titled(L.T("folderreorganize.Now", "Now"), _now));
+        var right = Titled(L.T("folderreorganize.After", "After"), _after);
         Grid.SetColumn(right, 2);
         trees.Children.Add(right);
         Add(root, 4, trees);
 
         BuildList();
         var listBox = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-        var head = new TextBlock { Text = "Files that move   (untick to leave one out, double-click for another path)", Foreground = _muted, Margin = new Thickness(0, 0, 0, 3) };
+        var head = new TextBlock { Text = L.T("folderreorganize.Files that move (untick to leave one out, double", "Files that move   (untick to leave one out, double-click for another path)"), Foreground = _muted, Margin = new Thickness(0, 0, 0, 3) };
         DockPanel.SetDock(head, Dock.Top);
         listBox.Children.Add(head);
         listBox.Children.Add(_list);
         Add(root, 5, listBox);
 
-        var close = new Button { Content = "Close", IsCancel = true };
+        var close = new Button { Content = L.T("folderreorganize.Close", "Close"), IsCancel = true };
         close.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
         foreach (var b in new[] { _undo, _run, close }) { b.MinWidth = 90; b.Margin = new Thickness(8, 0, 0, 0); b.Padding = new Thickness(10, 3, 10, 3); buttons.Children.Add(b); }
@@ -109,7 +109,7 @@ public sealed class FolderReorganizeWindow : Window
 
     void Browse()
     {
-        var pick = new OpenFolderDialog { Title = "Mother folder: the new folder tree goes in here", InitialDirectory = _mother };
+        var pick = new OpenFolderDialog { Title = L.T("folderreorganize.Mother folder: the new folder tree goes in here", "Mother folder: the new folder tree goes in here"), InitialDirectory = _mother };
         if (pick.ShowDialog(this) != true) return;
         _mother = pick.FolderName;
         BuildTemplate();
@@ -127,7 +127,7 @@ public sealed class FolderReorganizeWindow : Window
             _template.Children.Add(Part("  \\  ", bold: false));
             _template.Children.Add(Dropdown(i));
         }
-        _template.Children.Add(Part("  \\  file", bold: false, muted: true));
+        _template.Children.Add(Part(L.T("folderreorganize.file", "  \\  file"), bold: false, muted: true));
     }
 
     TextBlock Part(string text, bool bold, bool muted = false) => new()
@@ -195,9 +195,9 @@ public sealed class FolderReorganizeWindow : Window
             new Binding(nameof(Library.FolderMove.Include)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         check.AddHandler(System.Windows.Controls.Primitives.ToggleButton.ClickEvent, new RoutedEventHandler((_, _) => Revalidate()));
         view.Columns.Add(new GridViewColumn { Header = "", Width = 34, CellTemplate = new DataTemplate { VisualTree = check } });
-        view.Columns.Add(new GridViewColumn { Header = "Now", Width = 380, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.From)) });
-        view.Columns.Add(new GridViewColumn { Header = "After", Width = 380, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.To)) });
-        view.Columns.Add(new GridViewColumn { Header = "Note", Width = 170, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.Note)) });
+        view.Columns.Add(new GridViewColumn { Header = L.T("folderreorganize.Now", "Now"), Width = 380, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.From)) });
+        view.Columns.Add(new GridViewColumn { Header = L.T("folderreorganize.After", "After"), Width = 380, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.To)) });
+        view.Columns.Add(new GridViewColumn { Header = L.T("folderreorganize.Note", "Note"), Width = 170, DisplayMemberBinding = new Binding(nameof(Library.FolderMove.Note)) });
         _list.View = view;
         _list.MouseDoubleClick += (_, _) => EditSelected();
         _list.KeyDown += (_, e) =>
@@ -229,11 +229,11 @@ public sealed class FolderReorganizeWindow : Window
         var moving = _plan.Count(p => p.Include && !p.Unchanged);
         int missing = _plan.Count(p => p.Missing.Count > 0), conflicts = _plan.Count(p => p.Conflict);
         _summary.Text = _levels.Count == 0
-            ? "Choose the first folder level above."
-            : $"{_plan.Count} files: {moving} move, {_plan.Count(p => p.Unchanged)} already in place." +
-              (missing > 0 ? $"   {missing} without a value go to {Library.Unsorted}." : "") +
-              (conflicts > 0 ? $"   {conflicts} share a name (they get \" (1)\")." : "");
-        _run.Content = moving == 0 || _levels.Count == 0 ? "Move files" : $"Move {moving} files";
+            ? L.T("folderreorganize.Choose the first folder level above.", "Choose the first folder level above.")
+            : L.F("folderreorganize.{} files: {} move, {} already in place.", "{0} files: {1} move, {2} already in place.", _plan.Count, moving, _plan.Count(p => p.Unchanged)) +
+              (missing > 0 ? L.F("folderreorganize.{} without a value go to {}.", "   {0} without a value go to {1}.", missing, Library.Unsorted) : "") +
+              (conflicts > 0 ? L.F("folderreorganize.{} share a name (they get ' (1)').", "   {0} share a name (they get \" (1)\").", conflicts) : "");
+        _run.Content = moving == 0 || _levels.Count == 0 ? L.T("folderreorganize.Move files", "Move files") : L.F("folderreorganize.Move {} files", "Move {0} files", moving);
         _run.IsEnabled = moving > 0 && _levels.Count > 0;
         _undo.IsEnabled = _library.LastFolderRun() != null;
         FillTree(_now, _library.Root, _plan.Select(p => p.Item.FullPath));
@@ -257,7 +257,7 @@ public sealed class FolderReorganizeWindow : Window
         }
         tree.Items.Clear();
         var name = Path.GetFileName(baseDir.TrimEnd('\\'));
-        if (top > 0) tree.Items.Add(new TreeViewItem { Header = $"(in {name} itself)  {top}", Foreground = tree.Foreground });
+        if (top > 0) tree.Items.Add(new TreeViewItem { Header = L.F("folderreorganize.(in {} itself) {}", "(in {0} itself)  {1}", name, top), Foreground = tree.Foreground });
         var nodes = new Dictionary<string, TreeViewItem>(StringComparer.OrdinalIgnoreCase);
         foreach (var (dir, n) in counts)
         {
@@ -271,7 +271,7 @@ public sealed class FolderReorganizeWindow : Window
             if (!string.IsNullOrEmpty(parent) && nodes.TryGetValue(parent, out var pn)) pn.Items.Add(node);
             else tree.Items.Add(node);
         }
-        if (elsewhere > 0) tree.Items.Add(new TreeViewItem { Header = $"(outside {name})  {elsewhere}", Foreground = tree.Foreground });
+        if (elsewhere > 0) tree.Items.Add(new TreeViewItem { Header = L.F("folderreorganize.(outside {}) {}", "(outside {0})  {1}", name, elsewhere), Foreground = tree.Foreground });
     }
 
     void EditSelected()
@@ -280,18 +280,18 @@ public sealed class FolderReorganizeWindow : Window
         var box = new TextBox { Text = m.To, MinWidth = 520 };
         var dialog = new Window
         {
-            Title = "Path after reorganizing", Owner = this, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            Title = L.T("folderreorganize.Path after reorganizing", "Path after reorganizing"), Owner = this, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Background = Background, Foreground = Foreground,
         };
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 10, 6, 0) };
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80, Margin = new Thickness(0, 10, 0, 0) };
+        var cancel = new Button { Content = L.T("folderreorganize.Cancel", "Cancel"), IsCancel = true, MinWidth = 80, Margin = new Thickness(0, 10, 0, 0) };
         ok.Click += (_, _) => dialog.DialogResult = true;
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(14),
             Children =
             {
-                new TextBlock { Text = "Inside the mother folder (folders\\file name):", Margin = new Thickness(0, 0, 0, 4) },
+                new TextBlock { Text = L.T("folderreorganize.Inside the mother folder (foldersfile name):", "Inside the mother folder (folders\\file name):"), Margin = new Thickness(0, 0, 0, 4) },
                 box,
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } },
             },
@@ -310,16 +310,16 @@ public sealed class FolderReorganizeWindow : Window
     void Run()
     {
         var moving = _plan.Count(p => p.Include && !p.Unchanged);
-        if (MessageBox.Show(this, $"Move {moving} files into the new folders under\n{_mother}?\n\n\"Undo last reorganize\" (here or with u) puts every file back.",
+        if (MessageBox.Show(this, L.F("folderreorganize.Move {} files into the new folders under {}? 'Un", "Move {0} files into the new folders under\n{1}?\n\n\"Undo last reorganize\" (here or with u) puts every file back.", moving, _mother),
                 AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         Cursor = Cursors.Wait;
         try
         {
             var log = _library.RunFolders(_plan, _clean.IsChecked == true, out var skipped, out var failed);
-            MessageBox.Show(this, $"Moved {log.Moves.Count} files." +
-                                  (log.RemovedDirs.Count > 0 ? $"\nRemoved {log.RemovedDirs.Count} empty folders." : "") +
-                                  (skipped > 0 ? $"\n{skipped} skipped (playing or missing)." : "") +
-                                  (failed > 0 ? $"\n{failed} failed (locked?)." : ""), AppInfo.Name);
+            MessageBox.Show(this, L.F("folderreorganize.Moved {} files.", "Moved {0} files.", log.Moves.Count) +
+                                  (log.RemovedDirs.Count > 0 ? L.F("folderreorganize.Removed {} empty folders.", "\nRemoved {0} empty folders.", log.RemovedDirs.Count) : "") +
+                                  (skipped > 0 ? L.F("folderreorganize.{} skipped (playing or missing).", "\n{0} skipped (playing or missing).", skipped) : "") +
+                                  (failed > 0 ? L.F("folderreorganize.{} failed (locked?).", "\n{0} failed (locked?).", failed) : ""), AppInfo.Name);
         }
         finally { Cursor = null; }
         _plan.Clear();
@@ -329,10 +329,10 @@ public sealed class FolderReorganizeWindow : Window
     void Undo()
     {
         if (_library.LastFolderRun() is not { } log) return;
-        if (MessageBox.Show(this, $"Put back the {log.Moves.Count} files moved on {log.At:g}?", AppInfo.Name,
+        if (MessageBox.Show(this, L.F("folderreorganize.Put back the {} files moved on {}?", "Put back the {0} files moved on {1:g}?", log.Moves.Count, log.At), AppInfo.Name,
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _library.UndoFolders(log);
-        MessageBox.Show(this, _library.LastMessage ?? "Undone", AppInfo.Name);
+        MessageBox.Show(this, _library.LastMessage ?? L.T("folderreorganize.Undone", "Undone"), AppInfo.Name);
         _plan.Clear();
         Replan();
     }

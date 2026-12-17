@@ -129,7 +129,7 @@ public static class SubtitleJob
         public bool Unfinished;
     }
 
-    static string Label(string lang) => lang == "ja" ? "Japanese" : SubtitleTranslator.Languages.GetValueOrDefault(lang, lang);
+    static string Label(string lang) => lang == "ja" ? L.T("subtitlejob.Japanese", "Japanese") : SubtitleTranslator.Languages.GetValueOrDefault(lang, lang);
 
     public static async Task<Result> RunAsync(Options o, CancellationToken ct)
     {
@@ -179,7 +179,7 @@ public static class SubtitleJob
             {
                 // Read-only folder or the drive is gone: the lines stay in the work folder.
                 unfinished = true;
-                report.Add($"{Label(lang)} could not be saved beside the video (kept in Tier Player's folder)");
+                report.Add(L.F("subtitlejob.{} could not be saved beside the video (kept in", "{0} could not be saved beside the video (kept in Tier Player's folder)", Label(lang)));
             }
         }
 
@@ -202,7 +202,7 @@ public static class SubtitleJob
                     int need = batch > 1 ? 7500 : 6000;
                     if (!o.TranslateWhileListening && o.Client != null && GpuStatus.Read() is { } before && before.MemoryFree < need)
                     {
-                        doing = "freeing graphics memory";
+                        doing = L.T("subtitlejob.freeing graphics memory", "freeing graphics memory");
                         await o.Client.UnloadAsync(ct);
                         await Task.Delay(2000, ct);
                         doing = "";
@@ -231,7 +231,7 @@ public static class SubtitleJob
                                 if (st.Length <= 0 || note != "") return;
                                 percent = (int)Math.Min(99, seconds * 100 / st.Length);
                                 double done = seconds - first, spent = (DateTime.UtcNow - started).TotalSeconds;
-                                if (done > 60 && spent > 20) eta = ", " + Minutes((st.Length - seconds) * spent / done) + " left";
+                                if (done > 60 && spent > 20) eta = ", " + Minutes((st.Length - seconds) * spent / done) + L.T("subtitlejob.left", " left");
                             },
                             OnGpu = (gpu, paused) => { gpuText = " · " + gpu; frozen = paused; },
                             Pause = o.Pause,
@@ -261,8 +261,8 @@ public static class SubtitleJob
                 return true;
             }
 
-            string Listening() => (frozen ? o.Pause?.Invoke() == true ? $"paused at {percent}%" : $"cooling the graphics card, paused at {percent}%"
-                : doing != "" ? doing : $"listening {percent}%{eta}") + gpuText;
+            string Listening() => (frozen ? o.Pause?.Invoke() == true ? L.F("subtitlejob.paused at {}%", "paused at {0}%", percent) : L.F("subtitlejob.cooling the graphics card, paused at {}%", "cooling the graphics card, paused at {0}%", percent)
+                : doing != "" ? doing : L.F("subtitlejob.listening {}%{}", "listening {0}%{1}", percent, eta)) + gpuText;
 
             // Whisper and the translation model together need more graphics memory than most cards have,
             // so unless asked otherwise the translation waits until everything is heard.
@@ -294,13 +294,13 @@ public static class SubtitleJob
                     int n = Math.Min(SubtitleTranslator.BatchSize, source.Count - next);
                     if (n <= 0 || (n < SubtitleTranslator.BatchSize && !heardAll))
                     {
-                        o.Status?.Invoke($"{Listening()}, {label} {output.Count} lines");
+                        o.Status?.Invoke(L.F("subtitlejob.{}, {} {} lines", "{0}, {1} {2} lines", Listening(), label, output.Count));
                         await Task.Delay(1000, ct);
                         continue;
                     }
                     while (o.Pause?.Invoke() == true)
                     {
-                        o.Status?.Invoke($"paused, {label} {output.Count} lines");
+                        o.Status?.Invoke(L.F("subtitlejob.paused, {} {} lines", "paused, {0} {1} lines", label, output.Count));
                         await Task.Delay(1000, ct);
                     }
                     var (lines, err) = await SubtitleTranslator.TranslateBatchAsync(source, next, n, lang, o.Client!, ct);
@@ -316,14 +316,14 @@ public static class SubtitleJob
                     Srt.Write(path, output);
                     lock (heard) { st.Kept[lang] = kept; work.Save(); }
                     o.Wrote?.Invoke(lang, path, null);
-                    o.Status?.Invoke(listening is { IsCompleted: false } ? $"{Listening()}, {label} {output.Count} lines"
+                    o.Status?.Invoke(listening is { IsCompleted: false } ? L.F("subtitlejob.{}, {} {} lines", "{0}, {1} {2} lines", Listening(), label, output.Count)
                         : $"{label} {next * 100 / Math.Max(1, source.Count)}%");
                 }
-                if (failed) { unfinished = true; report.Add($"{label} stopped at line {next} ({error})"); }
+                if (failed) { unfinished = true; report.Add(L.F("subtitlejob.{} stopped at line {} ({})", "{0} stopped at line {1} ({2})", label, next, error)); }
                 else if (st.HeardDone)
                 {
                     if (same < source.Count || !File.Exists(Srt.PathFor(video, lang))) { if (!File.Exists(path)) Srt.Write(path, output); Publish(lang); }
-                    report.Add(kept > 0 ? $"{label}: {kept} lines kept in Japanese" : label);
+                    report.Add(kept > 0 ? L.F("subtitlejob.{}: {} lines kept in Japanese", "{0}: {1} lines kept in Japanese", label, kept) : label);
                 }
             }
 
@@ -336,15 +336,15 @@ public static class SubtitleJob
             if (heard.Count == 0)
             {
                 work.Delete();
-                return new Result { Summary = listenError ?? "no speech found" };
+                return new Result { Summary = listenError ?? L.T("subtitlejob.no speech found", "no speech found") };
             }
             if (listenError != null)
             {
                 unfinished = true;
-                report.Insert(0, $"listening stopped at {percent}% ({listenError})");
+                report.Insert(0, L.F("subtitlejob.listening stopped at {}% ({})", "listening stopped at {0}% ({1})", percent, listenError));
             }
-            else report.Insert(0, $"{heard.Count} lines");
-            if (o.Client == null) report.Add("Japanese only: turn AI on in Preferences › AI to translate");
+            else report.Insert(0, L.F("subtitlejob.{} lines", "{0} lines", heard.Count));
+            if (o.Client == null) report.Add(L.T("subtitlejob.Japanese only: turn AI on in Preferences › AI to", "Japanese only: turn AI on in Preferences › AI to translate"));
             if (!unfinished) work.Delete();
             return new Result { Summary = string.Join(" · ", report), Unfinished = unfinished };
         }
@@ -361,5 +361,5 @@ public static class SubtitleJob
     }
 
     public static string Minutes(double seconds) =>
-        seconds < 90 ? "about a minute" : seconds < 5400 ? $"about {Math.Round(seconds / 60):0} min" : $"about {seconds / 3600:0.#} h";
+        seconds < 90 ? L.T("subtitlejob.about a minute", "about a minute") : seconds < 5400 ? L.F("subtitlejob.about {} min", "about {0:0} min", Math.Round(seconds / 60)) : L.F("subtitlejob.about {} h", "about {0:0.#} h", seconds / 3600);
 }

@@ -20,7 +20,7 @@ public partial class MainWindow
     public static string StreamFormat(int height) => height <= 0 ? "bestvideo+bestaudio/best"
         : $"bestvideo[height<=?{height}]+bestaudio/best[height<=?{height}]/best";
 
-    public static string QualityLabel(int height) => height <= 0 ? "Best available" : height == 2160 ? "2160p (4K)" : $"{height}p";
+    public static string QualityLabel(int height) => height <= 0 ? L.T("main.quality.Best available", "Best available") : height == 2160 ? "2160p (4K)" : $"{height}p";
 
     /// <summary>Before an online video loads: tell mpv's yt-dlp hook which quality to pick.</summary>
     void ApplyStreamFormat()
@@ -62,13 +62,13 @@ public partial class MainWindow
     {
         if (_current is not { IsOnline: true } item) return;
         var now = StreamHeight;
-        var playing = _videoH is { } vh && vh > 0 ? $"  (now {vh:0}p)" : "";
-        var menu = new MenuItem { Header = "Quality" + playing };
+        var playing = _videoH is { } vh && vh > 0 ? L.F("main.quality.(now {}p)", "  (now {0:0}p)", vh) : "";
+        var menu = new MenuItem { Header = L.T("main.quality.Quality", "Quality") + playing };
         menu.Items.Add(Item(QualityLabel(0), () => SwitchQuality(0), now <= 0));
         foreach (var h in HeightsFor(item))
             menu.Items.Add(Item(QualityLabel(h), () => SwitchQuality(h), now == h));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Default: " + QualityLabel(Settings.Current.StreamQuality) + " (Preferences)", () => OpenPreferences("Streaming")));
+        menu.Items.Add(Item(L.T("main.quality.Default:", "Default: ") + QualityLabel(Settings.Current.StreamQuality) + L.T("main.quality.(Preferences)", " (Preferences)"), () => OpenPreferences("Streaming")));
         items.Add(menu);
         items.Add(new Separator());
     }
@@ -81,6 +81,6 @@ public partial class MainWindow
         ApplyStreamFormat();
         var at = _timePos;
         _mpv.Play(item.FullPath, at > 1 ? at : null);
-        Osd("Quality: " + QualityLabel(height) + " — loading…");
+        Osd(L.T("main.quality.Quality:", "Quality: ") + QualityLabel(height) + L.T("main.quality.— loading…", " — loading…"));
     }
 }

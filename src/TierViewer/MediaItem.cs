@@ -125,7 +125,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     public static string NaturalKey(string s) =>
         Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(12, '0'));
 
-    public string SizeText => IsOnline ? Video!.SiteName : Size >= 1L << 30 ? $"{Size / (double)(1L << 30):0.0} GB" : $"{Size / (double)(1L << 20):0.0} MB";
+    public string SizeText => IsOnline ? Video!.SiteName : Size >= 1L << 30 ? L.F("mediaitem.{} GB", "{0:0.0} GB", Size / (double)(1L << 30)) : L.F("mediaitem.{} MB", "{0:0.0} MB", Size / (double)(1L << 20));
 
     // ---- rating and tags (copied from the database by Library.Refresh) ----
 

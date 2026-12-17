@@ -10,21 +10,21 @@ namespace TierViewer;
 /// file is reloaded after each batch, so the start of the video has subtitles within a minute or two.</summary>
 public partial class MainWindow
 {
-    internal static readonly (string Lang, string Label)[] SubLanguages = { ("ko", "Korean"), ("en", "English"), ("ja", "Japanese") };
+    internal static readonly (string Lang, string Label)[] SubLanguages = { ("ko", L.T("main.subtitles.Korean", "Korean")), ("en", L.T("main.subtitles.English", "English")), ("ja", L.T("main.subtitles.Japanese", "Japanese")) };
 
     void AddAiSubtitleItems(MenuItem subs)
     {
-        var size = new MenuItem { Header = "Subtitle size" };
-        size.Items.Add(Item("Bigger", () => RunCommand("sub:bigger"), key: "sub:bigger"));
-        size.Items.Add(Item("Smaller", () => RunCommand("sub:smaller"), key: "sub:smaller"));
-        size.Items.Add(Item($"Normal size (now {Settings.Current.SubtitleScale * 100:0}%)", () => SetSubtitleScale(1)));
+        var size = new MenuItem { Header = L.T("main.subtitles.Subtitle size", "Subtitle size") };
+        size.Items.Add(Item(L.T("main.subtitles.Bigger", "Bigger"), () => RunCommand("sub:bigger"), key: "sub:bigger"));
+        size.Items.Add(Item(L.T("main.subtitles.Smaller", "Smaller"), () => RunCommand("sub:smaller"), key: "sub:smaller"));
+        size.Items.Add(Item(L.F("main.subtitles.Normal size (now {}%)", "Normal size (now {0:0}%)", Settings.Current.SubtitleScale * 100), () => SetSubtitleScale(1)));
         size.Items.Add(new Separator());
-        size.Items.Add(Item("Grow and shrink with the window", () =>
+        size.Items.Add(Item(L.T("main.subtitles.Grow and shrink with the window", "Grow and shrink with the window"), () =>
         {
             Settings.Current.SubtitleAutoSize = !Settings.Current.SubtitleAutoSize;
             Settings.Current.Save();
             ApplySubtitleLook();
-            Osd(Settings.Current.SubtitleAutoSize ? "Subtitles follow the window size" : "Subtitles keep one size");
+            Osd(Settings.Current.SubtitleAutoSize ? L.T("main.subtitles.Subtitles follow the window size", "Subtitles follow the window size") : L.T("main.subtitles.Subtitles keep one size", "Subtitles keep one size"));
         }, Settings.Current.SubtitleAutoSize));
         subs.Items.Add(size);
 
@@ -34,16 +34,16 @@ public partial class MainWindow
         var mine = _current is { IsOnline: false } cur ? queue.Items.FirstOrDefault(i => string.Equals(i.Video, cur.FullPath, StringComparison.OrdinalIgnoreCase)) : null;
         var status = SubtitleQueue.Status();
         if (mine is { State: "working" or "waiting" })
-            subs.Items.Add(Item(mine.State == "working" ? $"AI subtitles for this video: {status?.Text.Split(" · ")[0] ?? "starting"}" : "AI subtitles for this video: waiting in the list",
+            subs.Items.Add(Item(mine.State == "working" ? L.F("main.subtitles.AI subtitles for this video: {}", "AI subtitles for this video: {0}", status?.Text.Split(" · ")[0] ?? "starting") : L.T("main.subtitles.AI subtitles for this video: waiting in the list", "AI subtitles for this video: waiting in the list"),
                 ShowSubtitleHelper));
         else
             subs.Items.Add(Item(_current is { IsOnline: false } c && SubtitleWork.Find(c.FullPath) is { } work
-                    ? $"Go on with AI subtitles for this video ({(work.State.HeardDone ? "heard, translating" : $"heard {work.HeardPercent()}%")})"
-                    : "Make AI subtitles for this video", MakeAiSubtitles,
+                    ? L.F("main.subtitles.Go on with AI subtitles for this video ({})", "Go on with AI subtitles for this video ({0})", (work.State.HeardDone ? "heard, translating" : $"heard {work.HeardPercent()}%"))
+                    : L.T("main.subtitles.Make AI subtitles for this video", "Make AI subtitles for this video"), MakeAiSubtitles,
                 enabled: _current is { IsOnline: false }));
         int waiting = queue.Items.Count(i => i.State is "waiting" or "working");
-        subs.Items.Add(Item(waiting > 0 ? $"AI subtitle helper… ({waiting} in the list)" : "AI subtitle helper…", ShowSubtitleHelper));
-        var show = new MenuItem { Header = "Show AI subtitles in" };
+        subs.Items.Add(Item(waiting > 0 ? L.F("main.subtitles.AI subtitle helper… ({} in the list)", "AI subtitle helper… ({0} in the list)", waiting) : L.T("main.subtitles.AI subtitle helper…", "AI subtitle helper…"), ShowSubtitleHelper));
+        var show = new MenuItem { Header = L.T("main.subtitles.Show AI subtitles in", "Show AI subtitles in") };
         foreach (var (lang, label) in SubLanguages)
             show.Items.Add(Item(label, () => ShowSubtitleLanguage(lang), Settings.Current.SubtitleShow == lang));
         subs.Items.Add(show);
@@ -67,7 +67,7 @@ public partial class MainWindow
         Settings.Current.SubtitleScale = Math.Round(Math.Clamp(scale, 0.3, 3), 2);
         Settings.Current.Save();
         ApplySubtitleLook();
-        Osd($"Subtitle size: {Settings.Current.SubtitleScale * 100:0}%");
+        Osd(L.F("main.subtitles.Subtitle size: {}%", "Subtitle size: {0:0}%", Settings.Current.SubtitleScale * 100));
     }
 
     void StepSubtitleScale(int dir) => SetSubtitleScale(Settings.Current.SubtitleScale + dir * 0.1);
@@ -129,14 +129,14 @@ public partial class MainWindow
         }
         if (todo.Count == 0)
         {
-            Osd(local.Count == 0 ? "AI subtitles: no video file to work on" : local.Count == 1 ? "AI subtitles: this video has its subtitles already" : $"AI subtitles: all {local.Count} videos have their subtitles already");
+            Osd(local.Count == 0 ? L.T("main.subtitles.AI subtitles: no video file to work on", "AI subtitles: no video file to work on") : local.Count == 1 ? L.T("main.subtitles.AI subtitles: this video has its subtitles alrea", "AI subtitles: this video has its subtitles already") : L.F("main.subtitles.AI subtitles: all {} videos have their subtitles", "AI subtitles: all {0} videos have their subtitles already", local.Count));
             return;
         }
         SubtitleQueue.Add(todo.Select(i => i.FullPath), langs, Settings.Current.WhisperBatch);
         SubtitleQueue.StartWorker();
         UpdateSubtitleActivity();
-        Osd($"AI subtitles: {(todo.Count == 1 ? Path.GetFileName(todo[0].FullPath) : todo.Count + " videos")} added to the list" +
-            (local.Count > todo.Count ? $" ({local.Count - todo.Count} have subtitles already)" : ""));
+        Osd(L.F("main.subtitles.AI subtitles: {} added to the list", "AI subtitles: {0} added to the list", (todo.Count == 1 ? Path.GetFileName(todo[0].FullPath) : todo.Count + " videos")) +
+            (local.Count > todo.Count ? L.F("main.subtitles.({} have subtitles already)", " ({0} have subtitles already)", local.Count - todo.Count) : ""));
     }
 
     /// <summary>Delete the AI subtitles of videos (to the Recycle Bin), after asking.</summary>
@@ -158,8 +158,8 @@ public partial class MainWindow
     {
         if (Whisper.Find() != null) return true;
         System.Windows.MessageBox.Show(this,
-            "The speech recognition engine is not installed.\n\nPut Faster-Whisper-XXL (github.com/Purfview/whisper-standalone-win) in\n" +
-            Path.Combine(OnlineTools.UserDir, "Faster-Whisper-XXL"), "AI subtitles");
+            L.T("main.subtitles.The speech recognition engine is not installed.", "The speech recognition engine is not installed.\n\nPut Faster-Whisper-XXL (github.com/Purfview/whisper-standalone-win) in\n") +
+            Path.Combine(OnlineTools.UserDir, "Faster-Whisper-XXL"), L.T("main.subtitles.AI subtitles", "AI subtitles"));
         return false;
     }
 
@@ -195,7 +195,7 @@ public partial class MainWindow
             {
                 var done = SubtitleQueue.Read().Items.FirstOrDefault(i => string.Equals(i.Video, _subWas, StringComparison.OrdinalIgnoreCase));
                 if (done != null && done.State != "working")
-                    Osd($"AI subtitles {(done.State == "done" ? "done" : done.State == "stopped" ? "stopped" : "not finished")}: {Path.GetFileName(_subWas)} ({done.Message})");
+                    Osd(L.F("main.subtitles.AI subtitles {}: {} ({})", "AI subtitles {0}: {1} ({2})", (done.State == "done" ? "done" : done.State == "stopped" ? "stopped" : "not finished"), Path.GetFileName(_subWas), done.Message));
                 if (now == "") _subFinished = true;
             }
             _subWas = now;
@@ -214,12 +214,12 @@ public partial class MainWindow
         int waiting = queue.Items.Count(i => i.State == "waiting");
         if (working == null && waiting == 0)
         {
-            SetActivity("subs", _subFinished ? "AI subtitles: finished" : null, "Open the AI subtitle helper", ShowSubtitleHelper);
+            SetActivity("subs", _subFinished ? L.T("main.subtitles.AI subtitles: finished", "AI subtitles: finished") : null, L.T("main.subtitles.Open the AI subtitle helper", "Open the AI subtitle helper"), ShowSubtitleHelper);
             return;
         }
         var text = queue.Paused ? "paused" : working == null ? "starting" : SubtitleQueue.Status()?.Text.Split(" · ")[0] ?? "starting";
-        SetActivity("subs", "AI subtitles: " + text + (waiting > 0 ? $"  +{waiting}" : ""),
-            (working == null ? "" : Path.GetFileName(working.Video) + "\n") + (waiting > 0 ? waiting + " waiting\n" : "") + "Open the AI subtitle helper",
+        SetActivity("subs", L.T("main.subtitles.AI subtitles:", "AI subtitles: ") + text + (waiting > 0 ? $"  +{waiting}" : ""),
+            (working == null ? "" : Path.GetFileName(working.Video) + "\n") + (waiting > 0 ? waiting + " waiting\n" : "") + L.T("main.subtitles.Open the AI subtitle helper", "Open the AI subtitle helper"),
             ShowSubtitleHelper);
     }
 

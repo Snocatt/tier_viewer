@@ -16,10 +16,10 @@ public sealed class TagManagerWindow : Window
     readonly ListBox _list = new() { SelectionMode = SelectionMode.Extended, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     readonly TextBox _filter = new() { Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(0, 0, 0, 8) };
     readonly TextBox _newName = new() { Width = 180, Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _rename = new() { Content = "Rename / merge", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
-    readonly Button _delete = new() { Content = "Delete", Padding = new Thickness(10, 3, 10, 3) };
+    readonly Button _rename = new() { Content = L.T("tagmanager.Rename / merge", "Rename / merge"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 3, 10, 3) };
+    readonly Button _delete = new() { Content = L.T("tagmanager.Delete", "Delete"), Padding = new Thickness(10, 3, 10, 3) };
     readonly ComboBox _category = new() { IsEditable = true, Width = 180, Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _setCategory = new() { Content = "Set category", Padding = new Thickness(10, 3, 10, 3) };
+    readonly Button _setCategory = new() { Content = L.T("tagmanager.Set category", "Set category"), Padding = new Thickness(10, 3, 10, 3) };
     readonly StackPanel _colors = new() { Orientation = Orientation.Horizontal };
     readonly StackPanel _suggestions = new();
     readonly TextBlock _selLabel = new() { Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
@@ -30,7 +30,7 @@ public sealed class TagManagerWindow : Window
     public TagManagerWindow(Library library)
     {
         _library = library;
-        Title = "Tags";
+        Title = L.T("tagmanager.Tags", "Tags");
         Width = 600;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -41,7 +41,7 @@ public sealed class TagManagerWindow : Window
         _note.Foreground = _muted;
 
         var top = new StackPanel { Margin = new Thickness(14, 12, 14, 0) };
-        top.Children.Add(new TextBlock { Text = "Search tags or categories", Foreground = _muted, Margin = new Thickness(0, 0, 0, 4) });
+        top.Children.Add(new TextBlock { Text = L.T("tagmanager.Search tags or categories", "Search tags or categories"), Foreground = _muted, Margin = new Thickness(0, 0, 0, 4) });
         top.Children.Add(_filter);
 
         var actions = new StackPanel { Margin = new Thickness(14, 8, 14, 0) };
@@ -50,21 +50,21 @@ public sealed class TagManagerWindow : Window
         actions.Children.Add(_keep);
         actions.Children.Add(Line(_newName, _rename, _delete));
         actions.Children.Add(Line(_category, _setCategory));
-        actions.Children.Add(Line(new TextBlock { Text = "Colour", Foreground = _muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }, _colors));
+        actions.Children.Add(Line(new TextBlock { Text = L.T("tagmanager.Colour", "Colour"), Foreground = _muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }, _colors));
         actions.Children.Add(_note);
-        var wizard = new Button { Content = "Clean-up wizard…", Padding = new Thickness(10, 1, 10, 1), ToolTip = "Groups of similar tags to merge in one go" };
+        var wizard = new Button { Content = L.T("tagmanager.Clean-up wizard…", "Clean-up wizard…"), Padding = new Thickness(10, 1, 10, 1), ToolTip = L.T("tagmanager.Groups of similar tags to merge in one go", "Groups of similar tags to merge in one go") };
         wizard.Click += (_, _) => { new TagCleanupWindow(_library) { Owner = this }.ShowDialog(); Fill(); };
-        var ai = new Button { Content = "Sort with AI…", Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(0, 0, 6, 0), ToolTip = "Let AI suggest categories for tags without one" };
+        var ai = new Button { Content = L.T("tagmanager.Sort with AI…", "Sort with AI…"), Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(0, 0, 6, 0), ToolTip = L.T("tagmanager.Let AI suggest categories for tags without one", "Let AI suggest categories for tags without one") };
         ai.Click += (_, _) => { new TagAiWindow(_library) { Owner = this }.ShowDialog(); Fill(); };
         DockPanel.SetDock(ai, Dock.Right);
         DockPanel.SetDock(wizard, Dock.Right);
         actions.Children.Add(new DockPanel
         {
             Margin = new Thickness(0, 12, 0, 4), LastChildFill = true,
-            Children = { wizard, ai, new TextBlock { Text = "Look-alike tags", Foreground = _muted, VerticalAlignment = VerticalAlignment.Bottom } },
+            Children = { wizard, ai, new TextBlock { Text = L.T("tagmanager.Look-alike tags", "Look-alike tags"), Foreground = _muted, VerticalAlignment = VerticalAlignment.Bottom } },
         });
         actions.Children.Add(new ScrollViewer { Content = _suggestions, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 10, 14, 14) };
+        var close = new Button { Content = L.T("tagmanager.Close", "Close"), IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 10, 14, 14) };
 
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
@@ -123,14 +123,14 @@ public sealed class TagManagerWindow : Window
             if (groups.Count > 1 || group.Key != "")
                 _list.Items.Add(new ListBoxItem
                 {
-                    Content = new TextBlock { Text = group.Key == "" ? "No category" : group.Key, FontWeight = FontWeights.SemiBold, Foreground = _muted },
+                    Content = new TextBlock { Text = group.Key == "" ? L.T("tagmanager.No category", "No category") : group.Key, FontWeight = FontWeights.SemiBold, Foreground = _muted },
                     IsEnabled = false, Margin = new Thickness(0, 6, 0, 0),
                 });
             foreach (var (tag, count) in group)
             {
                 var line = new DockPanel();
                 int all = global.GetValueOrDefault(TagDb.AsciiLower(tag));
-                var n = new TextBlock { Text = (count == 1 ? "1 file" : $"{count} files") + (all != count ? $"  ·  {all} in all libraries" : ""), Foreground = _muted };
+                var n = new TextBlock { Text = (count == 1 ? L.T("tagmanager.1 file", "1 file") : L.F("tagmanager.{} files", "{0} files", count)) + (all != count ? L.F("tagmanager.· {} in all libraries", "  ·  {0} in all libraries", all) : ""), Foreground = _muted };
                 DockPanel.SetDock(n, Dock.Right);
                 line.Children.Add(n);
                 if (TagStyle.ColorOf(tag) is { } color)
@@ -156,9 +156,9 @@ public sealed class TagManagerWindow : Window
         var tag = tags.FirstOrDefault();
         bool any = tag != null, many = tags.Count > 1;
         _newName.IsEnabled = _rename.IsEnabled = _delete.IsEnabled = _category.IsEnabled = _setCategory.IsEnabled = any;
-        _selLabel.Text = many ? $"{tags.Count} tags selected: merge them into one name (click a name to keep it, or type a new one)" : "Selected tag";
-        _rename.Content = many ? $"Merge {tags.Count} tags" : "Rename / merge";
-        _delete.Content = many ? $"Delete {tags.Count}" : "Delete";
+        _selLabel.Text = many ? L.F("tagmanager.{} tags selected: merge them into one name (clic", "{0} tags selected: merge them into one name (click a name to keep it, or type a new one)", tags.Count) : L.T("tagmanager.Selected tag", "Selected tag");
+        _rename.Content = many ? L.F("tagmanager.Merge {} tags", "Merge {0} tags", tags.Count) : L.T("tagmanager.Rename / merge", "Rename / merge");
+        _delete.Content = many ? L.F("tagmanager.Delete {}", "Delete {0}", tags.Count) : L.T("tagmanager.Delete", "Delete");
         // Several: offer the most used one (in all libraries) as the name to keep.
         var global = many ? _library.GlobalTagCounts() : null;
         _newName.Text = !many ? tag ?? "" : tags.OrderByDescending(t => global!.GetValueOrDefault(TagDb.AsciiLower(t))).First();
@@ -167,7 +167,7 @@ public sealed class TagManagerWindow : Window
         if (many)
             foreach (var t in tags)
             {
-                var b = new Button { Content = $"#{t} ({global!.GetValueOrDefault(TagDb.AsciiLower(t))})", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Keep this name" };
+                var b = new Button { Content = $"#{t} ({global!.GetValueOrDefault(TagDb.AsciiLower(t))})", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(0, 0, 6, 4), ToolTip = L.T("tagmanager.Keep this name", "Keep this name") };
                 b.Click += (_, _) => { _newName.Text = t; _newName.Focus(); _newName.CaretIndex = t.Length; };
                 _keep.Children.Add(b);
             }
@@ -190,24 +190,24 @@ public sealed class TagManagerWindow : Window
                 b.MouseLeftButtonUp += (_, _) => { foreach (var t in tags) TagStyle.SetColor(t, hex); Fill(); };
                 _colors.Children.Add(b);
             }
-            Swatch(null, "No colour");
+            Swatch(null, L.T("tagmanager.No colour", "No colour"));
             foreach (var (name, hex) in TagStyle.Palette) Swatch(hex, name);
         }
         UpdateNote();
     }
 
-    const string Everywhere = "Renames, merges and deletes apply in every library (others when they are next opened); undo with u covers this library.";
+    static readonly string Everywhere = L.T("tagmanager.Renames, merges and deletes apply in every libra", "Renames, merges and deletes apply in every library (others when they are next opened); undo with u covers this library.");
 
     void UpdateNote()
     {
         var tags = SelectedTags;
         var name = _newName.Text.Trim().TrimStart('#');
-        if (tags.Count == 0) { _note.Text = "Pick a tag (Ctrl/Shift+click or Shift+arrows for several). " + Everywhere; return; }
+        if (tags.Count == 0) { _note.Text = L.T("tagmanager.Pick a tag (Ctrl/Shift+click or Shift+arrows for", "Pick a tag (Ctrl/Shift+click or Shift+arrows for several). ") + Everywhere; return; }
         if (tags.Count > 1) { _note.Text = name == "" ? Everywhere : $"#{string.Join(", #", tags)} → #{name}. " + Everywhere; return; }
         var tag = tags[0];
         bool merge = name != "" && !string.Equals(name, tag, StringComparison.OrdinalIgnoreCase)
                      && _library.TagCounts().Any(c => string.Equals(c.Tag, name, StringComparison.OrdinalIgnoreCase));
-        _note.Text = merge ? $"#{name} already exists: #{tag} will be merged into it. " + Everywhere : Everywhere;
+        _note.Text = merge ? L.F("tagmanager.#{} already exists: #{} will be merged into it.", "#{0} already exists: #{1} will be merged into it. ", name, tag) + Everywhere : Everywhere;
     }
 
     void Rename()
@@ -238,9 +238,9 @@ public sealed class TagManagerWindow : Window
         var global = _library.GlobalTagCounts();
         int n = tags.Sum(_library.TagCount);
         int all = tags.Sum(t => global.GetValueOrDefault(TagDb.AsciiLower(t)));
-        var what = tags.Count == 1 ? "#" + tags[0] : $"{tags.Count} tags";
-        var where = all > n ? $"{n} files here and {all - n} in other libraries" : $"{n} files";
-        if (all > 0 && MessageBox.Show(this, $"Delete {what} from {where}? (Undo with u covers this library only.)", Title,
+        var what = tags.Count == 1 ? "#" + tags[0] : L.F("tagmanager.{} tags", "{0} tags", tags.Count);
+        var where = all > n ? L.F("tagmanager.{} files here and {} in other libraries", "{0} files here and {1} in other libraries", n, all - n) : L.F("tagmanager.{} files", "{0} files", n);
+        if (all > 0 && MessageBox.Show(this, L.F("tagmanager.Delete {} from {}? (Undo with u covers this libr", "Delete {0} from {1}? (Undo with u covers this library only.)", what, where), Title,
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _library.ReplaceTags(tags, null);
         Fill();
@@ -267,10 +267,10 @@ public sealed class TagManagerWindow : Window
                 if (keep.Tag == drop.Tag || keep.Count < drop.Count || (keep.Count == drop.Count && string.CompareOrdinal(keep.Tag, drop.Tag) > 0)) continue;
                 if (!TagClusters.Similar(keep.Tag, drop.Tag) || TagClusters.IsIgnored(keep.Tag, drop.Tag) || !seen.Add(drop.Tag)) continue;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-                var go = new Button { Content = "Merge", Padding = new Thickness(10, 1, 10, 1) };
+                var go = new Button { Content = L.T("tagmanager.Merge", "Merge"), Padding = new Thickness(10, 1, 10, 1) };
                 string from = drop.Tag, to = keep.Tag;
                 go.Click += (_, _) => Merge(from, to);
-                var skip = new Button { Content = "Not the same", Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Don't suggest this pair again" };
+                var skip = new Button { Content = L.T("tagmanager.Not the same", "Not the same"), Padding = new Thickness(10, 1, 10, 1), Margin = new Thickness(6, 0, 0, 0), ToolTip = L.T("tagmanager.Don't suggest this pair again", "Don't suggest this pair again") };
                 skip.Click += (_, _) => { Settings.Current.IgnoredMerges.Add(TagClusters.PairKey(from, to)); Settings.Current.Save(); FillSuggestions(); };
                 DockPanel.SetDock(skip, Dock.Right);
                 DockPanel.SetDock(go, Dock.Right);
@@ -282,7 +282,7 @@ public sealed class TagManagerWindow : Window
         if (_suggestions.Children.Count == 0)
             _suggestions.Children.Add(new TextBlock
             {
-                Text = "None found. (Folder names can become tags: Tiers › Folder names to tags, I.)", Foreground = _muted, TextWrapping = TextWrapping.Wrap,
+                Text = L.T("tagmanager.None found. (Folder names can become tags: Tiers", "None found. (Folder names can become tags: Tiers › Folder names to tags, I.)"), Foreground = _muted, TextWrapping = TextWrapping.Wrap,
             });
     }
 

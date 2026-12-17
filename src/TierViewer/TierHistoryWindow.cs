@@ -9,7 +9,7 @@ public sealed class TierHistoryWindow : Window
 {
     public TierHistoryWindow(MediaItem item)
     {
-        Title = "Tier history · " + item.Name;
+        Title = L.T("tierhistory.Tier history ·", "Tier history · ") + item.Name;
         Width = 520;
         Height = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -26,7 +26,7 @@ public sealed class TierHistoryWindow : Window
             chain.Children.Add(Badge(item.Stars is { } s ? Config.ByStars(s)?.Folder : null));
             list.Children.Add(new TextBlock
             {
-                Text = "No tier changes recorded yet. Changes are recorded from now on, whatever changes them (rating keys, arena, undo, moving the file into another tier folder).",
+                Text = L.T("tierhistory.No tier changes recorded yet. Changes are record", "No tier changes recorded yet. Changes are recorded from now on, whatever changes them (rating keys, arena, undo, moving the file into another tier folder)."),
                 TextWrapping = TextWrapping.Wrap, Foreground = muted,
             });
         }
@@ -41,7 +41,7 @@ public sealed class TierHistoryWindow : Window
             var last = changes[^1];
             list.Children.Add(new TextBlock
             {
-                Text = $"{Label(last.To)} since {last.At.ToLocalTime():yyyy-MM-dd} ({Days(last.At)})",
+                Text = L.F("tierhistory.{} since {} ({})", "{0} since {1:yyyy-MM-dd} ({2})", Label(last.To), last.At.ToLocalTime(), Days(last.At)),
                 FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
             });
             foreach (var c in Enumerable.Reverse(changes))
@@ -52,7 +52,7 @@ public sealed class TierHistoryWindow : Window
                 });
         }
 
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 8, 14, 14) };
+        var close = new Button { Content = L.T("tierhistory.Close", "Close"), IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 8, 14, 14) };
         var root = new DockPanel();
         DockPanel.SetDock(chain, Dock.Top);
         DockPanel.SetDock(close, Dock.Bottom);
@@ -65,20 +65,20 @@ public sealed class TierHistoryWindow : Window
     static string Days(DateTime at)
     {
         int d = (int)(DateTime.UtcNow - at).TotalDays;
-        return d == 0 ? "today" : d == 1 ? "1 day" : $"{d} days";
+        return d == 0 ? "today" : d == 1 ? L.T("tierhistory.1 day", "1 day") : L.F("tierhistory.{} days", "{0} days", d);
     }
 
-    static string Label(string? folder) => folder == null ? "Unrated" : Config.Tiers.FirstOrDefault(t => t.Folder == folder)?.Label ?? folder;
+    static string Label(string? folder) => folder == null ? L.T("tierhistory.Unrated", "Unrated") : Config.Tiers.FirstOrDefault(t => t.Folder == folder)?.Label ?? folder;
 
     static string SourceText(string src) => src switch
     {
         "manual" => "rated",
-        "arena" => "arena result",
-        "undo" => "undo / redo",
-        "cleanup" => "clean-up filter",
+        "arena" => L.T("tierhistory.arena result", "arena result"),
+        "undo" => L.T("tierhistory.undo / redo", "undo / redo"),
+        "cleanup" => L.T("tierhistory.clean-up filter", "clean-up filter"),
         "duplicates" => "duplicates",
-        "tier deleted" => "tier deleted",
-        "outside" => "moved outside the app",
+        "tier deleted" => L.T("tierhistory.tier deleted", "tier deleted"),
+        "outside" => L.T("tierhistory.moved outside the app", "moved outside the app"),
         _ => src,
     };
 

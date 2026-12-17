@@ -27,15 +27,15 @@ public partial class MainWindow
     {
         if (on && _library?.IsStreaming != true) UseLibrary(Streaming, "Streaming", play: false);
         else if (!on && _library?.IsStreaming == true && _local != null) UseLibrary(_local, _local.Root, play: false);
-        else if (!on && _local == null) Osd("No folder library open yet (File › Open folder)");
+        else if (!on && _local == null) Osd(L.T("main.online.No folder library open yet (File › Open folder)", "No folder library open yet (File › Open folder)"));
         Playlist.ShowStreaming(_library?.IsStreaming == true);
     }
 
     /// <summary>Ctrl+L: ask for an address (the clipboard's, if it holds one).</summary>
     void AskAddress()
     {
-        var text = Dialogs.AskText(this, "Open address",
-            "A YouTube or Dailymotion address: one video, a playlist or a channel. It is added to the open library (or to Online videos).",
+        var text = Dialogs.AskText(this, L.T("main.online.Open address", "Open address"),
+            L.T("main.online.A YouTube or Dailymotion address: one video, a p", "A YouTube or Dailymotion address: one video, a playlist or a channel. It is added to the open library (or to Online videos)."),
             ClipboardAddress() ?? "");
         if (!string.IsNullOrWhiteSpace(text)) OpenAddress(text);
     }
@@ -44,7 +44,7 @@ public partial class MainWindow
     void PasteAddress()
     {
         if (ClipboardAddress() is { } url) OpenAddress(url);
-        else Osd("The clipboard has no web address");
+        else Osd(L.T("main.online.The clipboard has no web address", "The clipboard has no web address"));
     }
 
     /// <summary>A playlist, channel or other page that holds several videos (not a single video).</summary>
@@ -66,10 +66,10 @@ public partial class MainWindow
         var lib = Streaming;
         List<VideoInfo> videos;
         string title;
-        Osd("Looking for videos on the page…");
+        Osd(L.T("main.online.Looking for videos on the page…", "Looking for videos on the page…"));
         try { (title, videos) = await YtDlp.Page(url, CancellationToken.None); }
-        catch (Exception ex) { Osd("No video found on that page: " + ex.Message); return; }
-        if (videos.Count == 0) { Osd("No video found on that page"); return; }
+        catch (Exception ex) { Osd(L.T("main.online.No video found on that page:", "No video found on that page: ") + ex.Message); return; }
+        if (videos.Count == 0) { Osd(L.T("main.online.No video found on that page", "No video found on that page")); return; }
         if (videos.Count == 1)
         {
             var item = lib.AddOnline(videos, explicitly: true)[0];
@@ -87,7 +87,7 @@ public partial class MainWindow
         foreach (var v in picked) lib.Db.Removed.Remove(v.Ref.Key);
         lib.Db.StoreRemoved();
         int added = lib.SyncList(list, videos, listed: true);
-        Osd($"{list.Title}: {list.Keys.Count} videos, {added} new");
+        Osd(L.F("main.online.{}: {} videos, {} new", "{0}: {1} videos, {2} new", list.Title, list.Keys.Count, added));
         if (_library == null) UseLibrary(lib, "Streaming", play: false);
         if (_current == null && _library == lib && list.Keys.Count > 0 && lib.Items.FirstOrDefault(i => i.Key == list.Keys[0]) is { } first) Play(first);
         _center?.Refresh(list.Id);
@@ -120,7 +120,7 @@ public partial class MainWindow
                 if (_current == item) { Title = PlayingTitle(item); UpdateInfo(); }
                 Playlist.Rebuild();
             }
-            catch (Exception ex) { Osd("Could not read the video's details: " + ex.Message); }
+            catch (Exception ex) { Osd(L.T("main.online.Could not read the video's details:", "Could not read the video's details: ") + ex.Message); }
             return;
         }
 
@@ -144,21 +144,21 @@ public partial class MainWindow
     {
         if (YtDlp.Missing is { } missing && !await OnlineTools.Offer(this)) return missing;
         var account = list.Account != "" ? StreamingAccount.Find(list.Account) : null;
-        if (list.Account != "" && account == null) return $"The account \"{list.Account}\" is gone (Streaming › Accounts)";
+        if (list.Account != "" && account == null) return L.F("main.online.The account '{}' is gone (Streaming › Accounts)", "The account \"{0}\" is gone (Streaming › Accounts)", list.Account);
         if (account != null && !await YouTubeSignIn.Refresh(account)) return SignedOut(account);
         while (Interlocked.Exchange(ref _addressBusy, 1) == 1) await Task.Delay(300);
         try
         {
-            StatusText.Text = "Reading " + (list.Title != "" ? list.Title : list.Url);
+            StatusText.Text = L.T("main.online.Reading", "Reading ") + (list.Title != "" ? list.Title : list.Url);
             var (title, videos) = await YtDlp.Playlist(list.Url, CancellationToken.None, account);
             if (list.Title == "") list.Title = title;
-            if (videos.Count == 0) return $"{list.Title}: no videos found";
+            if (videos.Count == 0) return L.F("main.online.{}: no videos found", "{0}: no videos found", list.Title);
             var lib = Streaming;
             int added = lib.SyncList(list, videos, listed, restore);
             int skipped = videos.Count - list.Keys.Count;
-            return $"{list.Title}: {list.Keys.Count} videos, {added} new" + (skipped > 0 ? $", {skipped} removed before left out (Sync brings them back)" : "");
+            return L.F("main.online.{}: {} videos, {} new", "{0}: {1} videos, {2} new", list.Title, list.Keys.Count, added) + (skipped > 0 ? L.F("main.online., {} removed before left out (Sync brings them b", ", {0} removed before left out (Sync brings them back)", skipped) : "");
         }
-        catch (Exception ex) { return $"Could not read {(list.Title != "" ? list.Title : "that address")}: {ex.Message}"; }
+        catch (Exception ex) { return L.F("main.online.Could not read {}: {}", "Could not read {0}: {1}", (list.Title != "" ? list.Title : "that address"), ex.Message); }
         finally
         {
             _addressBusy = 0;
@@ -169,11 +169,11 @@ public partial class MainWindow
     /// <summary>Rename an account (asks for the name). True when renamed.</summary>
     public bool RenameAccount(Window owner, StreamingAccount a)
     {
-        var name = Dialogs.AskText(owner, "Rename account", a.Email != "" && !Modes.Private ? $"A name for {a.Email}:" : "A name for this account:", a.Name)?.Trim();
+        var name = Dialogs.AskText(owner, L.T("main.online.Rename account", "Rename account"), a.Email != "" && !Modes.Private ? L.F("main.online.A name for {}:", "A name for {0}:", a.Email) : L.T("main.online.A name for this account:", "A name for this account:"), a.Name)?.Trim();
         if (string.IsNullOrEmpty(name) || name == a.Name) return false;
         if (Settings.Current.StreamingAccounts.Any(x => x != a && x.Name == name))
         {
-            MessageBox.Show(owner, $"There is already an account called \"{name}\".", AppInfo.Name);
+            MessageBox.Show(owner, L.F("main.online.There is already an account called '{}'.", "There is already an account called \"{0}\".", name), AppInfo.Name);
             return false;
         }
         var old = a.Name;
@@ -185,7 +185,7 @@ public partial class MainWindow
     }
 
     static string SignedOut(StreamingAccount a) =>
-        $"{a.Shown} is no longer signed in: click the account button at the top left of the Streaming Center › Sign in again";
+        L.F("main.online.{} is no longer signed in: click the account but", "{0} is no longer signed in: click the account button at the top left of the Streaming Center › Sign in again", a.Shown);
 
     /// <summary>An account's playlists, as lists (new ones are added, unsynced).</summary>
     public async Task<string> FindPlaylists(StreamingAccount account)
@@ -203,16 +203,16 @@ public partial class MainWindow
                 db.Lists[l.Id] = l;
             }
             Streaming.Flush();
-            return found.Count == 0 ? "No playlists found (is the account signed in?)" : $"{found.Count} playlists";
+            return found.Count == 0 ? L.T("main.online.No playlists found (is the account signed in?)", "No playlists found (is the account signed in?)") : L.F("main.online.{} playlists", "{0} playlists", found.Count);
         }
-        catch (Exception ex) { return "Could not read the playlists: " + ex.Message; }
+        catch (Exception ex) { return L.T("main.online.Could not read the playlists:", "Could not read the playlists: ") + ex.Message; }
     }
 
     /// <summary>"Check for new videos" on a source group: read the list it came from again.</summary>
     async void RefreshSource(MediaItem sample)
     {
         var list = Streaming.Db.Lists.Values.FirstOrDefault(l => l.Keys.Contains(sample.Key));
-        if (list == null) { Osd("This video is not part of a playlist"); return; }
+        if (list == null) { Osd(L.T("main.online.This video is not part of a playlist", "This video is not part of a playlist")); return; }
         Osd(await SyncList(list));
         _center?.Refresh(list.Id);
     }
@@ -243,7 +243,7 @@ public partial class MainWindow
     public void ArenaStreaming(IReadOnlyList<MediaItem> items, string title)
     {
         var lib = Streaming;
-        if (items.Count < 2) { Osd("The arena needs at least 2 videos"); return; }
+        if (items.Count < 2) { Osd(L.T("main.online.The arena needs at least 2 videos", "The arena needs at least 2 videos")); return; }
         // Choose the entrants by the site's numbers (channel, views, likes, upload day, length, hashtags) and the seeding.
         var pick = new ArenaPickWindow(lib, items, title) { Owner = OwnedWindows.OfType<StreamingCenter>().FirstOrDefault(w => w.IsVisible) as Window ?? this };
         if (pick.ShowDialog() != true || pick.Chosen is not { } chosen) return;
@@ -275,12 +275,12 @@ public partial class MainWindow
             {
                 var account = rec.Account != "" ? StreamingAccount.Find(rec.Account) : null;
                 if (account != null) await YouTubeSignIn.Refresh(account);
-                status($"Saving {n}/{items.Count}: {item.Name}…");
-                SetActivity("download", $"Saving {n}/{items.Count}", item.Name);
+                status(L.F("main.online.Saving {}/{}: {}…", "Saving {0}/{1}: {2}…", n, items.Count, item.Name));
+                SetActivity("download", L.F("main.online.Saving {}/{}", "Saving {0}/{1}", n, items.Count), item.Name);
                 last = await Downloads.Save(item.Video!, pct => Dispatcher.BeginInvoke(() =>
                 {
-                    status($"Saving {n}/{items.Count}: {item.Name}  {pct}");
-                    SetActivity("download", $"Saving {n}/{items.Count} · {pct}", item.Name);
+                    status(L.F("main.online.Saving {}/{}: {} {}", "Saving {0}/{1}: {2}  {3}", n, items.Count, item.Name, pct));
+                    SetActivity("download", L.F("main.online.Saving {}/{} · {}", "Saving {0}/{1} · {2}", n, items.Count, pct), item.Name);
                 }), CancellationToken.None, account);
                 saved++;
             }
@@ -289,9 +289,9 @@ public partial class MainWindow
         SetActivity("download", null);
         _askedAnySite = false;
         var parts = new List<string>();
-        if (saved > 0) parts.Add($"Saved {saved} to {Downloads.Folder}. Opened as a library, the files keep their tiers and tags.");
-        if (refused > 0) parts.Add($"{refused} not saved: no free license stated (Preferences › Streaming can allow every site).");
-        if (error != null) parts.Add("Failed: " + error);
+        if (saved > 0) parts.Add(L.F("main.online.Saved {} to {}. Opened as a library, the files k", "Saved {0} to {1}. Opened as a library, the files keep their tiers and tags.", saved, Downloads.Folder));
+        if (refused > 0) parts.Add(L.F("main.online.{} not saved: no free license stated (Preference", "{0} not saved: no free license stated (Preferences › Streaming can allow every site).", refused));
+        if (error != null) parts.Add(L.T("main.online.Failed:", "Failed: ") + error);
         return string.Join(" ", parts);
     }
 
@@ -301,7 +301,7 @@ public partial class MainWindow
         int n = items.Count(i => i.IsOnline);
         if (n < 2) return true;
         return MessageBox.Show(_center is { IsActive: true } c ? c : this,
-            $"Take {n} videos out of the Streaming Center?\nSyncing the list brings them back. u undoes.",
+            L.F("main.online.Take {} videos out of the Streaming Center? Sync", "Take {0} videos out of the Streaming Center?\nSyncing the list brings them back. u undoes.", n),
             AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
     }
 
@@ -314,10 +314,8 @@ public partial class MainWindow
         if (_askedAnySite) return false;
         _askedAnySite = true;
         var ok = MessageBox.Show(_center is { IsVisible: true } c ? c : this,
-            "This video's site doesn't state a free license, so Tier Player doesn't download it by itself.\n\n" +
-            "Download videos from any site from now on? Check that you may save them (the site's terms and the " +
-            "owner's rights); that is your call. You can turn this off in Preferences › Streaming.",
-            "Download", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            L.T("main.online.This video's site doesn't state a free license,", "This video's site doesn't state a free license, so Tier Player doesn't download it by itself.\n\nDownload videos from any site from now on? Check that you may save them (the site's terms and the owner's rights); that is your call. You can turn this off in Preferences › Streaming."),
+            L.T("main.online.Download", "Download"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         if (ok) { Settings.Current.DownloadAnySite = true; Settings.Current.Save(); }
         return ok;
     }
@@ -328,6 +326,6 @@ public partial class MainWindow
     {
         if (!ConfirmOnlineRemove(items)) return;
         if (_current != null && items.Contains(_current)) { try { _mpv?.Command("stop"); } catch { } _current = null; Streaming.Playing = null; }
-        Streaming.Batch("Remove from Streaming", () => { foreach (var i in items) Streaming.Remove(i); });
+        Streaming.Batch(L.T("main.online.Remove from Streaming", "Remove from Streaming"), () => { foreach (var i in items) Streaming.Remove(i); });
     }
 }

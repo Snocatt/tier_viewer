@@ -30,14 +30,14 @@ public sealed class TagAiWindow : Window
 
     readonly Library _library;
     readonly Dictionary<string, int> _counts;
-    readonly CheckBox _recheck = new() { Content = "Also re-check tags that already have a category" };
+    readonly CheckBox _recheck = new() { Content = L.T("tagai.Also re-check tags that already have a category", "Also re-check tags that already have a category") };
     readonly TextBox _categories = new();
     readonly TextBlock _info = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     readonly StackPanel _rows = new();
-    readonly Button _start = new() { Content = "Ask AI", MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _apply = new() { Content = "Apply ticked", MinWidth = 110, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-    readonly Button _undo = new() { Content = "Undo", MinWidth = 80, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _start = new() { Content = L.T("tagai.Ask AI", "Ask AI"), MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _apply = new() { Content = L.T("tagai.Apply ticked", "Apply ticked"), MinWidth = 110, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _undo = new() { Content = L.T("tagai.Undo", "Undo"), MinWidth = 80, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
     readonly List<Row> _results = new();
     CancellationTokenSource? _cts;
     /// <summary>Categories before the last Apply (lowercase tag → category or null), for Undo.</summary>
@@ -55,7 +55,7 @@ public sealed class TagAiWindow : Window
     {
         _library = library;
         _counts = library.TagCounts().ToDictionary(c => c.Tag, c => c.Count, StringComparer.OrdinalIgnoreCase);
-        Title = "Sort tags into categories with AI";
+        Title = L.T("tagai.Sort tags into categories with AI", "Sort tags into categories with AI");
         Width = 620;
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -73,7 +73,7 @@ public sealed class TagAiWindow : Window
 
         var top = new StackPanel { Margin = new Thickness(14, 12, 14, 0) };
         top.Children.Add(_info);
-        top.Children.Add(new TextBlock { Text = "Categories to choose from (comma-separated)", Foreground = muted, Margin = new Thickness(0, 0, 0, 4) });
+        top.Children.Add(new TextBlock { Text = L.T("tagai.Categories to choose from (comma-separated)", "Categories to choose from (comma-separated)"), Foreground = muted, Margin = new Thickness(0, 0, 0, 4) });
         top.Children.Add(_categories);
         _recheck.Margin = new Thickness(0, 8, 0, 8);
         top.Children.Add(_recheck);
@@ -83,7 +83,7 @@ public sealed class TagAiWindow : Window
         var list = new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(14, 8, 14, 0) };
         _status.Foreground = muted;
 
-        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var close = new Button { Content = L.T("tagai.Close", "Close"), IsCancel = true, MinWidth = 90 };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 10, 14, 14), Children = { _apply, _undo, close } };
 
         var root = new DockPanel();
@@ -111,8 +111,8 @@ public sealed class TagAiWindow : Window
         var provider = Ai.ProviderFor("tags");
         var n = Candidates().Count;
         _info.Text = provider == Ai.None
-            ? "AI is off. Pick a provider in Preferences › AI first."
-            : $"{n} tag{(n == 1 ? "" : "s")} to sort. AI: {Ai.Info(provider).Name}, {Ai.Model(provider)}. {Ai.Info(provider).Badge}.";
+            ? L.T("tagai.AI is off. Pick a provider in Preferences › AI f", "AI is off. Pick a provider in Preferences › AI first.")
+            : L.F("tagai.{} tag{} to sort. AI: {}, {}. {}.", "{0} tag{1} to sort. AI: {2}, {3}. {4}.", n, (n == 1 ? "" : "s"), Ai.Info(provider).Name, Ai.Model(provider), Ai.Info(provider).Badge);
         _start.IsEnabled = provider != Ai.None && n > 0;
     }
 
@@ -123,13 +123,13 @@ public sealed class TagAiWindow : Window
     {
         var client = Ai.For("tags");
         var cats = CategoryList();
-        if (client == null || cats.Count == 0) { _status.Text = cats.Count == 0 ? "Give at least one category." : "AI is off."; return; }
+        if (client == null || cats.Count == 0) { _status.Text = cats.Count == 0 ? L.T("tagai.Give at least one category.", "Give at least one category.") : L.T("tagai.AI is off.", "AI is off."); return; }
         var tags = Candidates();
         _rows.Children.Clear();
         _results.Clear();
         _apply.IsEnabled = false;
         _cts = new CancellationTokenSource();
-        _start.Content = "Stop";
+        _start.Content = L.T("tagai.Stop", "Stop");
         _categories.IsEnabled = _recheck.IsEnabled = false;
         int blocked = 0, failed = 0, unsure = 0;
         string? lastError = null;
@@ -140,7 +140,7 @@ public sealed class TagAiWindow : Window
             for (int i = 0; i < tags.Count; i += BatchSize)
             {
                 var batch = tags.Skip(i).Take(BatchSize).ToList();
-                _status.Text = $"Asking {client.Model}… {i} of {tags.Count} done" + (i == 0 ? " (a local model can take a minute to load)" : "");
+                _status.Text = L.F("tagai.Asking {}… {} of {} done", "Asking {0}… {1} of {2} done", client.Model, i, tags.Count) + (i == 0 ? L.T("tagai.(a local model can take a minute to load)", " (a local model can take a minute to load)") : "");
                 AiReply reply;
                 try { reply = await client.ChatAsync(system, UserPrompt(batch), schema, _cts.Token); }
                 catch (OperationCanceledException) { break; }
@@ -155,7 +155,7 @@ public sealed class TagAiWindow : Window
                 {
                     // Prose instead of JSON is almost always a refusal.
                     if (Ai.LooksBlocked(reply.Text) || reply.Text!.TrimStart().StartsWith("I ", StringComparison.Ordinal)) blocked += batch.Count;
-                    else { failed += batch.Count; lastError = "The answer was not in the expected form."; }
+                    else { failed += batch.Count; lastError = L.T("tagai.The answer was not in the expected form.", "The answer was not in the expected form."); }
                     continue;
                 }
                 foreach (var tag in batch)
@@ -170,14 +170,14 @@ public sealed class TagAiWindow : Window
         {
             _cts.Dispose();
             _cts = null;
-            _start.Content = "Ask AI";
+            _start.Content = L.T("tagai.Ask AI", "Ask AI");
             _categories.IsEnabled = _recheck.IsEnabled = true;
         }
-        var parts = new List<string> { $"{_results.Count} suggestion{(_results.Count == 1 ? "" : "s")}" };
-        if (unsure > 0) parts.Add($"{unsure} left out (AI wasn't sure)");
-        if (blocked > 0) parts.Add($"{blocked} blocked by the service (kept as they were)");
-        if (failed > 0) parts.Add($"{failed} failed: {lastError}");
-        _status.Text = string.Join(" · ", parts) + (_results.Count > 0 ? ". Untick or change any row, then Apply." : ".");
+        var parts = new List<string> { L.F("tagai.{} suggestion{}", "{0} suggestion{1}", _results.Count, (_results.Count == 1 ? "" : "s")) };
+        if (unsure > 0) parts.Add(L.F("tagai.{} left out (AI wasn't sure)", "{0} left out (AI wasn't sure)", unsure));
+        if (blocked > 0) parts.Add(L.F("tagai.{} blocked by the service (kept as they were)", "{0} blocked by the service (kept as they were)", blocked));
+        if (failed > 0) parts.Add(L.F("tagai.{} failed: {}", "{0} failed: {1}", failed, lastError));
+        _status.Text = string.Join(" · ", parts) + (_results.Count > 0 ? L.T("tagai.. Untick or change any row, then Apply.", ". Untick or change any row, then Apply.") : ".");
         _apply.IsEnabled = _results.Any(r => r.Tick.IsChecked == true);
     }
 
@@ -269,7 +269,7 @@ public sealed class TagAiWindow : Window
         var tick = new CheckBox
         {
             IsChecked = changed, VerticalAlignment = VerticalAlignment.Center, Foreground = Foreground,
-            Content = $"{tag}  ({count})" + (old != null ? $"   was {old}" : ""),
+            Content = $"{tag}  ({count})" + (old != null ? L.F("tagai.was {}", "   was {0}", old) : ""),
         };
         tick.Checked += (_, _) => _apply.IsEnabled = true;
         tick.Unchecked += (_, _) => _apply.IsEnabled = _results.Any(r => r.Tick.IsChecked == true);
@@ -297,7 +297,7 @@ public sealed class TagAiWindow : Window
             n++;
         }
         s.Save();
-        _status.Text = $"Applied to {n} tag{(n == 1 ? "" : "s")}. Undo puts the old categories back.";
+        _status.Text = L.F("tagai.Applied to {} tag{}. Undo puts the old categorie", "Applied to {0} tag{1}. Undo puts the old categories back.", n, (n == 1 ? "" : "s"));
         _apply.IsEnabled = false;
         _undo.IsEnabled = n > 0;
         ShowInfo();
@@ -310,7 +310,7 @@ public sealed class TagAiWindow : Window
         foreach (var (key, cat) in _before)
             if (cat == null) s.TagCategories.Remove(key); else s.TagCategories[key] = cat;
         s.Save();
-        _status.Text = $"Undone: {_before.Count} tag{(_before.Count == 1 ? "" : "s")} back to their old category.";
+        _status.Text = L.F("tagai.Undone: {} tag{} back to their old category.", "Undone: {0} tag{1} back to their old category.", _before.Count, (_before.Count == 1 ? "" : "s"));
         _before = null;
         _undo.IsEnabled = false;
         ShowInfo();

@@ -26,7 +26,7 @@ public partial class MainWindow
         double next = dir > 0 ? Speeds.FirstOrDefault(v => v > now + 0.001, Speeds[^1])
                               : Speeds.LastOrDefault(v => v < now - 0.001, Speeds[0]);
         TrySet("speed", next.ToString(CultureInfo.InvariantCulture));
-        Osd("Speed: " + next.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7");
+        Osd(L.T("main.menu.Speed:", "Speed: ") + next.ToString("0.##", CultureInfo.InvariantCulture) + "\u00D7");
     }
 
     void RememberPosition()
@@ -77,7 +77,7 @@ public partial class MainWindow
         var guide = System.IO.Path.Combine(AppContext.BaseDirectory, name);
         var target = System.IO.File.Exists(guide) ? guide : AboutWindow.RepoUrl;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Exception ex) { Osd("Could not open the guide: " + ex.Message); }
+        catch (Exception ex) { Osd(L.T("main.menu.Could not open the guide:", "Could not open the guide: ") + ex.Message); }
     }
 
     void RemoveTag_Click(object sender, RoutedEventArgs e)
@@ -89,7 +89,7 @@ public partial class MainWindow
 
     void ReorganizeFolders()
     {
-        if (_library == null || _library.IsStreaming) { Osd("Open a folder first"); return; }
+        if (_library == null || _library.IsStreaming) { Osd(L.T("main.menu.Open a folder first", "Open a folder first")); return; }
         new FolderReorganizeWindow(_library, HoldDir) { Owner = this }.ShowDialog();
     }
 

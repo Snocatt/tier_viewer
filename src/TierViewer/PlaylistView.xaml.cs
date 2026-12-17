@@ -97,7 +97,7 @@ public partial class PlaylistView : UserControl
         set
         {
             DetachButton.Content = value ? "\uE944" : "\uE8A7"; // dock / open in new window
-            DetachButton.ToolTip = value ? "Attach the playlist to the main window" : "Show the playlist in its own window";
+            DetachButton.ToolTip = value ? L.T("playlistview.xaml.Attach the playlist to the main window", "Attach the playlist to the main window") : L.T("playlistview.xaml.Show the playlist in its own window", "Show the playlist in its own window");
         }
     }
 
@@ -187,7 +187,7 @@ public partial class PlaylistView : UserControl
             case "folders":
                 foreach (var g in items.GroupBy(_library.RelativeFolder, StringComparer.OrdinalIgnoreCase)
                              .OrderBy(g => MediaItem.NaturalKey(g.Key), StringComparer.Ordinal))
-                    groups.Add(new Group(FolderId(g.Key), g.Key == "" ? "(library folder)" : g.Key, g.ToList()));
+                    groups.Add(new Group(FolderId(g.Key), g.Key == "" ? L.T("playlistview.xaml.(library folder)", "(library folder)") : g.Key, g.ToList()));
                 break;
 
             case "tags":
@@ -252,7 +252,7 @@ public partial class PlaylistView : UserControl
     /// <summary>Group id and label of a tier group (null = unrated), e.g. ("tier:5", "S-Tier").</summary>
     public static string TierGroupId(int? stars) => stars is { } s ? $"tier:{s}" : "tier:?";
     public static string TierGroupLabel(int? stars) =>
-        stars is { } s ? $"{Config.ByStars(s)?.Label}-Tier" : "Unrated";
+        stars is { } s ? L.F("playlistview.xaml.{}-Tier", "{0}-Tier", Config.ByStars(s)?.Label) : L.T("playlistview.xaml.Unrated", "Unrated");
 
     static string TagId(string tag) => "tag:" + TagDb.AsciiLower(tag);
     static string FolderId(string rel) => "dir:" + TagDb.AsciiLower(rel);
@@ -360,7 +360,7 @@ public partial class PlaylistView : UserControl
         UpdateHeaderText();
         HeaderText.ToolTip = Summary(Shown.Where(Matches).ToList(), "") is { Length: > 0 } total
             ? L.F("list.totalsTip", "Shown: {0}", total) : null;
-        HiddenButton.Content = $"Hidden ({Hidden.Count})";
+        HiddenButton.Content = L.F("playlistview.xaml.Hidden ({})", "Hidden ({0})", Hidden.Count);
         HiddenButton.Visibility = Hidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildTierChips();
         MarkSort();
@@ -389,8 +389,8 @@ public partial class PlaylistView : UserControl
             {
                 CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0),
                 BorderBrush = on ? color : (Brush)FindResource("BorderBrush"), Background = Brushes.Transparent, Cursor = Cursors.Hand,
-                ToolTip = on ? $"Playing {label}. Click: play everything. Ctrl+click: remove it."
-                             : $"Click: play only {label}. Ctrl+click: add it to the playing groups.",
+                ToolTip = on ? L.F("playlistview.xaml.Playing {}. Click: play everything. Ctrl+click:", "Playing {0}. Click: play everything. Ctrl+click: remove it.", label)
+                             : L.F("playlistview.xaml.Click: play only {}. Ctrl+click: add it to the p", "Click: play only {0}. Ctrl+click: add it to the playing groups.", label),
                 Child = new Grid { Children = { tint, new Border { Padding = new Thickness(9, 3, 10, 4), Child = text } } },
             };
             chip.MouseEnter += (_, _) => { if (!on) tint.Opacity = 0.1; };
@@ -548,10 +548,10 @@ public partial class PlaylistView : UserControl
     void HiddenButton_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = HiddenButton };
-        menu.Items.Add(MenuItem("Show all", () => { Hidden.Clear(); ScopeChanged(); }));
+        menu.Items.Add(MenuItem(L.T("playlistview.xaml.Show all", "Show all"), () => { Hidden.Clear(); ScopeChanged(); }));
         menu.Items.Add(new Separator());
         foreach (var (id, label) in Hidden.ToList())
-            menu.Items.Add(MenuItem("Show " + label, () => { Hidden.Remove(id); ScopeChanged(); }));
+            menu.Items.Add(MenuItem(L.T("playlistview.xaml.Show", "Show ") + label, () => { Hidden.Remove(id); ScopeChanged(); }));
         menu.IsOpen = true;
     }
 
@@ -738,7 +738,7 @@ public partial class PlaylistView : UserControl
     /// <summary>Show whether the streaming library is the open one (its folders are sources: playlists, channels).</summary>
     public void ShowStreaming(bool on)
     {
-        FoldersTab.Content = on ? "Sources" : "Folders";
+        FoldersTab.Content = on ? L.T("playlistview.xaml.Sources", "Sources") : L.T("playlistview.xaml.Folders", "Folders");
     }
 
     /// <summary>Insight tab chosen or left (the main window fills <see cref="InsightHost"/>).</summary>

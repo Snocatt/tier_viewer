@@ -9,17 +9,17 @@ namespace TierViewer;
 public sealed class RenameWindow : Window
 {
     readonly Library _library;
-    readonly RadioButton _add = new() { Content = "Put the tier in front of file names:  [S] name.mp4", IsChecked = true, Margin = new Thickness(0, 0, 0, 4) };
-    readonly RadioButton _remove = new() { Content = "Take the tier out of file names again", Margin = new Thickness(0, 0, 0, 4) };
+    readonly RadioButton _add = new() { Content = L.T("rename.Put the tier in front of file names: [S] name.mp", "Put the tier in front of file names:  [S] name.mp4"), IsChecked = true, Margin = new Thickness(0, 0, 0, 4) };
+    readonly RadioButton _remove = new() { Content = L.T("rename.Take the tier out of file names again", "Take the tier out of file names again"), Margin = new Thickness(0, 0, 0, 4) };
     readonly ListBox _list = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     readonly TextBlock _count = new() { Margin = new Thickness(0, 8, 0, 4) };
-    readonly Button _ok = new() { Content = "Rename", IsDefault = true, MinWidth = 100, Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _ok = new() { Content = L.T("rename.Rename", "Rename"), IsDefault = true, MinWidth = 100, Margin = new Thickness(0, 0, 8, 0) };
     List<(MediaItem Item, string NewName)> _plan = new();
 
     public RenameWindow(Library library)
     {
         _library = library;
-        Title = "Tier in file names";
+        Title = L.T("rename.Tier in file names", "Tier in file names");
         Width = 760;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -34,12 +34,12 @@ public sealed class RenameWindow : Window
         top.Children.Add(_remove);
         top.Children.Add(new TextBlock
         {
-            Text = "Ratings stay attached. Unrated files keep their names. A changed tier replaces the old prefix. Undo with u.",
+            Text = L.T("rename.Ratings stay attached. Unrated files keep their", "Ratings stay attached. Unrated files keep their names. A changed tier replaces the old prefix. Undo with u."),
             Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
         });
         top.Children.Add(_count);
 
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = L.T("rename.Cancel", "Cancel"), IsCancel = true, MinWidth = 90 };
         _ok.Click += (_, _) =>
         {
             _library.RunRename(_plan, _add.IsChecked == true);
@@ -71,7 +71,7 @@ public sealed class RenameWindow : Window
         _list.Items.Clear();
         foreach (var (item, newName) in _plan)
             _list.Items.Add(new TextBlock { Text = $"{Path.GetFileName(item.FullPath)}   →   {newName}", Margin = new Thickness(2, 2, 2, 2) });
-        _count.Text = _plan.Count == 0 ? "Nothing to rename." : $"{_plan.Count} files will be renamed:";
+        _count.Text = _plan.Count == 0 ? L.T("rename.Nothing to rename.", "Nothing to rename.") : L.F("rename.{} files will be renamed:", "{0} files will be renamed:", _plan.Count);
         _ok.IsEnabled = _plan.Count > 0;
     }
 }

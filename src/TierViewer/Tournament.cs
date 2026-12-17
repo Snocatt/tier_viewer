@@ -58,10 +58,10 @@ public sealed class Tournament
             int left = Rounds - _round;
             return left switch
             {
-                1 => "Final",
-                2 => "Semifinal",
-                3 => "Quarterfinal",
-                _ => $"Round of {1 << left}",
+                1 => L.T("tournament.Final", "Final"),
+                2 => L.T("tournament.Semifinal", "Semifinal"),
+                3 => L.T("tournament.Quarterfinal", "Quarterfinal"),
+                _ => L.F("tournament.Round of {}", "Round of {0}", 1 << left),
             };
         }
     }

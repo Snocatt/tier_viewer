@@ -40,9 +40,9 @@ public sealed partial class Library
             get
             {
                 var parts = new List<string>();
-                if (Conflict) parts.Add("same name: gets (1)");
+                if (Conflict) parts.Add(L.T("library.folders.same name: gets (1)", "same name: gets (1)"));
                 if (Missing.Count > 0) parts.Add("no " + string.Join(", ", Missing));
-                if (Several.Count > 0) parts.Add("several " + string.Join(", ", Several) + ": first used");
+                if (Several.Count > 0) parts.Add("several " + string.Join(", ", Several) + L.T("library.folders.: first used", ": first used"));
                 if (Edited) parts.Add("edited");
                 if (Subtitles > 0) parts.Add(L.F("reorg.subs", "+{0} subtitles", Subtitles));
                 return string.Join(" · ", parts);
@@ -293,7 +293,7 @@ public sealed partial class Library
     /// <summary>Put every file of a run back, recreate the folders it removed, and drop folders it made that are empty again.</summary>
     public void UndoFolders(MoveLog log)
     {
-        if (log.Undone) { Say("That reorganize was already undone"); return; }
+        if (log.Undone) { Say(L.T("library.folders.That reorganize was already undone", "That reorganize was already undone")); return; }
         foreach (var d in log.RemovedDirs) try { Directory.CreateDirectory(d); } catch (Exception) { }
         int restored = 0, failed = 0;
         var newDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -343,7 +343,7 @@ public sealed partial class Library
         foreach (var i in Items) Refresh(i);
         _saveDirty = true;
         Flush();
-        Say($"Reorganize undone: {restored} files back" + (failed > 0 ? $", {failed} could not be moved (playing or locked)" : ""));
+        Say(L.F("library.folders.Reorganize undone: {} files back", "Reorganize undone: {0} files back", restored) + (failed > 0 ? L.F("library.folders., {} could not be moved (playing or locked)", ", {0} could not be moved (playing or locked)", failed) : ""));
         RaiseChanged();
     }
 

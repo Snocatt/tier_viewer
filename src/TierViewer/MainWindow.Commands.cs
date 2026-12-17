@@ -55,14 +55,14 @@ public partial class MainWindow
         Cmd("volume:down", "Volume down", Groups.Audio, Ks("DOWN", "KP_SUBTRACT"), w => w.StepVolume(-5)),
         Cmd("speed:down", "Slower", Groups.Playback, Ks("["), w => w.StepSpeed(-1)),
         Cmd("speed:up", "Faster", Groups.Playback, Ks("]"), w => w.StepSpeed(+1)),
-        Cmd("speed:reset", "Normal speed", Groups.Playback, Ks("BS"), w => { w.TrySet("speed", "1"); w.Osd("Speed: 1\u00D7"); }),
+        Cmd("speed:reset", "Normal speed", Groups.Playback, Ks("BS"), w => { w.TrySet("speed", "1"); w.Osd(L.T("main.commands.Speed: 1u00D7", "Speed: 1\u00D7")); }),
         Cmd("frame:prev", "Previous frame (pauses)", Groups.Playback, Ks(","), w => w.MpvCommand("frame-back-step")),
         Cmd("frame:next", "Next frame (pauses)", Groups.Playback, Ks("."), w => w.MpvCommand("frame-step")),
         Cmd("chapter:prev", "Previous chapter", Groups.Playback, Ks("Shift+PGUP"), w => w.StepChapter(-1)),
         Cmd("chapter:next", "Next chapter", Groups.Playback, Ks("Shift+PGDWN"), w => w.StepChapter(+1)),
-        Cmd("audio:next", "Next audio track", Groups.Audio, Ks("y"), w => w.NextTrack("aid", "Audio")),
+        Cmd("audio:next", "Next audio track", Groups.Audio, Ks("y"), w => w.NextTrack("aid", L.T("main.commands.Audio", "Audio"))),
         Cmd("loudnorm", "Even out loudness on / off", Groups.Audio, Ks("N"), w => w.ToggleLoudnorm(), w => w.LoudnormOn),
-        Cmd("sub:next", "Next subtitle track", Groups.Subtitles, Ks("x"), w => w.NextTrack("sid", "Subtitles")),
+        Cmd("sub:next", "Next subtitle track", Groups.Subtitles, Ks("x"), w => w.NextTrack("sid", L.T("main.commands.Subtitles", "Subtitles"))),
         Cmd("sub:toggle", "Subtitles on / off", Groups.Subtitles, Ks("X"), w => w.ToggleSubtitles()),
         Cmd("sub:bigger", "Bigger subtitles", Groups.Subtitles, Ks("Z"), w => w.StepSubtitleScale(1)),
         Cmd("sub:smaller", "Smaller subtitles", Groups.Subtitles, Ks("z"), w => w.StepSubtitleScale(-1)),
@@ -76,7 +76,7 @@ public partial class MainWindow
         Cmd("brightness:down", "Darker", Groups.Video, Ks("Ctrl+3"), w => w.StepPicture("brightness", -5)),
         Cmd("brightness:up", "Brighter", Groups.Video, Ks("Ctrl+4"), w => w.StepPicture("brightness", +5)),
         Cmd("picture:reset", "Reset brightness and contrast", Groups.Video, Ks("Ctrl+5"),
-            w => { w.TrySet("brightness", "0"); w.TrySet("contrast", "0"); w.Osd("Brightness and contrast: reset"); }),
+            w => { w.TrySet("brightness", "0"); w.TrySet("contrast", "0"); w.Osd(L.T("main.commands.Brightness and contrast: reset", "Brightness and contrast: reset")); }),
         Cmd("next", "Next item", Groups.Playback, Ks("n", ">", "PGDWN", "KP_ENTER"), w => w.Step(+1)),
         Cmd("prev", "Previous item", Groups.Playback, Ks("p", "<", "PGUP", "KP_DEC"), w => w.Step(-1)),
         Cmd("group:first", "First file of this group", Groups.Playback, Ks("HOME"), w => w.JumpInGroup(first: true)),
@@ -215,7 +215,7 @@ public partial class MainWindow
     void StepVolume(int delta)
     {
         VolumeSlider.Value = Math.Clamp(VolumeSlider.Value + delta, 0, VolumeSlider.Maximum);
-        Osd($"Volume {VolumeSlider.Value:0}");
+        Osd(L.F("main.commands.Volume {}", "Volume {0:0}", VolumeSlider.Value));
     }
 
     void MpvCommand(string command) { try { _mpv?.Command(command); } catch { } }
@@ -227,7 +227,7 @@ public partial class MainWindow
 
     void ShowTierHistory(MediaItem? item)
     {
-        if (item == null) { Osd("Play or pick a file first"); return; }
+        if (item == null) { Osd(L.T("main.commands.Play or pick a file first", "Play or pick a file first")); return; }
         new TierHistoryWindow(item) { Owner = this }.ShowDialog();
     }
 
@@ -260,7 +260,7 @@ public partial class MainWindow
         if (_fullscreen && cmd is not ("fullscreen" or "exitfs")) ShowOverlay();
         var c = CommandsById.GetValueOrDefault(cmd);
         if (c?.Run != null && !c.NeedsItem) { c.Run(this, item); return; }
-        if (_library == null || item == null) { Osd("Play something first"); return; }
+        if (_library == null || item == null) { Osd(L.T("main.commands.Play something first", "Play something first")); return; }
         if (c?.Run != null) c.Run(this, item);
         else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var stars)) { _library.Rate(item, stars); AfterRating(item); }
         else if (cmd.StartsWith("tag:")) _library.ToggleTag(item, cmd[4..]);
@@ -281,28 +281,28 @@ public partial class MainWindow
         {
             case "hold":
                 var free = items.Where(i => !PlaylistView.WordMatches(i, "held")).ToList();
-                if (free.Count > 0) { lib.RememberHeldFrom(free); lib.MoveToFolder(free, HoldDir!, "Moved to hold folder"); }
+                if (free.Count > 0) { lib.RememberHeldFrom(free); lib.MoveToFolder(free, HoldDir!, L.T("main.commands.Moved to hold folder", "Moved to hold folder")); }
                 return;
             case "unhold":
                 foreach (var g in items.Where(i => PlaylistView.WordMatches(i, "held")).GroupBy(lib.HomeFolder))
-                    lib.MoveToFolder(g.ToList(), g.Key, "Returned from hold folder");
+                    lib.MoveToFolder(g.ToList(), g.Key, L.T("main.commands.Returned from hold folder", "Returned from hold folder"));
                 return;
             case "remove": RemoveItems(items, trash: false); return;
             case "source:refresh": RefreshSource(items[0]); return;
             case "trash":
-                if (MessageBox.Show(this, $"Move {items.Count} files to the Recycle Bin?", AppInfo.Name,
+                if (MessageBox.Show(this, L.F("main.commands.Move {} files to the Recycle Bin?", "Move {0} files to the Recycle Bin?", items.Count), AppInfo.Name,
                         MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
                     RemoveItems(items, trash: true);
                 return;
             case "addtag":
-                var text = Dialogs.AskTag(this, $"{items.Count} files", lib.TagCounts(), Array.Empty<string>());
-                if (!string.IsNullOrWhiteSpace(text)) lib.Batch("Add tag", () => { foreach (var i in items) lib.AddTags(i, text); });
+                var text = Dialogs.AskTag(this, L.F("main.commands.{} files", "{0} files", items.Count), lib.TagCounts(), Array.Empty<string>());
+                if (!string.IsNullOrWhiteSpace(text)) lib.Batch(L.T("main.commands.Add tag", "Add tag"), () => { foreach (var i in items) lib.AddTags(i, text); });
                 return;
         }
         if (cmd.StartsWith("untag:"))
         {
             var tag = cmd[6..];
-            lib.Batch("Remove tag " + tag, () =>
+            lib.Batch(L.T("main.commands.Remove tag", "Remove tag ") + tag, () =>
             {
                 foreach (var i in items)
                     if (i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag))) lib.ToggleTag(i, tag);
@@ -314,7 +314,7 @@ public partial class MainWindow
             // All have it: take it off all. Otherwise add it where it's missing.
             var tag = cmd[4..];
             bool all = items.All(i => i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag)));
-            lib.Batch(all ? "Remove tag " + tag : "Add tag " + tag, () =>
+            lib.Batch(all ? L.T("main.commands.Remove tag", "Remove tag ") + tag : L.T("main.commands.Add tag#2", "Add tag ") + tag, () =>
             {
                 foreach (var i in items)
                     if (all == i.Tags.Any(t => TagDb.AsciiLower(t) == TagDb.AsciiLower(tag))) lib.ToggleTag(i, tag);
@@ -325,7 +325,7 @@ public partial class MainWindow
         {
             int delta = cmd == "rate:up" ? +1 : -1;
             var stars = Config.Tiers.Select(t => t.Stars).OrderBy(s => s).ToList();
-            lib.Batch(delta > 0 ? "One tier up" : "One tier down", () =>
+            lib.Batch(delta > 0 ? L.T("main.commands.One tier up", "One tier up") : L.T("main.commands.One tier down", "One tier down"), () =>
             {
                 foreach (var i in items)
                 {
@@ -336,9 +336,9 @@ public partial class MainWindow
             });
             return;
         }
-        if (cmd == "rate:clear") lib.Batch("Clear rating", () => { foreach (var i in items) lib.Rate(i, null); });
+        if (cmd == "rate:clear") lib.Batch(L.T("main.commands.Clear rating", "Clear rating"), () => { foreach (var i in items) lib.Rate(i, null); });
         else if (cmd.StartsWith("rate:") && int.TryParse(cmd[5..], out var n))
-            lib.Batch("Rate " + (Config.ByStars(n)?.Label ?? n.ToString()), () => { foreach (var i in items) lib.Rate(i, n); });
+            lib.Batch(L.T("main.commands.Rate", "Rate ") + (Config.ByStars(n)?.Label ?? n.ToString()), () => { foreach (var i in items) lib.Rate(i, n); });
     }
 
     /// <summary>
@@ -423,11 +423,11 @@ public partial class MainWindow
         }
 
         // The rating stays in the database, so a file restored from the Recycle Bin keeps it.
-        lib.Batch(trash ? "Recycle Bin" : "Remove from the list", () => { foreach (var i in removed) lib.Remove(i); });
-        var what = removed.Count == 1 ? removed[0].Name : $"{removed.Count} files";
-        Osd(error != null && removed.Count == 0 ? "Could not move to the Recycle Bin: " + error
-            : (trash ? "Moved to the Recycle Bin: " : "Removed from the list: ") + what
-              + (error != null ? $"  ({items.Count - removed.Count} failed: {error})" : ""));
+        lib.Batch(trash ? L.T("main.commands.Recycle Bin", "Recycle Bin") : L.T("main.commands.Remove from the list", "Remove from the list"), () => { foreach (var i in removed) lib.Remove(i); });
+        var what = removed.Count == 1 ? removed[0].Name : L.F("main.commands.{} files", "{0} files", removed.Count);
+        Osd(error != null && removed.Count == 0 ? L.T("main.commands.Could not move to the Recycle Bin:", "Could not move to the Recycle Bin: ") + error
+            : (trash ? L.T("main.commands.Moved to the Recycle Bin:", "Moved to the Recycle Bin: ") : L.T("main.commands.Removed from the list:", "Removed from the list: ")) + what
+              + (error != null ? L.F("main.commands.({} failed: {})", "  ({0} failed: {1})", items.Count - removed.Count, error) : ""));
         if (playing)
         {
             // A file that could not go to the Recycle Bin is still here: keep playing it.

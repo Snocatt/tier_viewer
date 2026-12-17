@@ -28,12 +28,12 @@ public static class TierListImage
         });
         root.Children.Add(new TextBlock
         {
-            Text = $"Tier list · {library.Items.Count(i => i.Stars != null)} rated · {DateTime.Now:yyyy-MM-dd}",
+            Text = L.F("tierlistimage.Tier list · {} rated · {}", "Tier list · {0} rated · {1:yyyy-MM-dd}", library.Items.Count(i => i.Stars != null), DateTime.Now),
             Foreground = Brushes.Gray, FontSize = 14, Margin = new Thickness(16, 0, 16, 12),
         });
 
         var rows = Config.Tiers.Select(t => (Label: t.Label, Stars: (int?)t.Stars)).ToList();
-        if (includeUnrated) rows.Add(("Unrated", null));
+        if (includeUnrated) rows.Add((L.T("tierlistimage.Unrated", "Unrated"), null));
         foreach (var (label, stars) in rows)
         {
             var items = library.Items.Where(i => i.Stars == stars).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -57,7 +57,7 @@ public static class TierListImage
         }
         root.Children.Add(new TextBlock
         {
-            Text = "Made with " + AppInfo.Name, Foreground = Brushes.DimGray, FontSize = 12,
+            Text = L.T("tierlistimage.Made with", "Made with ") + AppInfo.Name, Foreground = Brushes.DimGray, FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16, 4, 16, 10),
         });
 

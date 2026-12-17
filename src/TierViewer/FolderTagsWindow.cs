@@ -47,8 +47,8 @@ public sealed class FolderTagsWindow : Window
         var cancel = new Button { Content = offer ? L.T("foldertags.Not now", "Not now") : L.T("foldertags.Cancel", "Cancel"), IsCancel = true, MinWidth = 90 };
         add.Click += (_, _) => Finish(true);
         cancel.Click += (_, _) => Finish(false);
-        var all = new Button { Content = L.T("foldertags.All", "All"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
-        var none = new Button { Content = L.T("foldertags.None", "None"), Style = (Style)FindResource("FlatButton"), Padding = new Thickness(8, 2, 8, 2) };
+        var all = new Button { Content = L.T("foldertags.selectAll", "Select all"), MinWidth = 90, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
+        var none = new Button { Content = L.T("foldertags.clearAll", "Clear all"), MinWidth = 90, Padding = new Thickness(10, 3, 10, 3) };
         all.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = true; };
         none.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = false; };
 

@@ -56,10 +56,42 @@ public sealed class TournamentWindow : Window
         public List<double>? Highlights;
         public int Next;
         public int Activations;
+        // Comic entrants: pictures instead of video.
+        public readonly Image Picture = new() { Stretch = Stretch.Uniform };
+        public readonly TextBlock PageNote = new()
+        {
+            Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(0xA0, 0, 0, 0)), Padding = new Thickness(8, 2, 8, 2),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6),
+        };
+        public Grid PictureBox = null!;
+        public ComicEntry? Comic;
+        public List<(MediaItem Vol, int Page)>? Pages;
+        public int PageAt, Load;
     }
 
-    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null, bool seeded = false)
+    readonly Dictionary<MediaItem, ComicEntry>? _comics;
+    /// <summary>False for a page arena: wins and losses are not kept (pages have no record of their own).</summary>
+    readonly bool _record;
+    /// <summary>A comic entrant: given (series, page) or any volume.</summary>
+    ComicEntry? ComicOf(MediaItem item) => _comics?.GetValueOrDefault(item) ?? (item.IsVolume ? new ComicEntry(item) : null);
+    bool ComicMatch => _sides.Any(s => s.Comic != null);
+
+    /// <summary>A tier button: a series entrant rates the series, a page entrant its volume.</summary>
+    void RateEntry(MediaItem item, int? stars)
     {
+        using (_library.Source("arena"))
+        {
+            if (_comics?.GetValueOrDefault(item) is { Series: { } s }) { _library.RateSeries(s, stars); item.Stars = s.ListStars; }
+            else if (_comics?.GetValueOrDefault(item) is { Page: not null } p) { _library.Rate(p.Volume, stars); item.Stars = p.Volume.Stars; }
+            else _library.Rate(item, stars);
+        }
+    }
+
+    public TournamentWindow(Library library, List<MediaItem> entries, TournamentMode mode, string title, Dictionary<MediaItem, string>? labels = null,
+        bool seeded = false, Dictionary<MediaItem, ComicEntry>? comics = null, bool record = true)
+    {
+        _comics = comics;
+        _record = record;
         _labels = labels;
         _library = library;
         _mode = mode;
@@ -108,16 +140,19 @@ public sealed class TournamentWindow : Window
             bottom.Children.Add(side.Pick);
             DockPanel.SetDock(bottom, Dock.Bottom);
             col.Children.Add(bottom);
-            side.Frame.Child = side.Host;
+            side.PictureBox = new Grid { Background = Brushes.Black, Visibility = Visibility.Collapsed, Children = { side.Picture, side.PageNote } };
+            side.Frame.Child = new Grid { Children = { side.Host, side.PictureBox } };
             col.Children.Add(side.Frame);
             side.Column = col;
             Grid.SetColumn(col, i * 2);
             _matchView.Children.Add(col);
             _sides[i] = side;
         }
+        bool allComics = entries.All(e => ComicOf(e) != null);
         var hint = new TextBlock
         {
-            Text = "1 / 2 or Enter pick   ·   ← / → watch a side (again: later highlight)   ·   ↓ later highlight   ·   H hold side   ·   Space pause   ·   ↑ previous match   ·   mouse over a side to watch it",
+            Text = allComics ? L.T("arena.comicHint", "1 / 2 or Enter pick   ·   ← / → look at a side (again: next page)   ·   ↓ next page   ·   ↑ previous match")
+                : "1 / 2 or Enter pick   ·   ← / → watch a side (again: later highlight)   ·   ↓ later highlight   ·   H hold side   ·   Space pause   ·   ↑ previous match   ·   mouse over a side to watch it",
             Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 12),
         };
 
@@ -132,7 +167,7 @@ public sealed class TournamentWindow : Window
 
         Loaded += (_, _) =>
         {
-            foreach (var s in _sides)
+            foreach (var s in _sides.Where(_ => !allComics))
             {
                 s.Mpv = new Mpv(s.Panel.Handle);
                 try { s.Mpv.SetString("loop-file", "inf"); } catch { }
@@ -180,7 +215,7 @@ public sealed class TournamentWindow : Window
     {
         if (_t.Finished || _sides[index].Item is not { } winner || _sides[1 - index].Item is not { } loser) return;
         _t.Pick(winner);
-        _points.Push(CentralDb.Current.AddMatch(winner, loser));
+        _points.Push(_record ? CentralDb.Current.AddMatch(winner, loser) : 0);
         CentralDb.Current.SaveIfChanged();
         _played++;
         if (_t.Finished) ShowResult(); else ShowMatch();
@@ -190,7 +225,11 @@ public sealed class TournamentWindow : Window
     {
         if (!_t.CanUndo) return;
         _t.Undo();
-        if (_t.LastUndone is { } m && _points.Count > 0) CentralDb.Current.UndoMatch(m.Winner, m.Loser, _points.Pop());
+        if (_t.LastUndone is { } m && _points.Count > 0)
+        {
+            double points = _points.Pop();
+            if (_record) CentralDb.Current.UndoMatch(m.Winner, m.Loser, points);
+        }
         CentralDb.Current.SaveIfChanged();
         _played = Math.Max(0, _played - 1);
         _body.Child = _matchView;
@@ -214,6 +253,25 @@ public sealed class TournamentWindow : Window
         if (side.Item == item) return;
         side.Item = item;
         side.Name.Text = Display(item);
+        side.Comic = ComicOf(item);
+        side.Host.Visibility = side.Comic == null ? Visibility.Visible : Visibility.Collapsed;
+        side.PictureBox.Visibility = side.Comic == null ? Visibility.Collapsed : Visibility.Visible;
+        if (side.Comic is { } comic)
+        {
+            try { side.Mpv?.Command("stop"); } catch { }
+            side.Highlights = null;
+            side.Pages = null;
+            side.Picture.Source = null;
+            side.PageNote.Text = "";
+            int token = ++side.Load;
+            _ = Task.Run(() => ComicArena.Highlights(comic)).ContinueWith(t =>
+            {
+                if (token != side.Load || t.IsFaulted) return;
+                side.Pages = t.Result;
+                ShowPage(side, 0);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+            return;
+        }
         side.Highlights = HighlightsOf(item);
         side.Next = 1;
         side.Activations = 0;
@@ -239,9 +297,29 @@ public sealed class TournamentWindow : Window
         return list;
     }
 
-    /// <summary>Jump the side to its next, later highlight (wraps around). Short clips are left playing.</summary>
-    static void NextHighlight(Side side)
+    /// <summary>Show picture <paramref name="at"/> of a comic side (wraps around), decoded at about the side's size.</summary>
+    void ShowPage(Side side, int at)
     {
+        if (side.Pages is not { Count: > 0 } pages) return;
+        side.PageAt = (at % pages.Count + pages.Count) % pages.Count;
+        var (vol, page) = pages[side.PageAt];
+        side.PageNote.Text = side.Comic?.Series != null ? $"{vol.Name}   {side.PageAt + 1} / {pages.Count}"
+            : side.Comic?.Page != null ? L.F("arena.pageOf", "page {0}", page + 1)
+            : page == (vol.CoverPage ?? 0) && side.PageAt == 0 ? L.T("arena.cover", "cover")
+            : $"{L.F("arena.pageOf", "page {0}", page + 1)}   ({side.PageAt + 1} / {pages.Count})";
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int box = (int)Math.Clamp(Math.Max(side.Frame.ActualWidth * dpi.DpiScaleX, side.Frame.ActualHeight * dpi.DpiScaleY), 600, 2400);
+        int token = ++side.Load;
+        _ = Task.Run(() => VolumeThumbs.DecodePage(vol, page, box)).ContinueWith(t =>
+        {
+            if (token == side.Load && !t.IsFaulted) side.Picture.Source = t.Result;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Jump the side to its next, later highlight (wraps around). Short clips are left playing.</summary>
+    void NextHighlight(Side side)
+    {
+        if (side.Comic != null) { ShowPage(side, side.PageAt + 1); return; }
         try
         {
             if (side.Highlights is { Count: > 0 } h)
@@ -278,6 +356,7 @@ public sealed class TournamentWindow : Window
         {
             bool on = i == index;
             _sides[i].Frame.BorderBrush = on ? accent : Brushes.Transparent;
+            _sides[i].PictureBox.Opacity = on ? 1 : 0.55;
             try
             {
                 _sides[i].Mpv?.SetString("mute", on ? "no" : "yes");
@@ -294,6 +373,7 @@ public sealed class TournamentWindow : Window
     void AutoSwitch()
     {
         if (_body.Child != _matchView) return;
+        if (ComicMatch) { UpdateStatus(); return; } // pictures don't change by themselves
         if (!IsActive || _held || _paused || _hoverPin) { _switchAt = DateTime.Now.AddSeconds(SwitchSeconds); UpdateStatus(); return; }
         if (DateTime.Now >= _switchAt)
         {
@@ -306,7 +386,8 @@ public sealed class TournamentWindow : Window
     void UpdateStatus()
     {
         string side = _active == 0 ? "Left" : "Right";
-        _status.Text = _paused ? $"Paused · {side}"
+        _status.Text = ComicMatch ? (_active == 0 ? L.T("arena.left", "Left") : L.T("arena.right", "Right"))
+            : _paused ? $"Paused · {side}"
             : _held ? $"Holding {side} (H)"
             : _hoverPin ? $"{side} · mouse"
             : $"{side} · switch in {Math.Max(0, Math.Ceiling((_switchAt - DateTime.Now).TotalSeconds)):0}s";
@@ -315,7 +396,8 @@ public sealed class TournamentWindow : Window
     void UpdateInfo(Side side, MediaItem item)
     {
         var (w, l) = _t.RecordOf(item);
-        var len = item.Duration is { } t ? (t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss")) : "?";
+        var len = ComicOf(item) is { } c ? ComicArena.Describe(c)
+            : item.Duration is { } t ? (t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss")) : "?";
         side.Info.Text = $"{(item.Stars != null ? item.TierLabel + " tier" : "unrated")}  ·  {len}  ·  this tournament {w}W {l}L";
         FillTierButtons(side.Tiers, item, () => UpdateInfo(side, item));
     }
@@ -338,7 +420,7 @@ public sealed class TournamentWindow : Window
             int stars = tier.Stars;
             b.Click += (_, _) =>
             {
-                using (_library.Source("arena")) _library.Rate(item, item.Stars == stars ? null : stars);
+                RateEntry(item, item.Stars == stars ? null : stars);
                 after();
             };
             panel.Children.Add(b);
@@ -387,7 +469,7 @@ public sealed class TournamentWindow : Window
             Text = $"Winner: {Display(_t.Champion!)}", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
         });
         // Winning a tournament of 4 or more puts the file in the Trophy Room's Hall of Fame for good.
-        if (ranking.Count >= 4 && CentralDb.Current.Induct(_t.Champion!, "champion", Title.Replace("Tournament · ", "")))
+        if (_record && ranking.Count >= 4 && CentralDb.Current.Induct(_t.Champion!, "champion", Title.Replace("Tournament · ", "")))
         {
             CentralDb.Current.SaveIfChanged();
             list.Children.Add(new TextBlock { Text = "🏆 Enters the Hall of Fame (Trophy Room)", FontSize = 15, Foreground = Brushes.Gold, Margin = new Thickness(0, 0, 0, 6) });
@@ -425,7 +507,7 @@ public sealed class TournamentWindow : Window
                     Foreground = Theme.TierBrush(to), Focusable = false,
                     ToolTip = up ? $"Beat a higher tier here. Click to move to {tier.Label}." : $"Lost to a lower tier here. Click to move to {tier.Label}.",
                 };
-                void Apply() { if (!b.IsEnabled) return; using (_library.Source("arena")) _library.Rate(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
+                void Apply() { if (!b.IsEnabled) return; RateEntry(item, to); tiers.Children.Remove(b); Refill(); tiers.Children.Add(b); b.IsEnabled = false; }
                 b.Click += (_, _) => Apply();
                 tiers.Children.Add(b);
                 suggestions.Add((b, Apply));
@@ -501,6 +583,9 @@ public static class TournamentSetup
     {
         /// <summary>Tag vs tag: the tag each file stands for.</summary>
         public Dictionary<MediaItem, string>? Labels { get; init; }
+        /// <summary>Comic series / page entrants: what each stand-in item is.</summary>
+        public Dictionary<MediaItem, ComicEntry>? Comics { get; init; }
+        public bool Record { get; init; } = true;
     }
 
     public static Choice? Ask(Window owner, Library library, TournamentMode start = TournamentMode.Random)
@@ -517,6 +602,20 @@ public static class TournamentSetup
         var promo = Mode("Promotion: inside one tier, who should move up", start == TournamentMode.Promotion);
         var releg = Mode("Relegation: inside one tier, who should move down", start == TournamentMode.Relegation);
         var tagsMode = Mode("Tag vs tag: the best file of each tag stands for it", start == TournamentMode.Tags);
+        // Videos and comics never meet (spec): pick what the entrants are, when the library has comics.
+        var kinds = new List<(ArenaKind Kind, string Label)>();
+        if (library.Items.Any(i => !i.IsVolume)) kinds.Add((ArenaKind.Videos, L.T("arena.kindVideos", "Videos")));
+        if (library.Items.Any(i => i.IsVolume))
+        {
+            kinds.Add((ArenaKind.Volumes, L.T("arena.kindVolumes", "Comic volumes")));
+            if (ComicArena.SeriesIn(library.Items.Where(i => i.IsVolume)).Count >= 2) kinds.Add((ArenaKind.Series, L.T("arena.kindSeries", "Comic series (all volumes of a series as one)")));
+            kinds.Add((ArenaKind.Pages, L.T("arena.kindPages", "Favourite pages (just for fun: no wins or losses kept)")));
+        }
+        if (kinds.Count == 0) kinds.Add((ArenaKind.Videos, L.T("arena.kindVideos", "Videos")));
+        var kind = new ComboBox { Width = 380, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        foreach (var k in kinds) kind.Items.Add(k.Label);
+        kind.SelectedIndex = 0;
+        ArenaKind Kind() => kinds[Math.Max(0, kind.SelectedIndex)].Kind;
         var tier = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 4, 0, 0) };
         foreach (var t in Config.Tiers) tier.Items.Add(t.Label);
         tier.SelectedIndex = 0;
@@ -544,7 +643,12 @@ public static class TournamentSetup
         var ok = new Button { Content = "Start", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
 
         TournamentMode CurrentMode() => promo.IsChecked == true ? TournamentMode.Promotion : releg.IsChecked == true ? TournamentMode.Relegation
-            : tagsMode.IsChecked == true ? TournamentMode.Tags : TournamentMode.Random;
+            : tagsMode.IsChecked == true && Kind() is ArenaKind.Videos or ArenaKind.Volumes ? TournamentMode.Tags : TournamentMode.Random;
+        int? TierChoice() => CurrentMode() is TournamentMode.Random or TournamentMode.Tags ? null : Config.Tiers[Math.Max(0, tier.SelectedIndex)].Stars;
+        List<SeriesNode> SeriesPool() => ComicArena.SeriesIn(Pool()).Where(s => TierChoice() is not { } st || s.ListStars == st).ToList();
+        List<(MediaItem Vol, int Page)> PagePool() => Pool().SelectMany(v => ComicArena.FavouritePages(v).Select(p => (v, p))).ToList();
+        int EntrantCount() => CurrentMode() == TournamentMode.Tags ? TagEntries(Pool(), out _).Count
+            : Kind() == ArenaKind.Series ? SeriesPool().Count : Kind() == ArenaKind.Pages ? PagePool().Count : Pool().Count;
         // Tag vs tag: one file per tag (best tier, then best Elo, then random), each file used once.
         List<MediaItem> TagEntries(List<MediaItem> pool, out Dictionary<MediaItem, string> labels)
         {
@@ -564,8 +668,10 @@ public static class TournamentSetup
         List<MediaItem> Pool()
         {
             var dir = folders[Math.Max(0, folder.SelectedIndex)].Path.TrimEnd('\\') + "\\";
-            int? stars = CurrentMode() is TournamentMode.Random or TournamentMode.Tags ? null : Config.Tiers[Math.Max(0, tier.SelectedIndex)].Stars;
-            return library.Items.Where(i => i.FullPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase) && File.Exists(i.FullPath)
+            int? stars = Kind() == ArenaKind.Series ? null : TierChoice(); // series: the series' tier counts, not the volume's
+            bool comics = Kind() != ArenaKind.Videos;
+            return library.Items.Where(i => i.FullPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase) && i.IsVolume == comics
+                                         && (File.Exists(i.FullPath) || Directory.Exists(i.FullPath))
                                          && (stars == null || i.Stars == stars)
                                          && (TagChoice() is not { } t || i.Tags.Contains(t, StringComparer.OrdinalIgnoreCase))).ToList();
         }
@@ -576,14 +682,19 @@ public static class TournamentSetup
             updating = true;
             tier.IsEnabled = CurrentMode() is TournamentMode.Promotion or TournamentMode.Relegation;
             tagFilter.IsEnabled = CurrentMode() != TournamentMode.Tags;
-            int n = CurrentMode() == TournamentMode.Tags ? TagEntries(Pool(), out _).Count : Pool().Count;
+            tagsMode.IsEnabled = Kind() is ArenaKind.Videos or ArenaKind.Volumes;
+            int n = EntrantCount();
             var keep = size.SelectedItem as string;
             size.Items.Clear();
             for (int k = 128; k >= 2; k /= 2) if (k <= n) size.Items.Add($"Round of {k}");
             if (keep != null && size.Items.Contains(keep)) size.SelectedItem = keep;
             else if (size.Items.Count > 0) size.SelectedIndex = 0;
             info.Text = n < 2 ? (CurrentMode() == TournamentMode.Tags ? "At least 2 tags with files are needed here." : "At least 2 files are needed here.")
-                : CurrentMode() == TournamentMode.Tags ? $"{n} tags to draw from at random." : $"{n} files to draw from at random.";
+                : CurrentMode() == TournamentMode.Tags ? $"{n} tags to draw from at random."
+                : Kind() == ArenaKind.Series ? L.F("arena.nSeries", "{0} series to draw from at random.", n)
+                : Kind() == ArenaKind.Pages ? L.F("arena.nPages", "{0} favourite pages to draw from at random.", n)
+                : Kind() == ArenaKind.Volumes ? L.F("arena.nVolumes", "{0} volumes to draw from at random.", n)
+                : $"{n} files to draw from at random.";
             ok.IsEnabled = n >= 2;
             updating = false;
         }
@@ -591,13 +702,14 @@ public static class TournamentSetup
         tagFilter.SelectionChanged += (_, _) => Update();
         tier.SelectionChanged += (_, _) => Update();
         folder.SelectionChanged += (_, _) => Update();
+        kind.SelectionChanged += (_, _) => Update();
 
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
         Choice? result = null;
         ok.Click += (_, _) =>
         {
             var pool = Pool();
-            if (pool.Count < 2 || size.SelectedItem is not string s) return;
+            if (EntrantCount() < 2 || size.SelectedItem is not string s) return;
             int count = int.Parse(s.Replace("Round of ", ""));
             var mode = CurrentMode();
             var title = mode switch
@@ -608,7 +720,30 @@ public static class TournamentSetup
             };
             if (mode != TournamentMode.Tags && TagChoice() is { } tg) title += $" · #{tg}";
             title += $" · {folders[folder.SelectedIndex].Label} · round of {count}";
-            if (mode == TournamentMode.Tags)
+            if (Kind() is not ArenaKind.Videos) title = kinds[kind.SelectedIndex].Label.Split(" (")[0] + " · " + title;
+            if (Kind() == ArenaKind.Series)
+            {
+                var comics = new Dictionary<MediaItem, ComicEntry>();
+                foreach (var sn in SeriesPool().OrderBy(_ => Random.Shared.Next()).Take(count))
+                {
+                    var (stand, entry) = ComicArena.ForSeries(sn);
+                    comics[stand] = entry;
+                }
+                result = new Choice(comics.Keys.ToList(), mode, title) { Comics = comics };
+            }
+            else if (Kind() == ArenaKind.Pages)
+            {
+                var comics = new Dictionary<MediaItem, ComicEntry>();
+                var labels = new Dictionary<MediaItem, string>();
+                foreach (var (vol, page) in PagePool().OrderBy(_ => Random.Shared.Next()).Take(count))
+                {
+                    var (stand, entry) = ComicArena.ForPage(vol, page);
+                    comics[stand] = entry;
+                    labels[stand] = L.F("arena.pageOf", "page {0}", page);
+                }
+                result = new Choice(comics.Keys.ToList(), mode, title) { Comics = comics, Labels = labels, Record = false };
+            }
+            else if (mode == TournamentMode.Tags)
             {
                 var entries = TagEntries(pool, out var labels).Take(count).ToList();
                 result = new Choice(entries, mode, title) { Labels = labels };
@@ -622,6 +757,11 @@ public static class TournamentSetup
 
         TextBlock Label(string t) => new() { Text = t, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) };
         var body = new StackPanel { Margin = new Thickness(16, 4, 16, 16) };
+        if (kinds.Count > 1)
+        {
+            body.Children.Add(Label(L.T("arena.entrants", "Entrants")));
+            body.Children.Add(kind);
+        }
         body.Children.Add(Label("Kind"));
         body.Children.Add(random);
         body.Children.Add(promo);

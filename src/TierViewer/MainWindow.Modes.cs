@@ -110,7 +110,7 @@ public partial class MainWindow
         if (choice == null) return;
         bool wasPlaying = _mpv != null && !_paused && _current != null;
         if (wasPlaying) try { _mpv!.SetString("pause", "yes"); } catch { }
-        new TournamentWindow(_library, choice.Entries, choice.Mode, choice.Title, choice.Labels) { Owner = this }.ShowDialog();
+        new TournamentWindow(_library, choice.Entries, choice.Mode, choice.Title, choice.Labels, comics: choice.Comics, record: choice.Record) { Owner = this }.ShowDialog();
         Playlist.Rebuild();
         UpdateInfo();
     }

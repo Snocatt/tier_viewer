@@ -98,14 +98,32 @@ public static class VolumeThumbs
         return copy;
     }
 
-    static (byte[]?, string) FirstPage(MediaItem item)
+    static (byte[]?, string) FirstPage(MediaItem item) => ReadPage(item, item.CoverPage ?? 0);
+
+    /// <summary>Number of pages of a volume (reads the folder or archive when not known yet; 0 = unknown).</summary>
+    public static int PageCount(MediaItem item)
+    {
+        if (item.Pages is { } n) return n;
+        try { return item.IsFolder ? Volumes.FolderPages(item.FullPath).Count : Volumes.ArchivePages(item.FullPath) ?? 0; }
+        catch (Exception) { return 0; }
+    }
+
+    /// <summary>A page picture at about <paramref name="box"/> px, decoded fresh (not cached: used for big pictures).</summary>
+    public static BitmapSource? DecodePage(MediaItem item, int at, int box)
+    {
+        var (bytes, name) = ReadPage(item, at);
+        return bytes == null ? null : PageDecoder.Decode(bytes, name, box, box);
+    }
+
+    /// <summary>The bytes and file name of page <paramref name="at"/> (0-based; out of range: the first).</summary>
+    public static (byte[]?, string) ReadPage(MediaItem item, int at)
     {
         try
         {
             if (item.IsFolder)
             {
                 var pages = Volumes.FolderPages(item.FullPath);
-                var first = pages.ElementAtOrDefault(item.CoverPage ?? 0) ?? pages.FirstOrDefault();
+                var first = pages.ElementAtOrDefault(at) ?? pages.FirstOrDefault();
                 return first == null ? (null, "") : (File.ReadAllBytes(first.FullName), first.Name);
             }
             if (item.IsPicture) return (File.ReadAllBytes(item.FullPath), item.Name);
@@ -116,7 +134,7 @@ public static class VolumeThumbs
                 result = ArchiveBook.Open(item.FullPath, pw, out book);
             }
             if (result != ArchiveBook.Result.Ok || book == null) return (null, "");
-            int at = item.CoverPage is { } c && c < book.Pages.Count ? c : 0;
+            if (at < 0 || at >= book.Pages.Count) at = 0;
             using (book) return book.Pages.Count == 0 ? (null, "") : (book.Read(at), Path.GetFileName(book.Pages[at]));
         }
         catch (Exception) { return (null, ""); }

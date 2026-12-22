@@ -19,6 +19,10 @@ Write-Host 'Publishing (Release, self-contained)...'
 dotnet publish (Join-Path $root 'src\TierViewer') -c Release -p:Platform=x64 -r win-x64 --self-contained true -o $app -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 
+# Magick.NET ships the notices of the image libraries it bundles; pass them on.
+$magick = ([regex]::Match((Get-Content (Join-Path $root "src\TierViewer\TierViewer.csproj") -Raw), "Magick\.NET-Q8-x64`" Version=`"([^`"]+)")).Groups[1].Value
+Copy-Item "$env:USERPROFILE\.nuget\packages\magick.net-q8-x64\$magick\Notice.txt" (Join-Path $app "Magick.NET-NOTICE.txt")
+
 # Guard: nothing that looks like user data may be in the package.
 $bad = Get-ChildItem $app -Recurse -File | Where-Object {
     $_.Name -match '^(settings|library|\.tags|cookies)\.(json|txt)$' -or $_.Name -like '*.tags.json' }

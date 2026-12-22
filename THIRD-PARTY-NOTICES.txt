@@ -34,6 +34,17 @@ Microsoft Edge WebView2 SDK (Microsoft.Web.WebView2.*.dll)
   Licensed under the Microsoft WebView2 SDK license (BSD-style), which allows
   redistribution of these files with applications.
 
+Magick.NET and ImageMagick (Magick.*.dll, pictures and comics)
+  https://github.com/dlemstra/Magick.NET  Copyright 2013-2026 Dirk Lemstra.
+  Apache License 2.0. The bundled ImageMagick and image libraries have their own
+  licenses, listed in Magick.NET-NOTICE.txt.
+
+SharpCompress (SharpCompress.dll, comic archives)
+  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) 2025 Adam Hathcock.
+
+gallery-dl (not included; downloaded only if you ask for it)
+  https://github.com/mikf/gallery-dl  GNU GPL, version 2.
+
 The Movie Database (TMDB)
   Optional tag search. This product uses the TMDB API but is not endorsed or
   certified by TMDB. https://www.themoviedb.org

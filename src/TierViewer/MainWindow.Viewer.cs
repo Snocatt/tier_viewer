@@ -996,7 +996,7 @@ public partial class MainWindow
     /// <summary>Commands that mean nothing on a page and stay quiet while reading (their keys may be viewer keys).</summary>
     /// Picture commands (zoom, rotate, brightness) and favourite pages come with later slices.
     static bool VideoOnly(string cmd) =>
-        cmd is "pause" or "group:first" or "group:last" ||
+        cmd is "pause" or "group:first" or "group:last" or "abloop" ||
         cmd.StartsWith("seek:") || cmd.StartsWith("speed:") || cmd.StartsWith("frame:") || cmd.StartsWith("chapter:") ||
         CommandsById.GetValueOrDefault(cmd)?.Group is Groups.Audio or Groups.Subtitles or Groups.Video;
 }

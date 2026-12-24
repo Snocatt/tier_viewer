@@ -665,6 +665,27 @@ Done and verified in the app unless marked otherwise:
     without recent/last-opened; cleared at start and close); Save to library → library root (or a picked folder), renamed to
     "<info.json title> [site id]". Tested: board (rate, drag, series cover), series arena + result record, artist menu, gallery option
     show/hide and the other-site refusal. Not tested: volume/page arenas on screen, gallery-dl download and a real gallery fetch.
+## UX pass (2026-12-24, branch claude/project-thread-kvngsk)
+- Screen check in Korean with a dev build on a test library (`TIERP_DATA_DIR`), windows captured with PrintWindow and driven by UI Automation
+  from PowerShell (computer-use only grants the installed exe). Checked: main window at 900 / 1280 / 1700 px, all menu-bar menus, Preferences
+  (General, Playback, Tiers, Tags, Shortcuts), the command finder. Not checked: the other Preferences pages, Arena, Trophy Room, reader, dialogs.
+- Menu bar: the menu is docked first and the status text gets what is left, so the menus stay on one line.
+- Control bar (`LayoutControlBar` in MainWindow.Controls.cs): `ControlLeft` (transport), `ControlRight` (volume, CC, modes, tier segments; a
+  WrapPanel) and `ControlEnd` (fullscreen, playlist). When they do not fit in one row, ControlRight moves to a second row and wraps. Before,
+  the right group was cut off from the left in the default layout (volume, CC, random and repeat were invisible below ~1500 px).
+- `Hotkeys.Display` shows letters as on a keyboard: `t` → T, `T` → Shift+T, `Ctrl+l` → Ctrl+L (stored key names are unchanged).
+- Dates: `L.Date` / `L.Month` / `L.Day` (year first in Korean and Japanese). Group counts, "seconds", "unrated", "added" now use the string system.
+- New default keys: Ctrl+O open folder, Ctrl+Shift+O open files, Ctrl+Z undo (with u), Ctrl+F search (with /), Ctrl+B playlist panel, Shift+W hold folder.
+  Shown in menus; not pressed by hand (the test tools cannot send modified keys).
+- Start screen (`MainWindow.Start.cs`): until something is opened the video area shows open buttons with their keys, the drop hint, up to 5 recent
+  places (personal mode with recent items on) and links to the guided tour and shortcuts. `HideStart` removes it when a library opens.
+- Player basics (`MainWindow.Basics.cs`): subtitle timing Alt+← / Alt+→ (0.1 s, `sub:earlier` / `sub:later` / `sub:intime`), sound timing (menu only,
+  `audio:*`), screenshot Ctrl+S (`screenshot`: PNG of the video frame, no subtitles, to Pictures\\Tier Player, else `%APPDATA%\\TierPlayer\\Screenshots` when
+  Windows refuses Pictures), A-B loop Shift+L (`abloop`: start, end, off). mpv `reset-on-next-file` clears timing and loop for the next file;
+  Ctrl+R resets them too. Tested from the menus: subtitle timing, A-B loop, screenshot (fallback folder; Pictures was refused for the dev build).
+- Still open from the 2026-12-24 review: left-hand next/previous keys (Sean picks the keys), Image menu grouping, info text size, read-progress bar
+  per row, README + demo screenshots (ComfyUI can make safe sample covers).
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

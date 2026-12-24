@@ -68,6 +68,7 @@ public partial class MainWindow
         _stopped = false;
         double? start = Modes.Resume ? (item.Fingerprint is { } fpk ? Settings.Current.GetPosition(fpk) : null) ?? Settings.Current.GetPosition(item.Key) : null;
         _current = item;
+        PlayPauseButton.Content = _paused ? "\uE768" : "\uE769"; // the pause event only comes on a change
         _library.Playing = item;
         TourSaw("play");
         ResetSkim();

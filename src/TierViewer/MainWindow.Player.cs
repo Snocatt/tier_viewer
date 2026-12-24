@@ -53,7 +53,7 @@ public partial class MainWindow
             {
                 case "pause":
                     _paused = value is true;
-                    PlayPauseButton.Content = value is true ? "" : "";
+                    PlayPauseButton.Content = value is true || _current == null ? "" : "";
                     return;
                 case "volume" when value is double v:
                     _volumeFromMpv = true;

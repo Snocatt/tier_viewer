@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         Closing += (_, _) => SaveLastState();
         RestorePanelState();
         InitInsight();
+        InitStart();
 
         Playlist.PlayRequested += Play;
         Playlist.DetachToggleRequested += ToggleDetached;
@@ -158,7 +159,7 @@ public partial class MainWindow : Window
     {
         var item = _current;
         FileNameText.Text = item?.Name ?? (_library is { Items.Count: > 0 } ? L.T("main.xaml.Nothing playing: pick a video from the list", "Nothing playing: pick a video from the list")
-            : L.T("main.xaml.Open a folder to start (File › Open folder, or d", "Open a folder to start (File › Open folder, or drop it here)"));
+            : L.T("main.nothingOpen", "Nothing is open yet"));
         TierBadge.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item != null)
         {

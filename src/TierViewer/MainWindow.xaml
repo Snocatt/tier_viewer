@@ -125,6 +125,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -195,12 +196,15 @@
                                     ToolTip="{local:T 'main.The playing videos tier. Click one to rate it.', En='The playing video\'s tier. Click one to rate it.'}">
                                 <StackPanel x:Name="TierSegments" Orientation="Horizontal" />
                             </Border>
-                            <Border Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
+                        </WrapPanel>
+                        <!-- Fullscreen and the playlist button stay on the first row, at the right end. -->
+                        <StackPanel x:Name="ControlEnd" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="ControlEndLine" Width="1" Height="22" Background="{StaticResource BorderBrush}" Margin="8,0" />
                             <Button x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;"
                                     Tag="key:fullscreen" Click="Command_Click" />
                             <ToggleButton x:Name="PlaylistToggle" Style="{StaticResource IconButton}" Content="&#xE8FD;"
                                           IsChecked="True" Click="PlaylistToggle_Click" />
-                        </WrapPanel>
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -233,7 +237,7 @@
                                             ToolTip="{local:T 'main.Play everything', En='Play everything'}" Tag="key:clearscope" Click="Command_Click" />
                                 </StackPanel>
                             </Border>
-                        <TextBlock x:Name="FileNameText" Text="{local:T 'main.Open a folder to start (File › Open folder or drop it h', En='Open a folder to start (File › Open folder, or drop it here)'}"
+                        <TextBlock x:Name="FileNameText" Text="{local:T main.nothingOpen, En='Nothing is open yet'}"
                                    FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </DockPanel>
                     <!-- Per-file numbers: plays, time watched, favourite moments, tournament record. -->

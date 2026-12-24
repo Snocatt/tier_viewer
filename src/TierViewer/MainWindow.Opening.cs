@@ -165,6 +165,7 @@ public partial class MainWindow
         if (library.IsStreaming) _streaming = library;
         else _local = library;
         _library = library;
+        HideStart();
         _library.Message += Osd;
         _library.Changed += OnLibraryChanged;
         _library.Did += TourSaw;

@@ -152,13 +152,14 @@ public partial class MainWindow
         // Natural widths: both panels measure their children with unlimited width.
         double right = 0;
         foreach (UIElement child in ControlRight.Children) right += child.DesiredSize.Width;
-        bool stack = ControlLeft.DesiredSize.Width + right + 8 > room;
+        bool stack = ControlLeft.DesiredSize.Width + right + ControlEnd.DesiredSize.Width + (_controlsStacked ? 17 : 0) + 8 > room; // 17: the hidden divider
         if (stack != _controlsStacked)
         {
             _controlsStacked = stack;
             Grid.SetRow(ControlRight, stack ? 1 : 0);
             Grid.SetColumn(ControlRight, stack ? 0 : 1);
-            Grid.SetColumnSpan(ControlRight, stack ? 2 : 1);
+            Grid.SetColumnSpan(ControlRight, stack ? 3 : 1);
+            ControlEndLine.Visibility = stack ? Visibility.Collapsed : Visibility.Visible;
             ControlRight.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             ControlRight.Margin = new Thickness(0, stack ? 6 : 0, 0, 0);
         }

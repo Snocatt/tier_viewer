@@ -21,6 +21,14 @@ public static class PageDecoder
     /// <summary>Timing lines go here when the TIERP_READER_LOG environment variable names a file (size and speed checks).</summary>
     static readonly string? LogPath = Environment.GetEnvironmentVariable("TIERP_READER_LOG");
 
+    /// <summary>A timing line for the reader log (page turns, pictures reaching the screen); nothing without TIERP_READER_LOG.</summary>
+    public static void Log(string what)
+    {
+        if (LogPath == null) return;
+        try { lock (WicExtensions) File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss.fff}\t{what}\n"); }
+        catch (IOException) { }
+    }
+
     /// <summary>The page in <paramref name="bytes"/>, reduced to fit <paramref name="maxW"/> x <paramref name="maxH"/>
     /// device pixels (never enlarged). Null when no decoder can read it.</summary>
     public static BitmapSource? Decode(byte[] bytes, string name, int maxW, int maxH)

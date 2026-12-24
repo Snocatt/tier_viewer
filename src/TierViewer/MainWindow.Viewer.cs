@@ -117,6 +117,7 @@ public partial class MainWindow
     /// <summary>Open a volume in the reader (from Play: a list double-click, n/p, Insight).</summary>
     async void ShowVolume(MediaItem item)
     {
+        PageDecoder.Log("open\t" + item.FullPath);
         if (_reader == null) InitReader();
         if (!ReaderOpen) Stop(); // a playing video stops (saves its position and watch time)
         else EndReading();
@@ -412,6 +413,7 @@ public partial class MainWindow
         _shownSpread = spread;
         var order = Rtl ? Enumerable.Reverse(pics).ToList() : pics;
         _reader!.ShowPaged(order, TurnedFit, Settings.Current.ReaderEnlarge, Rtl, from);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => PageDecoder.Log($"shown\t{spread.First + 1}")); // after the picture is drawn
         StartAnimation(spread, order);
         var failed = pics.Select((p, k) => (p, k)).Where(x => x.p == null).Select(x => Path.GetFileName(_pages[spread.First + x.k])).ToList();
         _reader.ShowText(PageLabel(), failed.Count > 0 ? L.F("viewer.cantRead", "Can't show this page: {0}", string.Join(", ", failed)) : null);
@@ -482,6 +484,7 @@ public partial class MainWindow
             {
                 if (_readItem != item || !Strip || !_stripLoaded.Contains(index)) return;
                 if (b != null) NoteSize(index, (b.PixelWidth, b.PixelHeight));
+                PageDecoder.Log($"strip\t{index + 1}");
                 double w = StripWidth();
                 _reader!.SetStripPage(index, b, b != null ? w * b.PixelHeight / Math.Max(b.PixelWidth, 1) : SlotHeight(index, w));
             }
@@ -503,6 +506,7 @@ public partial class MainWindow
     void TurnPage(int delta)
     {
         if (!ReaderOpen || (_pages.Count > 0 && !_viewReady)) return;
+        PageDecoder.Log($"turn\t{delta}");
         TourSaw("page");
         if (_pages.Count == 0) { Step(delta); return; }
         int target;

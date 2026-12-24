@@ -6,6 +6,7 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        PageDecoder.Mark("app startup");
         Crash.Install(this); // unexpected errors: crash.log and a dialog instead of a silent close
         Backups.WaitForPrevious(e.Args); // a restart after a restore waits for the old copy to close
         // The uninstaller runs "tierp --unregister" to take the default-player entries out of Windows.
@@ -83,7 +84,8 @@ public partial class App : Application
         AppInfo.MigrateData(); // before anything reads settings or library.json
         // Privacy unless started with --personal or on something inside a trusted folder (Modes.cs).
         Modes.Decide(e.Args);
-        ExplorerMenu.Sync(); // the Explorer menu, when the preference is on and there is none yet
+        Warm.Start(e.Args); // a head start on the files given, while the window is built
+        Task.Run(ExplorerMenu.Sync); // the Explorer menu, when the preference is on and there is none yet (registry only)
         SingleInstance.Listen(paths => Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.OpenFromShell(paths)));
 
         // Every window (main, detached playlist, dialogs) gets the dark title bar and the app icon.

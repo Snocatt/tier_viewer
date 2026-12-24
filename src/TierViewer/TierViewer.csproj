@@ -15,6 +15,8 @@
     <Version>1.0.0-beta.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Copyright>Copyright (C) 2026 Snocatt</Copyright>
+    <!-- Published copies (install.ps1, the installer) carry ready-made machine code: a quicker start for about 8 MB. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
     <ApplicationIcon>..\..\assets\brand\tierp.ico</ApplicationIcon>
   </PropertyGroup>
 

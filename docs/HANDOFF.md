@@ -708,6 +708,13 @@ Done and verified in the app unless marked otherwise:
 - Still open from the list: start-up time, base memory, solid 7z (whole volume in memory, last page waits), AVIF/JXL
   decode speed, the page cache dropped on any size change, more formats (PSD, TGA, DDS, JP2, RAW), EXIF info display,
   Image menu grouping, "Unrated (1 video)" for a comic.
+- Start-up (item 4): the reader log has `start` lines (ms since the process began; `PageDecoder.Mark`). Where the time goes on
+  Sean's PC, comic given on the command line: runtime to `OnStartup` 110 ms, to the window constructor 190, layout file read 420
+  (about 145 ms of it is WPF's own first use of any control; the app's XAML is about 90), Loaded 540, opening 575, page on screen 750.
+  Done: `Warm.cs` reads and decodes the first page of the given picture / archive on a background thread while the window is
+  built (takes 45 ms, nothing kept), `ExplorerMenu.Sync` runs off the UI thread, `PublishReadyToRun` in the .csproj (+8 MB).
+  Result: page on screen 750 → 650-665 ms, window 605 → 540-555 ms (HoneyView: 250 ms). The rest is spread thin (WPF start,
+  window layout, list build); getting much lower means building the playlist panel and controls lazily.
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Untested / known gaps

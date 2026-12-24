@@ -48,7 +48,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        PageDecoder.Mark("window: begin");
         InitializeComponent();
+        PageDecoder.Mark("window: layout file read");
         BuildMenuBar();
         Config.Apply(Settings.Current);
         Loaded += OnLoaded;
@@ -92,6 +94,7 @@ public partial class MainWindow : Window
         };
         BuildTierSegments();
         SetupSeekHover();
+        PageDecoder.Mark("window: first half built");
 
         // The video area is a native (WinForms) window, so WPF drag events never reach it.
         VideoPanel.DragEnter += (_, e) =>

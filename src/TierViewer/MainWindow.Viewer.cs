@@ -422,7 +422,7 @@ public partial class MainWindow
         _shownSpread = spread;
         var order = Rtl ? Enumerable.Reverse(pics).ToList() : pics;
         _reader!.ShowPaged(order, TurnedFit, Settings.Current.ReaderEnlarge, Rtl, from);
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => PageDecoder.Log($"shown\t{spread.First + 1}")); // after the picture is drawn
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { PageDecoder.Log($"shown\t{spread.First + 1}"); PageDecoder.Mark("page on screen"); }); // after the picture is drawn
         StartAnimation(spread, order);
         var failed = pics.Select((p, k) => (p, k)).Where(x => x.p == null).Select(x => Path.GetFileName(_pages[spread.First + x.k])).ToList();
         _reader.ShowText(PageLabel(), failed.Count > 0 ? L.F("viewer.cantRead", "Can't show this page: {0}", string.Join(", ", failed)) : null);

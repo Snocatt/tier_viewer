@@ -29,6 +29,14 @@ public static class PageDecoder
         catch (IOException) { }
     }
 
+    /// <summary>A start-up timing line: milliseconds since the process started (reader log only).</summary>
+    public static void Mark(string what)
+    {
+        if (LogPath == null) return;
+        using var me = Process.GetCurrentProcess();
+        Log($"start\t{(DateTime.Now - me.StartTime).TotalMilliseconds:0} ms\t{what}");
+    }
+
     /// <summary>The page in <paramref name="bytes"/>, reduced to fit <paramref name="maxW"/> x <paramref name="maxH"/>
     /// device pixels (never enlarged). Null when no decoder can read it.</summary>
     public static BitmapSource? Decode(byte[] bytes, string name, int maxW, int maxH)

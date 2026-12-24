@@ -56,6 +56,7 @@ public partial class MainWindow
     void OnLoaded(object sender, RoutedEventArgs e)
     {
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
+        PageDecoder.Mark("loaded: begin");
         var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
         _shellPaths.Clear();
         var args = Modes.Paths(raw);
@@ -80,6 +81,7 @@ public partial class MainWindow
         if (CentralDb.Recovered is { } recovered)
             Dispatcher.BeginInvoke(() => MessageBox.Show(this, recovered, AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning),
                 System.Windows.Threading.DispatcherPriority.Background);
+        PageDecoder.Mark("loaded: opening the files given");
         if (args.Length > 0) OpenArgs(args, ShellChoice(raw));
         else ReopenLast();
         if (tour) StartTour();

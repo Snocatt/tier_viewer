@@ -23,6 +23,9 @@ public partial class MainWindow
     int _page, _readDir = +1;                 // _page: the first page shown (spreads: the spread's first page)
     bool _openAtEnd;                          // the previous volume opens on its last page (going back from page 1)
     readonly Dictionary<int, Task<BitmapSource?>> _pageCache = new();
+    // Pages decoded for the previous reader size: shown at once after a resize or fullscreen switch (scaled by WPF)
+    // while the page is decoded again for the new size.
+    readonly Dictionary<int, BitmapSource> _stalePages = new();
     (int W, int H, int B, int C) _decodeKey;    // what the cached pages were decoded for (size, brightness, contrast)
     int _brightness, _contrast;               // picture settings for pages (-100 to 100), this run only
     DispatcherTimer? _zoomTimer, _lensTimer;
@@ -152,6 +155,7 @@ public partial class MainWindow
             comicInfo = _book?.ComicInfo;
         }
         _pageCache.Clear();
+        _stalePages.Clear();
         _stripLoaded.Clear();
         _shownSpread = (-1, 0);
         _sizes = new (int, int)[_pages.Count];
@@ -354,8 +358,7 @@ public partial class MainWindow
     {
         if (_pages.Count == 0) return;
         _laidOut = _reader!.DeviceSize();
-        _pageCache.Clear();
-        _shownSpread = (-1, 0);
+        _shownSpread = (-1, 0); // the cache empties itself when the size pages are decoded for changes (PageTask)
         if (Strip) BuildStrip();
         ShowPage(_page);
     }
@@ -385,11 +388,14 @@ public partial class MainWindow
         var all = Task.WhenAll(tasks);
         if (all.IsCompletedSuccessfully) ShowDecoded(spread, tasks.Select(t => t.Result).ToList(), from);
         else
+        {
+            if (indexes.All(_stalePages.ContainsKey)) ShowDecoded(spread, indexes.Select(i => (BitmapSource?)_stalePages[i]).ToList(), from);
             all.ContinueWith(_ => Dispatcher.BeginInvoke(() =>
             {
                 if (_readItem == item && _page == spread.First && !Strip)
                     ShowDecoded(spread, tasks.Select(t => t.IsCompletedSuccessfully ? t.Result : null).ToList(), from);
             }));
+        }
         Prefetch(spread);
     }
 
@@ -432,7 +438,16 @@ public partial class MainWindow
     {
         var (w, h) = DecodeBox();
         int brightness = _brightness, contrast = _contrast;
-        if ((w, h, brightness, contrast) != _decodeKey) { _pageCache.Clear(); _decodeKey = (w, h, brightness, contrast); }
+        if ((w, h, brightness, contrast) != _decodeKey)
+        {
+            // Only the size changed: the pages already decoded stand in until the new ones are ready.
+            if ((brightness, contrast) != (_decodeKey.B, _decodeKey.C)) _stalePages.Clear();
+            else
+                foreach (var (i, old) in _pageCache)
+                    if (old.IsCompletedSuccessfully && old.Result is { } pic) _stalePages[i] = pic;
+            _pageCache.Clear();
+            _decodeKey = (w, h, brightness, contrast);
+        }
         if (_pageCache.TryGetValue(index, out var task) && !task.IsFaulted) return task;
         var path = _pages[index];
         var book = _book;
@@ -461,6 +476,8 @@ public partial class MainWindow
             if (i >= 0 && i < _pages.Count) PageTask(i);
         foreach (var far in _pageCache.Keys.Where(k => k < spread.First - 3 || k > after + 3).ToList())
             _pageCache.Remove(far);
+        foreach (var done in _stalePages.Keys.Where(k => k < spread.First - 3 || k > after + 3 || (_pageCache.TryGetValue(k, out var fresh) && fresh.IsCompleted)).ToList())
+            _stalePages.Remove(done);
     }
 
     // ---------------- vertical scroll ----------------
@@ -956,6 +973,7 @@ public partial class MainWindow
         _readItem = null;
         _readGeneration++;
         _pageCache.Clear();
+        _stalePages.Clear();
         _stripLoaded.Clear();
         _book?.Dispose();
         _book = null;

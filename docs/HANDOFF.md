@@ -721,6 +721,10 @@ Done and verified in the app unless marked otherwise:
   Windows default-apps registration stays on `CommonImageExtensions`; the Explorer menu covers all. Tested in the app with
   generated files of every type except camera raw (no sample files; untested). JPEG 2000 is slow (about 0.65 s a page).
 - Group count label (item 12): "(1 comic)" / "(N comics)" for groups of comics, "(N items)" for mixed (`PlaylistView.CountLabel`).
+- Resize / fullscreen (item 8): when only the reader size changes, the pages decoded for the old size are kept in
+  `_stalePages` and shown at once (WPF scales them) until the page is decoded again. A turn 250 ms after a resize: 6 ms, was
+  160-180 ms (AVIF pages). `Relayout` no longer clears the cache itself; `PageTask` does when the decode size changes.
+- Image menu (item 11): three headed groups, VIEW (layout, fit, Zoom submenu), PICTURE, THIS PAGE. Not looked at on screen.
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Untested / known gaps

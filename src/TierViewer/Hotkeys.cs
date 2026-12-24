@@ -134,8 +134,17 @@ public static class Hotkeys
         typeof(KeyEventArgs).GetProperty("IsExtendedKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             ?.GetValue(e) is true;
 
+    /// <summary>A letter key the way a keyboard shows it: "t" -> "T", "T" -> "Shift+T", "Ctrl+l" -> "Ctrl+L".</summary>
+    static string Letter(string key)
+    {
+        if (key.Length == 0 || !char.IsLetter(key[^1]) || (key.Length > 1 && key[^2] != '+')) return key;
+        string mods = key[..^1];
+        char c = key[^1];
+        return char.IsUpper(c) && !mods.Contains("Shift+") ? mods + "Shift+" + c : mods + char.ToUpperInvariant(c);
+    }
+
     /// <summary>A friendlier label for a key name ("Shift+LEFT" -> "Shift+←").</summary>
-    public static string Display(string key) => key
+    public static string Display(string key) => Letter(key)
         .Replace("RCtrl+", "Right Ctrl+").Replace("KP_ENTER", "Num Enter").Replace("KP_ADD", "Num +").Replace("KP_SUBTRACT", "Num −")
         .Replace("KP_MULTIPLY", "Num *").Replace("KP_DIVIDE", "Num /").Replace("KP_DEC", "Num .").Replace("KP", "Num ")
         .Replace("PGUP", "PgUp").Replace("PGDWN", "PgDn")

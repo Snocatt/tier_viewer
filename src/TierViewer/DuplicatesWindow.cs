@@ -99,7 +99,7 @@ public sealed class DuplicatesWindow : Window
                 row.Children.Add(check);
                 var tier = new TextBlock
                 {
-                    Text = item.Stars != null ? item.TierLabel : "unrated", Width = 70, Foreground = Theme.TierBrush(item.Stars),
+                    Text = item.Stars != null ? item.TierLabel : L.T("list.unrated", "unrated"), Width = 70, Foreground = Theme.TierBrush(item.Stars),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
                 DockPanel.SetDock(tier, Dock.Right);

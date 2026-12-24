@@ -36,6 +36,21 @@ public static class L
         catch (FormatException) { return string.Format(en, args); } // a broken translation never breaks the UI
     }
 
+    /// <summary>True when the UI language writes dates year first (Korean, Japanese).</summary>
+    static bool YearFirst => Settings.Current.Language is "ko" or "ja";
+
+    /// <summary>A date for lists: "Dec 24, 2026", or 2026-12-24 in Korean and Japanese.</summary>
+    public static string Date(DateTime t) =>
+        YearFirst ? t.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : t.ToString("MMM dd, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A month for group names: "December 2026", or 2026-12.</summary>
+    public static string Month(DateTime t) =>
+        YearFirst ? t.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) : t.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A day without the year: "Dec 24", or 12-24.</summary>
+    public static string Day(DateTime t) =>
+        YearFirst ? t.ToString("MM-dd", System.Globalization.CultureInfo.InvariantCulture) : t.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>A command's name (key <c>cmd.&lt;id&gt;</c>).</summary>
     public static string Cmd(string id, string en) => T("cmd." + id, en);
 

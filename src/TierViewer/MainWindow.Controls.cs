@@ -133,4 +133,35 @@ public partial class MainWindow
         _seekTip.VerticalOffset = -size.Height - 4;
         _seekTip.IsOpen = true;
     }
+
+    // ---------------- control bar layout ----------------
+
+    void ControlRow_SizeChanged(object sender, SizeChangedEventArgs e) => LayoutControlBar();
+
+    bool _controlsStacked;
+
+    /// <summary>
+    /// The transport buttons and the right group (volume, play modes, tiers) share one row while both fit.
+    /// In a narrow video area the right group gets its own row, where it wraps, so nothing is cut off.
+    /// </summary>
+    void LayoutControlBar()
+    {
+        // The room there really is: the row itself can be arranged wider than the bar and be cut off.
+        double room = ControlBar.ActualWidth - ControlBar.Padding.Left - ControlBar.Padding.Right;
+        if (room <= 0) return;
+        // Natural widths: both panels measure their children with unlimited width.
+        double right = 0;
+        foreach (UIElement child in ControlRight.Children) right += child.DesiredSize.Width;
+        bool stack = ControlLeft.DesiredSize.Width + right + 8 > room;
+        if (stack != _controlsStacked)
+        {
+            _controlsStacked = stack;
+            Grid.SetRow(ControlRight, stack ? 1 : 0);
+            Grid.SetColumn(ControlRight, stack ? 0 : 1);
+            Grid.SetColumnSpan(ControlRight, stack ? 2 : 1);
+            ControlRight.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            ControlRight.Margin = new Thickness(0, stack ? 6 : 0, 0, 0);
+        }
+        ControlRight.MaxWidth = stack ? room : double.PositiveInfinity;
+    }
 }

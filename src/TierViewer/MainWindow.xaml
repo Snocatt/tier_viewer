@@ -87,9 +87,10 @@
                         </StackPanel>
                     </Border>
                 </Button>
-                <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
+                <!-- The menu takes the room it needs first; the status text gets what is left (and trims). -->
+                <Menu x:Name="MainMenu" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="14" />
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"
                            VerticalAlignment="Center" Margin="12,0,6,0" MaxWidth="600" TextTrimming="CharacterEllipsis" />
-                <Menu x:Name="MainMenu" VerticalAlignment="Center" FontSize="14" />
             </DockPanel>
         </Border>
 
@@ -110,7 +111,7 @@
             </WindowsFormsHost>
 
             <!-- Control bar: seek, transport, volume, random, tier filter, fullscreen, playlist. -->
-            <Border x:Name="ControlBar" Grid.Row="1" Grid.Column="0" Background="{StaticResource PanelBrush}"
+            <Border x:Name="ControlBar" Grid.Row="1" Grid.Column="0" Background="{StaticResource PanelBrush}" SizeChanged="ControlRow_SizeChanged"
                     Padding="16,8,16,6">
                 <StackPanel>
                     <Grid>
@@ -118,15 +119,25 @@
                         <!-- Favourite moments (c): marks on the seek bar. -->
                         <Canvas x:Name="MomentLayer" IsHitTestVisible="True" Background="{x:Null}" />
                     </Grid>
-                    <DockPanel Margin="0,4,0,0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Two groups on one row; when they don't fit, the right group moves to a row of its own
+                         and wraps there (LayoutControlBar in MainWindow.Controls.cs). -->
+                    <Grid x:Name="ControlRow" Margin="0,4,0,0" SizeChanged="ControlRow_SizeChanged">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="ControlLeft" Orientation="Horizontal" VerticalAlignment="Center" SizeChanged="ControlRow_SizeChanged">
                             <!-- Each transport button shows its current key underneath (set in UpdateBadges). -->
                             <StackPanel VerticalAlignment="Center">
                                 <Button x:Name="PrevButton" Style="{StaticResource IconButton}" Content="&#xE892;" Tag="key:prev" Click="Command_Click" />
                                 <TextBlock x:Name="HintPrev" Style="{StaticResource KeyHint}" />
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center" Margin="4,0">
-                                <Button x:Name="PlayPauseButton" Style="{StaticResource PlayButton}" Content="&#xE769;"
+                                <Button x:Name="PlayPauseButton" Style="{StaticResource PlayButton}" Content="&#xE768;"
                                         Tag="key:pause" Click="Command_Click" />
                                 <TextBlock x:Name="HintPlay" Style="{StaticResource KeyHint}" />
                             </StackPanel>
@@ -150,7 +161,8 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <WrapPanel x:Name="ControlRight" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   SizeChanged="ControlRow_SizeChanged">
                             <TextBlock x:Name="VolumeIcon" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="16" Background="Transparent" Cursor="Hand"
                                        MouseLeftButtonUp="VolumeIcon_Click"
                                        VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -188,8 +200,8 @@
                                     Tag="key:fullscreen" Click="Command_Click" />
                             <ToggleButton x:Name="PlaylistToggle" Style="{StaticResource IconButton}" Content="&#xE8FD;"
                                           IsChecked="True" Click="PlaylistToggle_Click" />
-                        </StackPanel>
-                    </DockPanel>
+                        </WrapPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
 

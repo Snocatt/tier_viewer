@@ -105,9 +105,9 @@ public sealed partial class PreferencesWindow
     {
         var page = new StackPanel();
         page.Children.Add(Section(L.T("preferences.general.Seeking", "Seeking")));
-        page.Children.Add(Ui.Row(L.T("preferences.general.Arrow keys ← →", "Arrow keys ← →"), _seek, "seconds"));
-        page.Children.Add(Ui.Row(L.T("preferences.general.Shift + arrow keys", "Shift + arrow keys"), _seekLong, "seconds"));
-        page.Children.Add(Ui.Row(L.T("preferences.general.Right Ctrl + arrow keys", "Right Ctrl + arrow keys"), _seekHuge, "seconds"));
+        page.Children.Add(Ui.Row(L.T("preferences.general.Arrow keys ← →", "Arrow keys ← →"), _seek, L.T("preferences.general.seconds", "seconds")));
+        page.Children.Add(Ui.Row(L.T("preferences.general.Shift + arrow keys", "Shift + arrow keys"), _seekLong, L.T("preferences.general.seconds", "seconds")));
+        page.Children.Add(Ui.Row(L.T("preferences.general.Right Ctrl + arrow keys", "Right Ctrl + arrow keys"), _seekHuge, L.T("preferences.general.seconds", "seconds")));
         page.Children.Add(Ui.Row(L.T("preferences.general.Quick skim shows", "Quick skim shows"), _skim, L.T("preferences.general.seconds at 5 points of each file", "seconds at 5 points of each file")));
         page.Children.Add(Section(L.T("preferences.general.Files", "Files")));
         page.Children.Add(Ui.Spaced(_resume));

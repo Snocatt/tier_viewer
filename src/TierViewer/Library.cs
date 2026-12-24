@@ -552,7 +552,7 @@ public sealed partial class Library
     static string Describe(Entry? before, Entry? after)
     {
         static string Tier(Entry? e) =>
-            e?.Tier is { } t ? Config.Tiers.FirstOrDefault(x => x.Folder == t)?.Label ?? t : "unrated";
+            e?.Tier is { } t ? Config.Tiers.FirstOrDefault(x => x.Folder == t)?.Label ?? t : L.T("list.unrated", "unrated");
         var parts = new List<string>();
         if (Tier(before) != Tier(after)) parts.Add($"{Tier(before)} → {Tier(after)}");
         var b = before?.Tags ?? new List<string>();

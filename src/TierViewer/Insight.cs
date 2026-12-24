@@ -60,7 +60,7 @@ public static partial class Insight
         var fresh = items.Where(i => U(i)?.LastPlayed is not { } last || (now - last).TotalDays > 7).ToList();
         var pool = fresh.Count >= 5 ? fresh : items.ToList();
         Add("random", "Enjoy", L.T("insight.Random Pick", "Random Pick"), L.T("insight.A few random picks, new every day.", "A few random picks, new every day."),
-            pool.OrderBy(i => i.Number).OrderBy(_ => rnd.Next()).Take(5).Select(i => (i, i.Stars == null ? "unrated" : L.F("insight.{} tier", "{0} tier", i.TierLabel))));
+            pool.OrderBy(i => i.Number).OrderBy(_ => rnd.Next()).Take(5).Select(i => (i, i.Stars == null ? L.T("list.unrated", "unrated") : L.F("insight.{} tier", "{0} tier", i.TierLabel))));
 
         // ---- Rediscover ----
         Add("gems", "Rediscover", L.T("insight.Forgotten Gems", "Forgotten Gems"), L.T("insight.Your top tiers, not played for over 2 months.", "Your top tiers, not played for over 2 months."),
@@ -73,7 +73,7 @@ public static partial class Insight
         Add("never", "Rediscover", L.T("insight.Never Watched", "Never Watched"), L.T("insight.Never played in Tier Player yet. Newest first.", "Never played in Tier Player yet. Newest first."),
             items.Where(i => U(i) is not { } u || (u.Plays == 0 && u.Opens == 0 && u.Seconds < 1))
                 .OrderByDescending(i => i.Modified)
-                .Select(i => (i, "added " + i.Modified.ToString(i.Modified.Year == now.Year ? "MMM d" : "MMM yyyy"))));
+                .Select(i => (i, L.F("insight.added", "added {0}", i.Modified.Year == now.Year ? L.Day(i.Modified) : L.Month(i.Modified)))));
 
         // ---- Re-rate ----
         Add("rising", "Re-rate", L.T("insight.Rising Stars", "Rising Stars"), L.T("insight.Not in the top tier, but you keep coming back. P", "Not in the top tier, but you keep coming back. Promote?"),
@@ -186,7 +186,7 @@ public sealed class InsightView : UserControl
             _body.Children.Add(new TextBlock { Text = L.T("insight.Insight", "Insight"), FontSize = 30, FontWeight = FontWeights.SemiBold });
             var hint = L.F("insight.{} files. Click a cover to play its group from t", "{0} files. Click a cover to play its group from there.", fileCount);
             if (HomeKey != "") hint += L.F("insight.{} opens this screen again.", "  {0} opens this screen again.", HomeKey);
-            _body.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 14, Margin = new Thickness(0, 2, 0, 8) });
+            _body.Children.Add(new TextBlock { Text = hint, Foreground = Find("MutedBrush"), FontSize = 14, Margin = new Thickness(0, 2, 0, 8), TextWrapping = TextWrapping.Wrap });
             if (MixedKinds) _body.Children.Add(KindSwitch());
             if (Steps.Count > 0)
             {

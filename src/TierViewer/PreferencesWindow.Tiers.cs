@@ -40,7 +40,7 @@ public sealed partial class PreferencesWindow
         page.Children.Add(_tierList);
         page.Children.Add(_addTier);
         page.Children.Add(Related(Cmd(L.T("preferences.tiers.Reorganize folders by tags…", "Reorganize folders by tags…"), "reorganize"), Cmd(L.T("preferences.tiers.Tier in file names…", "Tier in file names…"), "tiernames"),
-            Cmd("Export tier list image…", "exportimage")));
+            Cmd(L.Cmd("exportimage", "Export tier list image…"), "exportimage")));
         return page;
     }
 

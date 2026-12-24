@@ -196,7 +196,7 @@ public static class PlaylistColumns
     static GroupKey[] One(string value, string label, string order) => new[] { new GroupKey(value, label, order) };
 
     static GroupKey[] Month(DateTime? local) => local is { } t
-        ? One(t.ToString("yyyy-MM"), t.ToString("MMMM yyyy", CultureInfo.InvariantCulture), (999999 - (t.Year * 100 + t.Month)).ToString("D6"))
+        ? One(t.ToString("yyyy-MM"), L.Month(t), (999999 - (t.Year * 100 + t.Month)).ToString("D6"))
         : Array.Empty<GroupKey>();
 
     /// <summary>Columns the list can be grouped by, besides tier / folder / tags (the three tabs). Tag category
@@ -241,7 +241,7 @@ public static class PlaylistColumns
 
     // ---------------- values shared with the search words ----------------
 
-    public static string Date(DateTime t) => t.ToString("MMM dd, yyyy", CultureInfo.InvariantCulture);
+    public static string Date(DateTime t) => L.Date(t);
 
     /// <summary>"today", "3 d ago", then a date (<paramref name="utc"/> is a UTC time).</summary>
     static string Ago(DateTime utc)

@@ -219,7 +219,7 @@ public sealed class ArenaPickWindow : Window
             case 4: ordered = matches.OrderBy(i => Day(i.Online!) ?? DateTime.MaxValue); label = i => Day(i.Online!)?.ToString("yyyy-MM-dd") ?? L.T("arenapick.date ?", "date ?"); break;
             case 5: ordered = matches.OrderByDescending(i => i.Duration ?? TimeSpan.Zero); label = i => i.DurationText; break;
             case 6: ordered = matches.OrderBy(i => i.Duration ?? TimeSpan.MaxValue); label = i => i.DurationText; break;
-            case 7: ordered = matches.OrderByDescending(i => i.Stars ?? 0); label = i => i.Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "unrated"; break;
+            case 7: ordered = matches.OrderByDescending(i => i.Stars ?? 0); label = i => i.Stars is { } s ? Config.ByStars(s)?.Label ?? "" : L.T("list.unrated", "unrated"); break;
             default: ordered = matches.OrderBy(_ => Random.Shared.Next()); break;
         }
         var entries = ordered.Take(count).ToList();

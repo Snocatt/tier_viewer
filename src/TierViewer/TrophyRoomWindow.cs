@@ -171,7 +171,7 @@ public sealed class TrophyRoomWindow : Window
             foreach (var (item, from, to, at) in rows)
             {
                 n++;
-                p.Children.Add(new TextBlock { Text = $"{TierLabel(from)} → {TierLabel(to)}    {item.Name}    ({at.ToLocalTime():MMM d})", TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 2) });
+                p.Children.Add(new TextBlock { Text = $"{TierLabel(from)} → {TierLabel(to)}    {item.Name}    ({L.Day(at.ToLocalTime())})", TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 2) });
             }
             if (n == 0) p.Children.Add(Ui.Note(L.T("trophyroom.None this month.", "None this month.")));
         }

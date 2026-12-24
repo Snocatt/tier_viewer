@@ -333,7 +333,7 @@ public partial class PlaylistView : UserControl
             var shown = g.Items.Where(Matches).ToList();
             if (shown.Count == 0) continue; // the search leaves nothing in this group
             bool folded = _folded.Contains(g.Id);
-            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = $"({shown.Count} {(shown.Count == 1 ? "video" : "videos")})",
+            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = shown.Count == 1 ? L.T("list.count1", "(1 video)") : L.F("list.countN", "({0} videos)", shown.Count),
                                Summary = Summary(shown, " · "),
                                Folded = folded, Scoped = Scope.ContainsKey(g.Id), IsTier = g.IsTier, Stars = g.Stars });
             if (folded) continue;

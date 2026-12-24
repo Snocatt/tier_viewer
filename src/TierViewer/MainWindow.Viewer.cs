@@ -38,6 +38,7 @@ public partial class MainWindow
     double _readSeconds;
     bool _readPlayCounted, _readReachedEnd;
     DispatcherTimer? _resizeTimer;
+    (int W, int H) _laidOut;                  // the reader area (device pixels) the pages were last laid out for
     (int Page, double Y)? _beforeClick;
 
     bool ReaderOpen => _readItem != null;
@@ -92,7 +93,8 @@ public partial class MainWindow
             _resizeTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) =>
             {
                 _resizeTimer!.Stop();
-                if (ReaderReady) Relayout();
+                // Only a real change of the area: the first layout of a just-opened reader must not decode every page again.
+                if (ReaderReady && _reader!.DeviceSize() != _laidOut) Relayout();
             }, Dispatcher);
             _resizeTimer.Stop();
             _resizeTimer.Start();
@@ -207,6 +209,10 @@ public partial class MainWindow
         _page = start;
         bool atEnd = _openAtEnd;
         _openAtEnd = false;
+        // The reader may have just become visible: settle its size first, so the first pages are decoded once, for the
+        // size they are shown at (not at full size and then again).
+        _reader.UpdateLayout();
+        _laidOut = _reader.DeviceSize();
         if (Strip) { BuildStrip(); ShowPage(start, from: atEnd ? +1 : -1); }
         else ShowPage(start, from: atEnd ? +1 : -1);
         _reader.ShowMode(ModeText());
@@ -304,6 +310,8 @@ public partial class MainWindow
     (int W, int H) DecodeBox()
     {
         var (w, h) = _reader!.DeviceSize();
+        if (w <= 0 || h <= 0) // not laid out yet: the screen is the most a page can need
+            (w, h) = ((int)SystemParameters.PrimaryScreenWidth * 2, (int)SystemParameters.PrimaryScreenHeight * 2);
         // Zoomed in or magnifying: decode bigger so the enlarged picture stays sharp (never past the file's own size).
         double sharp = Math.Max(_reader.LensOn ? 2.5 : 1, Strip ? 1 : _reader.Zoom);
         if (Strip) return ((int)Math.Ceiling(StripWidth() * sharp * VisualTreeHelper.GetDpi(_reader).DpiScaleX), Big);
@@ -345,6 +353,7 @@ public partial class MainWindow
     void Relayout()
     {
         if (_pages.Count == 0) return;
+        _laidOut = _reader!.DeviceSize();
         _pageCache.Clear();
         _shownSpread = (-1, 0);
         if (Strip) BuildStrip();
@@ -444,6 +453,8 @@ public partial class MainWindow
     /// forget pages further away.</summary>
     void Prefetch((int First, int Count) spread)
     {
+        // Zoomed in on this page and the zoom ends with the page: bigger copies of the neighbours would only be thrown away.
+        if (_reader!.Zoom > 1 && !Settings.Current.ReaderKeepZoom) return;
         int after = spread.First + spread.Count, before = spread.First - 1;
         var ahead = _readDir > 0 ? new[] { after, after + 1, after + 2, before, before - 1 } : new[] { before, before - 1, before - 2, after, after + 1 };
         foreach (var i in ahead)

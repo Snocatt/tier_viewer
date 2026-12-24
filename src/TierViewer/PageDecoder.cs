@@ -67,7 +67,7 @@ public static class PageDecoder
             try
             {
                 var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
-                return (frame.PixelWidth, frame.PixelHeight);
+                return Orientation(frame) >= 5 ? (frame.PixelHeight, frame.PixelWidth) : (frame.PixelWidth, frame.PixelHeight);
             }
             catch (Exception) { }
         }
@@ -102,12 +102,56 @@ public static class PageDecoder
         return result;
     }
 
-    static double Scale(int w, int h, int maxW, int maxH) =>
-        w <= 0 || h <= 0 || maxW <= 0 || maxH <= 0 ? 1 : Math.Min(1, Math.Min((double)maxW / w, (double)maxH / h));
+    /// <summary>The most pixels one decoded page may have (400 MB as BGRA). Past about 500 million pixels Windows cannot
+    /// hold a picture in one piece at all; a very large scan zoomed to its own size is shown at this size instead.</summary>
+    const double MaxPixels = 100e6;
+
+    static double Scale(int w, int h, int maxW, int maxH)
+    {
+        if (w <= 0 || h <= 0) return 1;
+        double s = maxW <= 0 || maxH <= 0 ? 1 : Math.Min(1, Math.Min((double)maxW / w, (double)maxH / h));
+        return Math.Min(s, Math.Sqrt(MaxPixels / ((double)w * h)));
+    }
+
+    /// <summary>How the camera held the picture (EXIF orientation 1-8; 1: upright). Windows does not turn pictures itself.</summary>
+    static int Orientation(BitmapFrame frame)
+    {
+        try
+        {
+            if (frame.Metadata is not BitmapMetadata meta) return 1;
+            foreach (var query in new[] { "/app1/ifd/{ushort=274}", "/ifd/{ushort=274}", "/app1/{ushort=0}/{ushort=274}" })
+                if (meta.ContainsQuery(query) && meta.GetQuery(query) is ushort o && o is >= 1 and <= 8) return o;
+        }
+        catch (Exception) { }
+        return 1;
+    }
+
+    /// <summary>The picture turned upright for EXIF orientation <paramref name="o"/>.</summary>
+    static BitmapSource Upright(BitmapSource image, int o)
+    {
+        var m = o switch
+        {
+            2 => new Matrix(-1, 0, 0, 1, 0, 0),  // mirrored
+            3 => new Matrix(-1, 0, 0, -1, 0, 0), // upside down
+            4 => new Matrix(1, 0, 0, -1, 0, 0),
+            5 => new Matrix(0, 1, 1, 0, 0, 0),
+            6 => new Matrix(0, 1, -1, 0, 0, 0),  // turn a quarter clockwise
+            7 => new Matrix(0, -1, -1, 0, 0, 0),
+            8 => new Matrix(0, -1, 1, 0, 0, 0),  // turn a quarter anticlockwise
+            _ => Matrix.Identity,
+        };
+        if (m.IsIdentity) return image;
+        var turned = new TransformedBitmap(image, new MatrixTransform(m));
+        var copy = new WriteableBitmap(turned); // one plain bitmap, so drawing does not redo the turn
+        copy.Freeze();
+        return copy;
+    }
 
     static BitmapSource Wic(byte[] bytes, int maxW, int maxH)
     {
         var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+        int turn = Orientation(frame);
+        if (turn >= 5) (maxW, maxH) = (maxH, maxW); // lying on its side in the file: the box is for the upright picture
         double s = Scale(frame.PixelWidth, frame.PixelHeight, maxW, maxH);
         var image = new BitmapImage();
         image.BeginInit();
@@ -117,7 +161,7 @@ public static class PageDecoder
         if (s < 1) image.DecodePixelWidth = Math.Max(1, (int)Math.Round(frame.PixelWidth * s));
         image.EndInit();
         image.Freeze();
-        return image;
+        return Upright(image, turn);
     }
 
     static BitmapSource Magick(byte[] bytes, int maxW, int maxH)

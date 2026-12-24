@@ -691,6 +691,25 @@ Done and verified in the app unless marked otherwise:
 - Still open from the 2026-12-24 review: Image menu grouping, info text size, read-progress bar
   per row, README + demo screenshots (ComfyUI can make safe sample covers).
 
+## Viewer speed check (2026-12-24, branch claude/project-thread-pxppyw)
+- Compared with HoneyView 5.53 on generated test comics; the report with all numbers and the 12-item list is a Claude Doc
+  (https://claude.ai/artifact/TpAxLLh6TMNS1B38VBGupE). Page turns are faster than HoneyView (6 ms vs 35 ms); start-up
+  (0.75-1.1 s vs 0.25 s) and memory are worse.
+- `TIERP_READER_LOG` also logs `open`, `turn`, `shown` (after the picture is drawn) and `strip` lines.
+- Fixed (items 1-3): (1) the first pages of a just-opened volume were decoded at full size and then again at screen size:
+  `ShowVolume` calls `_reader.UpdateLayout()` before the first `ShowPage`, the resize timer relayouts only when
+  `DeviceSize()` differs from `_laidOut`, and `DecodeBox` falls back to twice the screen when the area has no size.
+  (2) `PageDecoder.Scale` caps a decoded page at 100 million pixels (`MaxPixels`); before, a 24000x24000 picture at
+  its own size came back as 1x1 and a 280 MP one took 1.3 GB. Zoomed in without Keep zoom, `Prefetch` does nothing.
+  (3) EXIF orientation: `PageDecoder.Orientation` / `Upright` turn WIC-decoded pictures (the Magick path already did);
+  `Measure` swaps width and height for orientations 5-8. Tested: 8 orientations against the upright original, the cap on
+  100 / 280 / 576 MP files, one decode per page on open (JPG, AVIF, giant folder 1.9 GB → 0.6 GB), page turns unchanged.
+  Not tested on screen: zooming a giant picture in the app (tiled drawing past 100 MP is still not built).
+- Still open from the list: start-up time, base memory, solid 7z (whole volume in memory, last page waits), AVIF/JXL
+  decode speed, the page cache dropped on any size change, more formats (PSD, TGA, DDS, JP2, RAW), EXIF info display,
+  Image menu grouping, "Unrated (1 video)" for a comic.
+- Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

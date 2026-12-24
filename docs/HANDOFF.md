@@ -683,7 +683,12 @@ Done and verified in the app unless marked otherwise:
   `audio:*`), screenshot Ctrl+S (`screenshot`: PNG of the video frame, no subtitles, to Pictures\\Tier Player, else `%APPDATA%\\TierPlayer\\Screenshots` when
   Windows refuses Pictures), A-B loop Shift+L (`abloop`: start, end, off). mpv `reset-on-next-file` clears timing and loop for the next file;
   Ctrl+R resets them too. Tested from the menus: subtitle timing, A-B loop, screenshot (fallback folder; Pictures was refused for the dev build).
-- Still open from the 2026-12-24 review: left-hand next/previous keys (Sean picks the keys), Image menu grouping, info text size, read-progress bar
+- **a / d = previous / next** (Sean, 2026-12-24; left-hand keys). Videos: a and d added to `prev` / `next` (n, p, PgUp/PgDn stay). Reader: a / d turn
+  pages, fit moved to s, layout to w, shift pairs to Shift+W, fit-back has no key. Quick tags on a / d keep their place without a key: `-:tag` in
+  the quick-tag list (`Config.NoKey`; default list is now `s:scenery,g:music,h:rewatch,j:edit,-:action,-:people`). `Settings.MoveKeysAd` (flag
+  `KeysAd`) converts existing settings once: quick-tag keys a/d become `-`, changed key lists get the new keys; other custom keys are untouched.
+  Tested: migration of a settings file, a / d on videos, a / d / s in the reader.
+- Still open from the 2026-12-24 review: Image menu grouping, info text size, read-progress bar
   per row, README + demo screenshots (ComfyUI can make safe sample covers).
 
 ## Untested / known gaps

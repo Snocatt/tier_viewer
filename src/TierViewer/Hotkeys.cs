@@ -25,7 +25,8 @@ public static class Hotkeys
         list.InsertRange(at, Config.Tiers.Select(t =>
             new Command($"rate:{t.Stars}", t.Extra ? L.F("cmd.rate:extra", "Rate {0}", t.Label) : L.F("cmd.rate:n", "Rate {0} ({1} stars)", t.Label, t.Stars), MainWindow.Groups.Rate,
                 t.Key is >= 1 and <= 9 ? new[] { t.Key.ToString(), "KP" + t.Key } : Array.Empty<string>())));
-        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, L.F("cmd.tag:n", "Tag \"{0}\" on / off", k.Tag), MainWindow.Groups.Tag, new[] { k.Key })));
+        list.AddRange(Config.TagKeys.Select(k => new Command("tag:" + k.Tag, L.F("cmd.tag:n", "Tag \"{0}\" on / off", k.Tag), MainWindow.Groups.Tag,
+            k.Key == Config.NoKey ? Array.Empty<string>() : new[] { k.Key })));
         return list;
     }
 

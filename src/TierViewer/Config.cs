@@ -11,7 +11,9 @@ public static class Config
 
     /// <summary>"stars:folder" pairs. The number prefix only makes folders sort best-first in Explorer.</summary>
     public const string TierSpec = "5:1_S,4:2_A,3:3_B,2:4_C,1:5_D";
-    public const string TagSpec = "a:action,s:scenery,d:people,g:music,h:rewatch,j:edit";
+    public const string TagSpec = "s:scenery,g:music,h:rewatch,j:edit,-:action,-:people";
+    /// <summary>In a quick-tag list, the key of a tag that has none (a and d went to previous / next).</summary>
+    public const string NoKey = "-";
     /// <summary>Tiers that can be added after D (number keys 6-9).</summary>
     public const int MaxExtraTiers = 4;
     /// <summary>Sort value for unrated items: below every tier.</summary>

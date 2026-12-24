@@ -194,6 +194,8 @@ public sealed class Settings
     public bool TitleShowsName { get; set; } = true;
     /// <summary>The one-time note about Privacy and personal mode has been shown.</summary>
     public bool ModesExplained { get; set; }
+    /// <summary>The a / d keys were handed to previous / next (2026-12-24); see <see cref="MoveKeysAd"/>.</summary>
+    public bool KeysAd { get; set; }
     /// <summary>"Remember" chosen at the first run (or in Preferences): every start is personal mode.</summary>
     public bool AlwaysPersonal { get; set; }
     /// <summary>The first-run welcome (remember question, guide offer) has been shown.</summary>
@@ -267,14 +269,35 @@ public sealed class Settings
             {
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
                 s.Existing = true;
+                if (!s.KeysAd) s.MoveKeysAd();
                 return s;
             }
         }
         catch { /* a broken file falls back to defaults; it is rewritten on the next save */ }
-        return new();
+        return new() { KeysAd = true };
     }
 
     /// <summary>Atomic: write .tmp, keep .bak, then replace.</summary>
+    /// <summary>
+    /// One-time change for settings from before a / d meant previous / next: quick tags on a or d keep their place
+    /// in the list without a key, and key lists the user changed get the new keys (viewer: fit on s, layout on w).
+    /// Keys the user gave to other commands are left alone.
+    /// </summary>
+    void MoveKeysAd()
+    {
+        KeysAd = true;
+        TagKeys = string.Join(",", Config.ParseTags(TagKeys).Select(p => $"{(p.Item1 is "a" or "d" ? Config.NoKey : p.Item1)}:{p.Item2}"));
+        void Add(string id, string key) { if (Hotkeys.TryGetValue(id, out var keys) && !keys.Contains(key)) keys.Add(key); }
+        void Swap(string id, string from, string? to)
+        {
+            if (!Hotkeys.TryGetValue(id, out var keys) || !keys.Remove(from)) return;
+            if (to != null && !keys.Contains(to)) keys.Add(to);
+        }
+        Add("next", "d"); Add("prev", "a"); Add("view:next", "d"); Add("view:prev", "a");
+        Swap("view:layout", "d", "w"); Swap("view:shift", "D", "W"); Swap("view:fit", "a", "s"); Swap("view:fitback", "A", null);
+        Save();
+    }
+
     public void Save()
     {
         try

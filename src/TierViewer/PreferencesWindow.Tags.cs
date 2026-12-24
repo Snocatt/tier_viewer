@@ -37,7 +37,7 @@ public sealed partial class PreferencesWindow
     {
         var page = new StackPanel();
         page.Children.Add(Section(L.T("preferences.tags.Quick tags", "Quick tags")));
-        page.Children.Add(Ui.Muted(L.T("preferences.tags.Quick-tag keys (key:tag, separated by commas)", "Quick-tag keys (key:tag, separated by commas)")));
+        page.Children.Add(Ui.Muted(L.T("preferences.tags.quickKeys", "Quick-tag keys (key:tag, separated by commas; - for a tag without a key)")));
         page.Children.Add(_tagKeys);
 
         page.Children.Add(Section(L.T("preferences.tags.Tag search", "Tag search")));

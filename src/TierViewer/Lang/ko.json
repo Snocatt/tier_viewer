@@ -609,6 +609,7 @@
   "basics.loopOff": "A-B 구간 반복: 끔",
   "basics.loopA": "A-B 구간 반복: {0}부터. 끝에서 한 번 더 누르세요.",
   "basics.loopOn": "A-B 구간 반복: {0} ~ {1}",
+  "preferences.tags.quickKeys": "빠른 태그 키 (키:태그, 쉼표로 구분. 키 없는 태그는 -)",
   "main.nothingOpen": "아직 연 것이 없습니다",
   "start.title": "폴더를 열어 시작하세요",
   "start.hint": "폴더 안의 영상과 만화가 하나의 목록이 되고, 보면서 바로 평가할 수 있습니다. 폴더나 파일을 여기로 끌어다 놓아도 됩니다.",

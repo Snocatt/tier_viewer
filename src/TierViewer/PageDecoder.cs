@@ -16,7 +16,8 @@ namespace TierViewer;
 public static class PageDecoder
 {
     static readonly HashSet<string> WicExtensions = new(StringComparer.OrdinalIgnoreCase)
-    { ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp" }; // WebP: Windows 10/11 ship a codec; Magick.NET if not
+    { ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", // WebP: Windows 10/11 ship a codec; Magick.NET if not
+      ".ico", ".jxr", ".wdp", ".hdp" };
 
     /// <summary>Timing lines go here when the TIERP_READER_LOG environment variable names a file (size and speed checks).</summary>
     static readonly string? LogPath = Environment.GetEnvironmentVariable("TIERP_READER_LOG");
@@ -52,7 +53,7 @@ public static class PageDecoder
         if (result == null)
         {
             how = "magick";
-            try { result = Magick(bytes, maxW, maxH); }
+            try { result = Magick(bytes, name, maxW, maxH); }
             catch (Exception) { result = null; }
         }
         if (LogPath != null)
@@ -81,7 +82,7 @@ public static class PageDecoder
         }
         try
         {
-            var info = new MagickImageInfo(bytes);
+            var info = Hint(name) is { } format ? new MagickImageInfo(bytes, new MagickReadSettings { Format = format }) : new MagickImageInfo(bytes);
             return ((int)info.Width, (int)info.Height);
         }
         catch (Exception) { return (0, 0); }
@@ -172,9 +173,27 @@ public static class PageDecoder
         return Upright(image, turn);
     }
 
-    static BitmapSource Magick(byte[] bytes, int maxW, int maxH)
+    /// <summary>The format to read a file as, from its name, for types Magick cannot tell from the bytes alone: TGA has
+    /// no signature, and camera raw files look like TIFF (read that way, only their small preview shows).</summary>
+    static MagickFormat? Hint(string name)
     {
-        using var image = new MagickImage(bytes);
+        var ext = Path.GetExtension(name).TrimStart('.');
+        if (ext.Equals("tga", StringComparison.OrdinalIgnoreCase)) return MagickFormat.Tga;
+        if (Volumes.RawExtensions.Contains("." + ext) && Enum.TryParse<MagickFormat>(ext, ignoreCase: true, out var raw)) return raw;
+        return null;
+    }
+
+    static MagickImage Read(byte[] bytes, string name)
+    {
+        if (Hint(name) is { } format)
+            try { return new MagickImage(bytes, new MagickReadSettings { Format = format }); }
+            catch (MagickException) { } // a wrong extension: let Magick look at the bytes
+        return new MagickImage(bytes);
+    }
+
+    static BitmapSource Magick(byte[] bytes, string name, int maxW, int maxH)
+    {
+        using var image = Read(bytes, name);
         image.AutoOrient();
         // A colour profile (wide-gamut or CMYK scans): convert to sRGB so colours look as meant. WIC does this itself.
         if (image.GetColorProfile() != null || image.ColorSpace == ColorSpace.CMYK)

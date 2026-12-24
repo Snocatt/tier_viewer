@@ -83,6 +83,15 @@ public partial class PlaylistView : UserControl
     /// <summary>The window adds its open items (files, folder, address, recent) to an empty-area menu.</summary>
     public event Action<ItemCollection>? OpenMenuRequested;
 
+    /// <summary>"(3 videos)", "(1 comic)" or, for a group holding both kinds, "(5 items)".</summary>
+    static string CountLabel(IReadOnlyCollection<MediaItem> items)
+    {
+        int n = items.Count, comics = items.Count(i => i.Kind == MediaKind.Volume);
+        if (comics == 0) return n == 1 ? L.T("list.count1", "(1 video)") : L.F("list.countN", "({0} videos)", n);
+        if (comics == n) return n == 1 ? L.T("list.comic1", "(1 comic)") : L.F("list.comicN", "({0} comics)", n);
+        return L.F("list.itemN", "({0} items)", n);
+    }
+
     public PlaylistView()
     {
         InitializeComponent();
@@ -333,7 +342,7 @@ public partial class PlaylistView : UserControl
             var shown = g.Items.Where(Matches).ToList();
             if (shown.Count == 0) continue; // the search leaves nothing in this group
             bool folded = _folded.Contains(g.Id);
-            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = shown.Count == 1 ? L.T("list.count1", "(1 video)") : L.F("list.countN", "({0} videos)", shown.Count),
+            rows.Add(new Row { GroupId = g.Id, Label = g.Label, Count = CountLabel(shown),
                                Summary = Summary(shown, " · "),
                                Folded = folded, Scoped = Scope.ContainsKey(g.Id), IsTier = g.IsTier, Stars = g.Stars });
             if (folded) continue;

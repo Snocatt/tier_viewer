@@ -120,7 +120,7 @@ public partial class MainWindow
         if (items == null) return; // cancelled or failed (logged)
         if (library == null)
         {
-            StatusText.Text = L.F("main.opening.No videos found in {}", "No videos found in {0}", (paths.Count == 1 ? paths[0] : $"{paths.Count} items"));
+            StatusText.Text = L.F("main.opening.No videos found in {}", "No videos or comics found in {0}", (paths.Count == 1 ? paths[0] : $"{paths.Count} items"));
             return;
         }
 

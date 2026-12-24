@@ -715,6 +715,12 @@ Done and verified in the app unless marked otherwise:
   built (takes 45 ms, nothing kept), `ExplorerMenu.Sync` runs off the UI thread, `PublishReadyToRun` in the .csproj (+8 MB).
   Result: page on screen 750 → 650-665 ms, window 605 → 540-555 ms (HoneyView: 250 ms). The rest is spread thin (WPF start,
   window layout, list build); getting much lower means building the playlist panel and controls lazily.
+- More picture types (item 9): `Volumes.ImageExtensions` now also has PSD/PSB, TGA, DDS, JP2/J2K, JXR/WDP/HDP, ICO, PCX,
+  PPM/PGM/PNM, QOI and camera raw (`RawExtensions`: DNG CR2 CR3 CRW NEF NRW ARW SR2 ORF RW2 PEF RAF). All through Magick.NET
+  except ICO/JXR (WIC). `PageDecoder.Hint` tells Magick the format from the file name for TGA (no signature) and raw files.
+  Windows default-apps registration stays on `CommonImageExtensions`; the Explorer menu covers all. Tested in the app with
+  generated files of every type except camera raw (no sample files; untested). JPEG 2000 is slow (about 0.65 s a page).
+- Group count label (item 12): "(1 comic)" / "(N comics)" for groups of comics, "(N items)" for mixed (`PlaylistView.CountLabel`).
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Untested / known gaps

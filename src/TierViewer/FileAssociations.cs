@@ -29,7 +29,7 @@ public static class FileAssociations
 
     static IEnumerable<(string Ext, string ProgId)> MediaTypes =>
         Config.MediaExtensions.Select(e => (e.ToLowerInvariant(), Audio.Contains(e, StringComparer.OrdinalIgnoreCase) ? AudioProgId : VideoProgId));
-    static IEnumerable<(string Ext, string ProgId)> ImageTypes => Volumes.ImageExtensions.Select(e => (e.ToLowerInvariant(), ImageProgId));
+    static IEnumerable<(string Ext, string ProgId)> ImageTypes => Volumes.CommonImageExtensions.Select(e => (e.ToLowerInvariant(), ImageProgId));
     static IEnumerable<(string Ext, string ProgId)> ComicTypes => Comics.Select(e => (e, ComicProgId));
 
     /// <summary>What Register offers: videos and music always; pictures and comic archives when chosen in Preferences.</summary>

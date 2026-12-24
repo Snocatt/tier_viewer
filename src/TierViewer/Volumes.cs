@@ -12,8 +12,19 @@ namespace TierViewer;
 /// </summary>
 public static class Volumes
 {
-    public static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The everyday picture types (also the ones offered in Windows default apps).</summary>
+    public static readonly HashSet<string> CommonImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     { ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".avif", ".jxl", ".heic", ".heif" };
+
+    /// <summary>Camera raw files (decoded by Magick.NET; a page takes longer than a JPEG).</summary>
+    public static readonly HashSet<string> RawExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".dng", ".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".sr2", ".orf", ".rw2", ".pef", ".raf" };
+
+    /// <summary>Every picture type the reader opens: the common ones, Photoshop, game textures, JPEG 2000, JPEG XR,
+    /// older formats and camera raw.</summary>
+    public static readonly HashSet<string> ImageExtensions = new(CommonImageExtensions
+        .Concat([".psd", ".psb", ".tga", ".dds", ".jp2", ".j2k", ".jxr", ".wdp", ".hdp", ".ico", ".pcx", ".ppm", ".pgm", ".pnm", ".qoi"])
+        .Concat(RawExtensions), StringComparer.OrdinalIgnoreCase);
 
     public static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
     { ".zip", ".cbz", ".rar", ".cbr", ".7z", ".cb7" };

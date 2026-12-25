@@ -196,6 +196,11 @@ public sealed class ArchiveBook : IDisposable
         }
     }
 
+    int _unpacked; // solid archive: pages unpacked so far
+
+    /// <summary>A solid archive still being unpacked: how far it is (0-1). Null when every page can be read at once.</summary>
+    public double? Unpacking => _solid == null || _solid.Count == 0 || _unpacked >= _solid.Count ? null : (double)_unpacked / _solid.Count;
+
     /// <summary>Solid archive: unpack every entry once, in archive order, keeping the pages.</summary>
     void UnpackSolid()
     {
@@ -209,15 +214,17 @@ public sealed class ArchiveBook : IDisposable
                 try
                 {
                     using var s = reader.OpenEntryStream();
-                    var ms = new MemoryStream();
+                    var ms = new MemoryStream(entry.Size is > 0 and < int.MaxValue ? (int)entry.Size : 0);
                     s.CopyTo(ms);
-                    slot.TrySetResult(ms.ToArray());
+                    slot.TrySetResult(ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray()); // no second copy of the page
                 }
                 catch (Exception) { slot.TrySetResult(null); }
+                _unpacked++;
             }
         }
         catch (Exception) { }
         finally { _archive!.Dispose(); } // everything needed is in memory now
+        _unpacked = _solid!.Count;
         foreach (var slot in _solid!.Values) slot.TrySetResult(null); // pages never reached
     }
 

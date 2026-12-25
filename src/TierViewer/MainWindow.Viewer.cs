@@ -392,6 +392,7 @@ public partial class MainWindow
         else
         {
             if (indexes.All(_stalePages.ContainsKey)) ShowDecoded(spread, indexes.Select(i => (BitmapSource?)_stalePages[i]).ToList(), from);
+            ShowUnpacking(all);
             all.ContinueWith(_ => Dispatcher.BeginInvoke(() =>
             {
                 if (_readItem == item && _page == spread.First && !Strip)
@@ -399,6 +400,21 @@ public partial class MainWindow
             }));
         }
         Prefetch(spread);
+    }
+
+    /// <summary>A page far into a solid archive (most 7z files) has to wait until everything before it is unpacked:
+    /// say how far that is, so the wait does not look like a hang.</summary>
+    void ShowUnpacking(Task waitingFor)
+    {
+        if (_book?.Unpacking == null) return;
+        var book = _book;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        timer.Tick += (_, _) =>
+        {
+            if (waitingFor.IsCompleted || _book != book || _reader == null || book.Unpacking is not { } done) { timer.Stop(); return; }
+            _reader.ShowText(PageLabel(), L.F("viewer.unpacking", "Unpacking the archive: {0:0}%", done * 100));
+        };
+        timer.Start();
     }
 
     /// <summary>The page now being read changed: note it, move the slider and the page number.</summary>

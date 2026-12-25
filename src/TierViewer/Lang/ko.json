@@ -2079,6 +2079,7 @@
   "viewer.info.size": "크기: {0} × {1} 픽셀",
   "viewer.info.sizeUnknown": "크기: 아직 모름",
   "viewer.info.title": "이미지 정보",
+  "viewer.unpacking": "압축 푸는 중: {0:0}%",
   "viewer.info.copy": "복사",
   "viewer.info.map": "지도에서 보기",
   "viewer.info.mapTip": "브라우저에서 openstreetmap.org를 이 위치로 엽니다 (좌표가 그 사이트로 전송됩니다)",

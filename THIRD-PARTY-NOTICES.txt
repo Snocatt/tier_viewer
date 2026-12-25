@@ -34,6 +34,27 @@ Microsoft Edge WebView2 SDK (Microsoft.Web.WebView2.*.dll)
   Licensed under the Microsoft WebView2 SDK license (BSD-style), which allows
   redistribution of these files with applications.
 
+7-Zip library (x64\7z.dll)
+  Unpacks solid 7z and RAR comic archives. https://www.7-zip.org
+  Copyright (C) 1999-2024 Igor Pavlov. GNU LGPL, version 2.1 or later; some
+  parts are under the BSD 3-clause license, and the RAR code is under the GNU
+  LGPL with the "unRAR license restriction" (it may not be used to build a
+  RAR-compatible archiver). Source: https://www.7-zip.org/download.html
+
+SevenZipExtractor (SevenZipExtractor.dll)
+  .NET wrapper around 7z.dll. https://github.com/adoconnection/SevenZipExtractor
+  MIT License, Copyright (c) Alexander Selishchev.
+
+SharpCompress (SharpCompress.dll)
+  Reads RAR, 7z and password-protected zip archives.
+  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) Adam Hathcock.
+
+Magick.NET / ImageMagick (Magick.NET-Q8-x64.dll and Magick.Native)
+  Decodes AVIF, JPEG XL, HEIC, PSD, camera raw and other picture formats.
+  https://github.com/dlemstra/Magick.NET  Apache License 2.0, Copyright Dirk Lemstra.
+  ImageMagick: https://imagemagick.org (ImageMagick License); it includes other
+  libraries under their own licenses, listed in the Magick.NET repository.
+
 The Movie Database (TMDB)
   Optional tag search. This product uses the TMDB API but is not endorsed or
   certified by TMDB. https://www.themoviedb.org

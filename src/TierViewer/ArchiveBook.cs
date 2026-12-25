@@ -51,8 +51,12 @@ public sealed class ArchiveBook : IDisposable
         Pages = Sort(entries.Keys);
     }
 
-    ArchiveBook(IArchive archive, Dictionary<string, IArchiveEntry> entries)
+    readonly string? _path, _password; // for the native unpacker of solid archives
+
+    ArchiveBook(IArchive archive, Dictionary<string, IArchiveEntry> entries, string path, string? password)
     {
+        _path = path;
+        _password = password;
         _archive = archive;
         _entries = entries;
         Pages = Sort(entries.Keys);
@@ -109,7 +113,7 @@ public sealed class ArchiveBook : IDisposable
             string? info = null;
             if (!archive.IsSolid && archive.Entries.FirstOrDefault(e => !e.IsDirectory && e.Key != null && IsComicInfo(e.Key)) is { Size: < 1_000_000 } ci)
                 try { using var r = new StreamReader(ci.OpenEntryStream()); info = r.ReadToEnd(); } catch (Exception) { }
-            book = new ArchiveBook(archive, found) { ComicInfo = info };
+            book = new ArchiveBook(archive, found, path, password) { ComicInfo = info };
             return Result.Ok;
         }
         catch (Exception) { return Result.Failed; }
@@ -196,18 +200,82 @@ public sealed class ArchiveBook : IDisposable
         }
     }
 
-    int _unpacked; // solid archive: pages unpacked so far
-
     /// <summary>A solid archive still being unpacked: how far it is (0-1). Null when every page can be read at once.</summary>
-    public double? Unpacking => _solid == null || _solid.Count == 0 || _unpacked >= _solid.Count ? null : (double)_unpacked / _solid.Count;
+    public double? Unpacking => _solid is not { Count: > 0 } || _solid.Values.Count(s => s.Task.IsCompleted) is var done && done >= _solid.Count ? null : (double)done / _solid.Count;
+
+    /// <summary>
+    /// Solid archive, the quick way: 7-Zip's own library (7z.dll, shipped with the app) unpacks on several threads,
+    /// about 15 times faster than SharpCompress. It writes files, so the pages pass through a temporary folder and are
+    /// read into memory from there; it only lets go of the files when the whole archive is done, so the first pages
+    /// come from SharpCompress, which runs alongside until this is through. False when it could not do the job (library
+    /// missing, a format or password it refuses); pages already unpacked stay, the rest fall to SharpCompress.
+    /// </summary>
+    bool UnpackSolidNative()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "TierPlayer-unpack", Guid.NewGuid().ToString("N"));
+        var waiting = new List<(TaskCompletionSource<byte[]?> Slot, string File, long Size)>();
+        void Finish(bool all)
+        {
+            for (int i = 0; i < waiting.Count; i++)
+            {
+                var (slot, file, size) = waiting[i];
+                byte[]? bytes = null;
+                try
+                {
+                    if (new FileInfo(file).Length == size || all)
+                        using (var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) // fails while 7-Zip still writes it
+                        {
+                            bytes = new byte[s.Length];
+                            s.ReadExactly(bytes);
+                        }
+                }
+                catch (Exception) { bytes = null; }
+                if (bytes == null && !all) continue;
+                try { File.Delete(file); } catch (Exception) { }
+                if (bytes != null && bytes.Length > 0) slot.TrySetResult(bytes);
+                waiting.RemoveAt(i--);
+            }
+        }
+        try
+        {
+            // Folders left by a run that was cut off (a crash, the power).
+            var root = Path.GetDirectoryName(dir)!;
+            if (Directory.Exists(root))
+                foreach (var old in Directory.GetDirectories(root))
+                    try { if (Directory.GetCreationTimeUtc(old) < DateTime.UtcNow.AddHours(-12)) Directory.Delete(old, true); } catch (Exception) { }
+            Directory.CreateDirectory(dir);
+            var slots = _solid!.ToDictionary(p => p.Key.Replace('\\', '/'), p => p.Value, StringComparer.Ordinal);
+            using var seven = new SevenZipExtractor.ArchiveFile(_path!);
+            int n = 0;
+            seven.Extract(entry =>
+            {
+                if (_cancel.IsCancellationRequested) throw new OperationCanceledException();
+                Finish(all: false);
+                if (entry.IsFolder || entry.FileName == null || !slots.TryGetValue(entry.FileName.Replace('\\', '/'), out var slot) || slot.Task.IsCompleted) return null;
+                string file = Path.Combine(dir, (n++).ToString("00000"));
+                waiting.Add((slot, file, (long)entry.Size));
+                return file;
+            }, _password);
+            Finish(all: true);
+            return true;
+        }
+        catch (Exception) { return false; }
+        finally
+        {
+            try { Finish(all: true); } catch (Exception) { }
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
 
     /// <summary>Solid archive: unpack every entry once, in archive order, keeping the pages.</summary>
     void UnpackSolid()
     {
+        Task<bool>? native = null;
         try
         {
+            native = Task.Run(UnpackSolidNative);
             using var reader = _archive!.ExtractAllEntries();
-            while (!_cancel.IsCancellationRequested && reader.MoveToNextEntry())
+            while (!_cancel.IsCancellationRequested && !(native.IsCompletedSuccessfully && native.Result) && reader.MoveToNextEntry()) // stops once the quick way is through
             {
                 var entry = reader.Entry;
                 if (entry.IsDirectory || entry.Key == null || !_solid!.TryGetValue(entry.Key, out var slot) || slot.Task.IsCompleted) continue;
@@ -219,12 +287,11 @@ public sealed class ArchiveBook : IDisposable
                     slot.TrySetResult(ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray()); // no second copy of the page
                 }
                 catch (Exception) { slot.TrySetResult(null); }
-                _unpacked++;
             }
         }
         catch (Exception) { }
         finally { _archive!.Dispose(); } // everything needed is in memory now
-        _unpacked = _solid!.Count;
+        try { native?.Wait(); } catch (Exception) { }
         foreach (var slot in _solid!.Values) slot.TrySetResult(null); // pages never reached
     }
 

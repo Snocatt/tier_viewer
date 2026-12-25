@@ -741,6 +741,13 @@ Done and verified in the app unless marked otherwise:
   background after 300 MB of decoding and thoroughly 2 s after the last page turn. One picture 148 → 128 MB; JPEG XL book
   after fast turning falls back to about 230 MB within 20 s (stayed near 700 before). Peaks while turning slow formats fast
   are still about 1 GB. `start` log lines now also show private / .NET memory.
+- Solid archives, native (2026-12-25, Sean approved shipping 7-Zip's library): NuGet SevenZipExtractor 1.0.19 brings
+  x64\\7z.dll (7-Zip 24.07). `ArchiveBook.UnpackSolidNative` unpacks the whole archive to
+  %TEMP%\\TierPlayer-unpack\\<id> (the wrapper only writes files and keeps them open until the end), reads the pages into
+  memory and deletes the folder; SharpCompress runs alongside so the first pages come at once, and stops when the native
+  pass is through (or carries on if it fails). 290 MB solid 7z: last page after 1.2 s, was 9.6 s. Folders older than 12 h
+  left by a crash are removed on the next unpack. Not tested: solid RAR, password-protected solid archives (they fall
+  back to SharpCompress if 7z.dll refuses). A newer 7z.dll can replace the packaged one.
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Untested / known gaps

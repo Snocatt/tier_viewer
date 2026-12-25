@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace TierViewer;
@@ -217,7 +219,9 @@ public partial class MainWindow
         if (!ReaderReady || _pages.Count == 0 || _readItem == null) return;
         var path = _pages[_page];
         var (w, h) = _page < _sizes.Length ? _sizes[_page] : (0, 0);
-        long bytes = _book == null && File.Exists(path) ? new FileInfo(path).Length : PageBytes(_page)?.LongLength ?? 0;
+        var data = PageBytes(_page);
+        long bytes = _book == null && File.Exists(path) ? new FileInfo(path).Length : data?.LongLength ?? 0;
+        var (photo, where) = data != null ? PhotoInfo.Read(data) : (new List<string>(), null);
         var lines = new List<string>
         {
             L.F("viewer.info.page", "Page {0} / {1}", _page + 1, _pages.Count),
@@ -227,6 +231,31 @@ public partial class MainWindow
             L.F("viewer.info.format", "Format: {0}", Path.GetExtension(path).TrimStart('.').ToUpperInvariant()),
             _book != null ? L.F("viewer.info.archive", "In archive: {0}", _readItem.FullPath) : L.F("viewer.info.folder", "Folder: {0}", Path.GetDirectoryName(path) ?? ""),
         };
-        MessageBox.Show(this, string.Join("\n", lines), L.T("viewer.info.title", "Image information"), MessageBoxButton.OK, MessageBoxImage.Information);
+        if (photo.Count > 0) { lines.Add(""); lines.AddRange(photo); }
+
+        // The text can be selected and copied; a picture with a place gets a button that opens it on a map.
+        var text = new TextBox
+        {
+            Text = string.Join("\n", lines), IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+            Foreground = Ui.Res("TextBrush"), TextWrapping = TextWrapping.Wrap,
+        };
+        var window = new Window
+        {
+            Title = L.T("viewer.info.title", "Image information"), Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight, MinWidth = 360, MaxWidth = 720, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
+        };
+        Ui.Dress(window);
+        var buttons = new List<Button> { Ui.Btn(L.T("viewer.info.copy", "Copy"), () => { try { Clipboard.SetText(text.Text); } catch (Exception) { } }) };
+        if (where is { } place)
+            buttons.Add(Ui.Btn(L.T("viewer.info.map", "Show on a map"), () =>
+            {
+                string at = place.Text.Replace(", ", "/"), url = $"https://www.openstreetmap.org/?mlat={at.Split('/')[0]}&mlon={at.Split('/')[1]}#map=15/{at}";
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
+            }, L.T("viewer.info.mapTip", "Opens openstreetmap.org in your browser at this place (the coordinates are sent to that site)")));
+        var ok = Ui.Btn(L.T("viewer.info.close", "Close"), window.Close);
+        ok.IsDefault = ok.IsCancel = true;
+        buttons.Add(ok);
+        window.Content = new StackPanel { Margin = new Thickness(18, 16, 18, 14), Children = { text, Ui.Buttons(buttons.ToArray()) } };
+        window.ShowDialog();
     }
 }

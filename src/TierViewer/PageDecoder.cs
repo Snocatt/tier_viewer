@@ -196,17 +196,26 @@ public static class PageDecoder
         using var image = Read(bytes, name);
         image.AutoOrient();
         // A colour profile (wide-gamut or CMYK scans): convert to sRGB so colours look as meant. WIC does this itself.
-        if (image.GetColorProfile() != null || image.ColorSpace == ColorSpace.CMYK)
+        // A profile that says it is sRGB already needs nothing (JPEG XL files carry one; converting costs 40 ms a page).
+        var profile = image.GetColorProfile();
+        bool srgb = profile?.Description?.Contains("sRGB", StringComparison.OrdinalIgnoreCase) == true && image.ColorSpace != ColorSpace.CMYK;
+        if ((profile != null && !srgb) || image.ColorSpace == ColorSpace.CMYK)
         {
             try { image.TransformColorSpace(ColorProfiles.SRGB); } catch (Exception) { }
         }
         double s = Scale((int)image.Width, (int)image.Height, maxW, maxH);
-        if (s < 1)
-            image.Resize(new MagickGeometry((uint)Math.Max(1, Math.Round(image.Width * s)), (uint)Math.Max(1, Math.Round(image.Height * s)))
-            { IgnoreAspectRatio = true });
         int w = (int)image.Width, h = (int)image.Height;
         var pixels = image.ToByteArray(MagickFormat.Bgra);
-        var bitmap = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+        BitmapSource bitmap = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+        if (s < 1)
+        {
+            // Windows reduces the picture (the same smooth filter as for JPEG and PNG pages): several times quicker
+            // than Magick, which matters when pages are turned fast.
+            double sx = Math.Max(1, Math.Round(w * s)) / w, sy = Math.Max(1, Math.Round(h * s)) / h;
+            var small = new WriteableBitmap(new TransformedBitmap(bitmap, new ScaleTransform(sx, sy)));
+            small.Freeze();
+            return small;
+        }
         bitmap.Freeze();
         return bitmap;
     }

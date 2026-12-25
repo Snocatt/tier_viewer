@@ -26,6 +26,7 @@ public partial class MainWindow
     // Pages decoded for the previous reader size: shown at once after a resize or fullscreen switch (scaled by WPF)
     // while the page is decoded again for the new size.
     readonly Dictionary<int, BitmapSource> _stalePages = new();
+    volatile int _decodeMs;                     // how long a page of this volume takes to decode (recent pages, smoothed)
     (int W, int H, int B, int C) _decodeKey;    // what the cached pages were decoded for (size, brightness, contrast)
     int _brightness, _contrast;               // picture settings for pages (-100 to 100), this run only
     DispatcherTimer? _zoomTimer, _lensTimer;
@@ -156,6 +157,7 @@ public partial class MainWindow
         }
         _pageCache.Clear();
         _stalePages.Clear();
+        _decodeMs = 0;
         _stripLoaded.Clear();
         _shownSpread = (-1, 0);
         _sizes = new (int, int)[_pages.Count];
@@ -456,7 +458,9 @@ public partial class MainWindow
             byte[]? bytes;
             try { bytes = book != null ? book.Read(index) : File.ReadAllBytes(path); }
             catch (Exception) { return null; }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var page = bytes == null ? null : PageDecoder.Decode(bytes, Path.GetFileName(path), w, h);
+            _decodeMs = (_decodeMs * 3 + (int)clock.ElapsedMilliseconds) / 4;
             try { return page == null ? null : PageDecoder.Adjust(page, brightness, contrast); }
             catch (Exception) { return page; }
         });
@@ -471,12 +475,18 @@ public partial class MainWindow
         // Zoomed in on this page and the zoom ends with the page: bigger copies of the neighbours would only be thrown away.
         if (_reader!.Zoom > 1 && !Settings.Current.ReaderKeepZoom) return;
         int after = spread.First + spread.Count, before = spread.First - 1;
-        var ahead = _readDir > 0 ? new[] { after, after + 1, after + 2, before, before - 1 } : new[] { before, before - 1, before - 2, after, after + 1 };
+        // Slow formats (AVIF, JPEG XL, big pages) are decoded further ahead, several at a time, so holding the key
+        // down does not outrun them.
+        int depth = _decodeMs > 40 ? 8 : 3, back = 2;
+        var ahead = _readDir > 0
+            ? Enumerable.Range(after, depth).Concat(Enumerable.Range(0, back).Select(k => before - k))
+            : Enumerable.Range(0, depth).Select(k => before - k).Concat(Enumerable.Range(after, back));
         foreach (var i in ahead)
             if (i >= 0 && i < _pages.Count) PageTask(i);
-        foreach (var far in _pageCache.Keys.Where(k => k < spread.First - 3 || k > after + 3).ToList())
+        int low = spread.First - (_readDir > 0 ? 3 : depth), high = after + (_readDir > 0 ? depth : 3);
+        foreach (var far in _pageCache.Keys.Where(k => k < low || k > high).ToList())
             _pageCache.Remove(far);
-        foreach (var done in _stalePages.Keys.Where(k => k < spread.First - 3 || k > after + 3 || (_pageCache.TryGetValue(k, out var fresh) && fresh.IsCompleted)).ToList())
+        foreach (var done in _stalePages.Keys.Where(k => k < low || k > high || (_pageCache.TryGetValue(k, out var fresh) && fresh.IsCompleted)).ToList())
             _stalePages.Remove(done);
     }
 

@@ -725,6 +725,22 @@ Done and verified in the app unless marked otherwise:
   `_stalePages` and shown at once (WPF scales them) until the page is decoded again. A turn 250 ms after a resize: 6 ms, was
   160-180 ms (AVIF pages). `Relayout` no longer clears the cache itself; `PageTask` does when the decode size changes.
 - Image menu (item 11): three headed groups, VIEW (layout, fit, Zoom submenu), PICTURE, THIS PAGE. Not looked at on screen.
+- Image information (item 10): `PhotoInfo.cs` reads EXIF with Magick (ping only): camera, lens, date, exposure, flash,
+  software, GPS place and altitude. `ShowPageInfo` is now a small window (text can be selected, Copy, "Show on a map" opens
+  openstreetmap.org in the browser). Reader tested on a generated JPEG; the window itself was not looked at on screen.
+- Slow formats (item 7): Magick-decoded pages are reduced by WPF (`TransformedBitmap`) instead of `image.Resize` (60-80 ms
+  saved a page), an sRGB profile is not converted again, and when a page takes over 40 ms (`_decodeMs`) `Prefetch` goes 8 ahead.
+  Held-key turning: AVIF 16 → 30 pages/s, JPEG XL 13 → 39; longest stall 240 → about 100 ms.
+- Solid 7z (item 6): SharpCompress unpacks LZMA at 29 MB/s (measured alone), so the 9.6 s wait for the last page of a 290 MB
+  solid archive cannot be cut in our code. Added: "Unpacking the archive: N%" while a far page is waited for
+  (`ArchiveBook.Unpacking`, `ShowUnpacking`). Faster would need a native 7-Zip library shipped with the app: asked Sean.
+- Memory (item 5): of about 150 MB with one picture, .NET itself uses under 10; the rest is WPF / Direct3D (about 50 when the
+  window shows), codecs, and the video engine (20). Done: a picture-only start no longer starts mpv until a video or address
+  is opened (`StartBackgroundWork` still runs after 1.5 s); `PageDecoder.Detachable` lets a decoded BitmapImage drop its
+  file bytes (every cached page kept its whole file: giant-picture folder 800 → 410 MB); `PageDecoder.Tidy` collects in the
+  background after 300 MB of decoding and thoroughly 2 s after the last page turn. One picture 148 → 128 MB; JPEG XL book
+  after fast turning falls back to about 230 MB within 20 s (stayed near 700 before). Peaks while turning slow formats fast
+  are still about 1 GB. `start` log lines now also show private / .NET memory.
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Untested / known gaps

@@ -26,6 +26,7 @@ public partial class MainWindow
     // Pages decoded for the previous reader size: shown at once after a resize or fullscreen switch (scaled by WPF)
     // while the page is decoded again for the new size.
     readonly Dictionary<int, BitmapSource> _stalePages = new();
+    System.Windows.Threading.DispatcherTimer? _tidyTimer;
     volatile int _decodeMs;                     // how long a page of this volume takes to decode (recent pages, smoothed)
     (int W, int H, int B, int C) _decodeKey;    // what the cached pages were decoded for (size, brightness, contrast)
     int _brightness, _contrast;               // picture settings for pages (-100 to 100), this run only
@@ -381,6 +382,7 @@ public partial class MainWindow
             StripLoad();
             return;
         }
+        TidyLater();
         var spread = SpreadOf(index);
         if (spread.First != _page) _readDir = spread.First > _page ? +1 : -1;
         SetCurrentPage(spread.First);
@@ -400,6 +402,23 @@ public partial class MainWindow
             }));
         }
         Prefetch(spread);
+    }
+
+    /// <summary>Pages that were turned past leave their pictures behind until .NET next cleans up, which on a PC with
+    /// a lot of memory can be hundreds of megabytes later. Two seconds after the last page turn, hand them back.</summary>
+    void TidyLater()
+    {
+        if (_tidyTimer == null)
+        {
+            _tidyTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
+            _tidyTimer.Tick += (_, _) =>
+            {
+                _tidyTimer.Stop();
+                PageDecoder.Tidy(thorough: true);
+            };
+        }
+        _tidyTimer.Stop();
+        _tidyTimer.Start();
     }
 
     /// <summary>A page far into a solid archive (most 7z files) has to wait until everything before it is unpacked:
@@ -524,6 +543,7 @@ public partial class MainWindow
     /// <summary>Decode the pages on screen and a few around them; let go of pictures far away.</summary>
     void StripLoad()
     {
+        TidyLater();
         var (first, last) = _reader!.StripVisible();
         int from = Math.Max(0, first - (_readDir < 0 ? 3 : 1)), to = Math.Min(_pages.Count - 1, last + (_readDir > 0 ? 3 : 1));
         double width = StripWidth();

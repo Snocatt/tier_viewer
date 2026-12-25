@@ -60,14 +60,14 @@ public partial class MainWindow
         var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
         _shellPaths.Clear();
         var args = Modes.Paths(raw);
-        // Light start: launched with pictures or comic archives only, the reader shows first and the video
-        // engine starts a moment later (or at once when a video is played).
+        // Light start: launched with pictures or comic archives only, the reader shows without the video engine,
+        // which starts when a video or an address is first opened (it takes about 20 MB that a picture never needs).
         bool light = args.Length > 0 && args.All(a => File.Exists(a) && (Volumes.IsImage(a) || Volumes.IsArchive(a)));
         if (light)
         {
             ApplyHotkeys(); // key maps; mpv's own bindings come with StartMpv
             var later = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1.5) };
-            later.Tick += (_, _) => { later.Stop(); StartMpv(); };
+            later.Tick += (_, _) => { later.Stop(); StartBackgroundWork(); };
             later.Start();
         }
         else StartMpv();
@@ -88,6 +88,19 @@ public partial class MainWindow
         RestoreDetached();
     }
 
+    bool _backgroundStarted;
+
+    /// <summary>Work that goes on behind every session, with or without the video engine: online tool updates, and
+    /// AI subtitles left unfinished (the PC went off, the worker was closed) go on by themselves.</summary>
+    void StartBackgroundWork()
+    {
+        if (_backgroundStarted) return;
+        _backgroundStarted = true;
+        OnlineTools.UpdateInBackground();
+        SubtitleQueue.StartWorker();
+        WatchSubtitleWork();
+    }
+
     /// <summary>Starts the video engine once (light starts call it later). False when it could not start.</summary>
     bool StartMpv()
     {
@@ -96,11 +109,8 @@ public partial class MainWindow
         try
         {
             _mpv = new Mpv(VideoPanel.Handle);
-            OnlineTools.UpdateInBackground();
             ApplySubtitleLanguage();
-            // AI subtitles left unfinished (the PC went off, the worker was closed) go on by themselves.
-            SubtitleQueue.StartWorker();
-            WatchSubtitleWork();
+            StartBackgroundWork();
             _mpv.FileEnded += () => Dispatcher.BeginInvoke(Advance);
             _mpv.ScriptMessage += args => Dispatcher.BeginInvoke(() =>
             {

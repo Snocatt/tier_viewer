@@ -131,7 +131,7 @@ public partial class MainWindow
 
     void ResetSettings()
     {
-        if (_mpv == null) return;
+        if (!StartMpv()) return;
         var changed = new List<string>();
         foreach (var (prop, value) in _startupValues)
         {

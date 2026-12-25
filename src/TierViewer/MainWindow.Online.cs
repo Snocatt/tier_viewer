@@ -96,7 +96,7 @@ public partial class MainWindow
     /// <summary>Add one video (and play it) or every video of a playlist / channel to the library.</summary>
     async void OpenAddress(string text, StreamingAccount? account = null, string label = "")
     {
-        if (_mpv == null) return;
+        if (!StartMpv()) return; // a light start (pictures only) starts the video engine now
         var url = AddressIn(text) ?? text.Trim();
         var single = IsCollection(url) ? null : VideoRef.FromUrl(url);
         if (YtDlp.Missing is { } missing)

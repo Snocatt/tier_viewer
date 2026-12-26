@@ -595,7 +595,7 @@ Done and verified in the app unless marked otherwise:
   - Reorganize/auto-move: folder volumes `Directory.Move` whole (`DoMove`, `MoveBack`, `UndoFolders`); a folder volume that also holds
     other items is left out of the plan; the open volume is `Library.Playing` so its moves wait until reading ends. Tested: plan, move,
     undo on a test library. Not done: "move a series together" option.
-  - `AnimatedPages.cs`: animated GIF / WebP / APNG / AVIF (header check) decoded with Magick at the shown size, looped by
+  - `AnimatedPages.cs`: animated GIF / WebP / APNG / AVIF (header check) (how frames are read: "Moving pictures", 2026-12-26), looped by
     `ReaderView.Animate` (paged layouts; first animated page of a spread; vertical scroll keeps the first frame; no brightness/contrast
     on frames). Tested GIF and WebP. Not mpv (its window would take the keys away from the viewer layer).
   - `MainWindow.PageFiles.cs`: reader right-click menu, Ctrl+C copies the page (picture + file), show in Explorer, "Use this page as
@@ -749,6 +749,20 @@ Done and verified in the app unless marked otherwise:
   left by a crash are removed on the next unpack. Not tested: solid RAR, password-protected solid archives (they fall
   back to SharpCompress if 7z.dll refuses). A newer 7z.dll can replace the packaged one.
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
+
+## Moving pictures (2026-12-26, branch claude/project-thread-d70est, from pxppyw)
+- Before, Magick decoded every frame before playback and stopped at 400 MB: a 20 s 1280x720 GIF started after about 14 s and
+  looped at 5.7 s, and animated PNG never moved (Magick reads only its first picture).
+- Now `AnimatedPages.Open` gives a `FrameReader` that reads one frame at a time: `GifFrames` (own LZW reader), `WebpFrames`
+  (each ANMF chunk as a still WebP through Magick), `PngFrames` (each frame as a plain PNG through WIC), `AvifFrames` (ffmpeg.exe
+  piping raw frames; the temp copy has its `meta` box renamed, or ffmpeg takes the still picture instead of the animation).
+  `AllFrames` is the old way, kept for AVIF with transparency or without ffmpeg.
+- `AnimationPlayer` reads 2-6 frames ahead on its own thread and reduces them to the shown size; `ReaderView.Animate` shows them
+  against a clock (late frames are dropped, slow reading slows playback) and pauses while hidden or minimized.
+- Measured (Release, the app): moving within 0.1 s of the first picture for GIF; 720p GIF about 12% of one core and 245 MB, 1080p 25 fps GIF
+  (52 MB) 60-90% and 385-440 MB. Frames compared equal to Magick / ffmpeg for GIF (all disposals, interlaced), WebP, APNG, AVIF.
+- Tested: cut-off GIF / PNG, moving pages in a .cbz with page turns, minimized, no ffmpeg or temp file left after closing. Not tested: AVIF with
+  transparency, and files from the wild. Unchanged: vertical scroll shows the first frame, a spread animates one page, no pause or stepping.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

@@ -96,8 +96,8 @@ public partial class MainWindow
 
 public partial class MainWindow
 {
-    /// <summary>A moving picture among the pages shown (GIF, WebP, APNG, AVIF): its frames are read in the
-    /// background at the size shown, then loop in its slot (the first one found, paged layouts only).</summary>
+    /// <summary>A moving picture among the pages shown (GIF, WebP, APNG, AVIF): it is opened in the
+    /// background, then plays in a loop in its slot (the first one found, paged layouts only).</summary>
     async void StartAnimation((int First, int Count) spread, IReadOnlyList<System.Windows.Media.Imaging.BitmapSource?> order)
     {
         int generation = _readGeneration;
@@ -111,14 +111,18 @@ public partial class MainWindow
             var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
             if (ext is not (".gif" or ".webp" or ".png" or ".avif")) continue;
             int w = shown.PixelWidth, h = shown.PixelHeight;
-            var result = await Task.Run(() =>
+            var player = await Task.Run(() =>
             {
-                byte[] bytes;
+                byte[]? bytes;
                 try { bytes = book != null ? book.Read(index) : System.IO.File.ReadAllBytes(path); } catch (Exception) { return null; }
-                return AnimatedPages.LooksAnimated(bytes) ? AnimatedPages.Decode(bytes, w, h) : null;
+                return bytes != null && AnimatedPages.LooksAnimated(bytes) && AnimatedPages.Open(bytes, w, h, Downloads.Ffmpeg()) is { } frames ? new AnimationPlayer(frames, w, h) : null;
             });
-            if (generation != _readGeneration || _shownSpread != spread || Strip) return;
-            if (result is { } r) { _reader?.Animate(slot, r.Frames, r.Delays); return; }
+            if (generation != _readGeneration || _shownSpread != spread || Strip) { player?.Dispose(); return; }
+            if (player != null)
+            {
+                if (_reader != null) _reader.Animate(slot, player); else player.Dispose();
+                return;
+            }
         }
     }
 }

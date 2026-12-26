@@ -23,7 +23,7 @@ public static class Downloads
     public static bool Allowed(OnlineRecord rec) => Settings.Current.DownloadAnySite || IsFree(rec.License);
 
     /// <summary>ffmpeg beside yt-dlp (or on PATH) lets yt-dlp join the best video and audio; without it, the best single file.</summary>
-    static string? Ffmpeg()
+    public static string? Ffmpeg()
     {
         if (YtDlp.Path_ is { } y && Path.GetDirectoryName(y) is { } dir && File.Exists(Path.Combine(dir, "ffmpeg.exe"))) return Path.Combine(dir, "ffmpeg.exe");
         foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))

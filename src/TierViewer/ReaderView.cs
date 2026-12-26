@@ -363,38 +363,75 @@ public sealed class ReaderView : UserControl
         }
     }
 
-    /// <summary>One or two pages side by side, given in screen order (left first), sized by <paramref name="fit"/>.
-    /// Pages were decoded at least as big as they are shown, so they are only ever reduced here, except where
-    /// <paramref name="enlarge"/> lets a small page grow to the window. <paramref name="from"/>: -1 shows the top
-    /// (and the reading side) of a page that doesn't fit, +1 its bottom (turning back), 0 keeps the part shown now
-    /// (the same pages decoded again, sharper). Turned a quarter, the fit mode reads the window sideways; the zoom
-    /// enlarges the result.</summary>
     System.Windows.Threading.DispatcherTimer? _animTimer;
+    AnimationPlayer? _anim;
 
-    /// <summary>Plays frames in a loop in a page slot (moving pictures). Stops with the next page shown.</summary>
-    public void Animate(int slot, IReadOnlyList<BitmapSource> frames, IReadOnlyList<int> delays)
+    /// <summary>Plays a moving picture in a loop in a page slot. Stops with the next page shown. The player is closed here,
+    /// also when it can't be shown.</summary>
+    public void Animate(int slot, AnimationPlayer player)
     {
         StopAnimation();
-        if (_strip || slot >= _images.Count || frames.Count < 2) return;
+        if (_strip || slot >= _images.Count) { player.Dispose(); return; }
+        _anim = player;
         var image = _images[slot];
-        int at = 0;
-        _animTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render)
-            { Interval = TimeSpan.FromMilliseconds(delays[0]) };
-        _animTimer.Tick += (_, _) =>
+        WriteableBitmap? screen = null;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double due = 0; // when the next frame is to show, on the clock
+        int shown = 0;
+        var timer = _animTimer = new(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(1) };
+        timer.Tick += (_, _) =>
         {
-            at = (at + 1) % frames.Count;
-            image.Source = frames[at];
-            _animTimer!.Interval = TimeSpan.FromMilliseconds(delays[at]);
+            // Nobody sees it (another view, a minimized window): wait, and read nothing.
+            if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
+            {
+                timer.Interval = TimeSpan.FromMilliseconds(250);
+                due = clock.Elapsed.TotalMilliseconds;
+                return;
+            }
+            double now = clock.Elapsed.TotalMilliseconds;
+            AnimationPlayer.Frame? frame = null;
+            while (now >= due - 2 && player.TryTake(out var next))
+            {
+                if (frame != null) player.Return(frame); // late: this one's time is over already
+                frame = next;
+                due += next.Delay;
+            }
+            if (frame != null)
+            {
+                bool first = screen == null;
+                screen ??= new WriteableBitmap(player.Width, player.Height, 96, 96, PixelFormats.Pbgra32, null);
+                screen.WritePixels(new Int32Rect(0, 0, player.Width, player.Height), frame.Pixels, player.Width * 4, 0);
+                player.Return(frame);
+                if (first)
+                {
+                    image.Source = screen;
+                    due = now + frame.Delay;
+                    PageDecoder.Log("animation\tmoving");
+                }
+                if (++shown % 100 == 0) PageDecoder.Log($"animation\t{shown} frames shown in {now:0} ms");
+            }
+            else if (player.Ended) { StopAnimation(); return; }
+            // Reading can't keep up: play slower instead of rushing through what comes later.
+            if (now > due + 100) due = now;
+            timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, due - clock.Elapsed.TotalMilliseconds));
         };
-        _animTimer.Start();
+        timer.Start();
     }
 
     public void StopAnimation()
     {
         _animTimer?.Stop();
         _animTimer = null;
+        _anim?.Dispose();
+        _anim = null;
     }
 
+    /// <summary>One or two pages side by side, given in screen order (left first), sized by <paramref name="fit"/>.
+    /// Pages were decoded at least as big as they are shown, so they are only ever reduced here, except where
+    /// <paramref name="enlarge"/> lets a small page grow to the window. <paramref name="from"/>: -1 shows the top
+    /// (and the reading side) of a page that doesn't fit, +1 its bottom (turning back), 0 keeps the part shown now
+    /// (the same pages decoded again, sharper). Turned a quarter, the fit mode reads the window sideways; the zoom
+    /// enlarges the result.</summary>
     public void ShowPaged(IReadOnlyList<BitmapSource?> pics, ReaderFit fit, bool enlarge, bool rtl, int from)
     {
         ClearSelection();

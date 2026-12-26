@@ -45,15 +45,16 @@ SevenZipExtractor (SevenZipExtractor.dll)
   .NET wrapper around 7z.dll. https://github.com/adoconnection/SevenZipExtractor
   MIT License, Copyright (c) Alexander Selishchev.
 
-SharpCompress (SharpCompress.dll)
-  Reads RAR, 7z and password-protected zip archives.
-  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) Adam Hathcock.
+Magick.NET and ImageMagick (Magick.*.dll, pictures and comics)
+  https://github.com/dlemstra/Magick.NET  Copyright 2013-2026 Dirk Lemstra.
+  Apache License 2.0. The bundled ImageMagick and image libraries have their own
+  licenses, listed in Magick.NET-NOTICE.txt.
 
-Magick.NET / ImageMagick (Magick.NET-Q8-x64.dll and Magick.Native)
-  Decodes AVIF, JPEG XL, HEIC, PSD, camera raw and other picture formats.
-  https://github.com/dlemstra/Magick.NET  Apache License 2.0, Copyright Dirk Lemstra.
-  ImageMagick: https://imagemagick.org (ImageMagick License); it includes other
-  libraries under their own licenses, listed in the Magick.NET repository.
+SharpCompress (SharpCompress.dll, comic archives)
+  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) 2025 Adam Hathcock.
+
+gallery-dl (not included; downloaded only if you ask for it)
+  https://github.com/mikf/gallery-dl  GNU GPL, version 2.
 
 The Movie Database (TMDB)
   Optional tag search. This product uses the TMDB API but is not endorsed or

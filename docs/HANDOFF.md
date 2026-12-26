@@ -42,7 +42,7 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 ## Versions
 Sean (2026-12-12): first installer = 1.0.0-alpha (GitHub release/tag v1.0), the build he had installed = 1.0.0-beta,
 the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-beta.3 (2026-12-13). The official 1.0.0 was to come only after the
-image/comic viewer worked; the 1.0.0 installer was built on 2026-12-22 (not yet on GitHub; tag v1.0 still marks the 12-12 alpha).
+image/comic viewer worked; the 1.0.0 installer was built on 2026-12-22 and again on 2026-12-26 with the viewer and moving-picture work (no GitHub Release yet; tag v1.0 still marks the 12-12 alpha).
 `<Version>` in the .csproj carries the label (About shows the informational version); the .iss has `AppVersion`
 (label) and `AppNumVersion` (numeric, for Windows file version fields).
 

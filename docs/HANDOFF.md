@@ -751,7 +751,7 @@ Done and verified in the app unless marked otherwise:
 - Measuring tip: keys posted with PostMessage reach the reader only while the test window is the active window.
 
 ## Moving pictures (2026-12-26, branch claude/project-thread-d70est, from pxppyw)
-- Before, Magick decoded every frame before playback and stopped at 400 MB: a 20 s 1280x720 GIF started after about 14 s and
+- Before, Magick decoded every frame before playback and stopped at 400 MB: a 20 s 1280x720 GIF started after about 10 s and
   looped at 5.7 s, and animated PNG never moved (Magick reads only its first picture).
 - Now `AnimatedPages.Open` gives a `FrameReader` that reads one frame at a time: `GifFrames` (own LZW reader), `WebpFrames`
   (each ANMF chunk as a still WebP through Magick), `PngFrames` (each frame as a plain PNG through WIC), `AvifFrames` (ffmpeg.exe

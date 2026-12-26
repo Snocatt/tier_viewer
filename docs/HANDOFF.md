@@ -765,6 +765,22 @@ Done and verified in the app unless marked otherwise:
 - Tested: cut-off GIF / PNG, moving pages in a .cbz with page turns, minimized, no ffmpeg or temp file left after closing. Not tested: AVIF with
   transparency, and files from the wild. Unchanged: vertical scroll shows the first frame, a spread animates one page, no pause or stepping.
 
+## Watching a folder of pictures (2026-12-27, branch claude/project-thread-nfi7he)
+Sean uses the app as the default image viewer and watches a folder while ComfyUI fills it. The folder stays one item (one rating).
+- `PlaylistView.Pages.cs`: a folder volume's row has an arrow (→ / ← too) that lists its pictures under it (`Row.Page`, columns through
+  `PageFile.Cell`); double-click / Enter opens that picture (`PageRequested` → `OpenPage`), the shown one is marked (`MarkPage`). A picture
+  opened from Explorer opens its folder's list by itself. Del / Shift+Del on picture rows mean those files (Shift+Del asks, Recycle Bin),
+  never the folder. Pictures always list in reading order, whatever column the list is sorted by.
+- `WrapPages` (MainWindow.ReadEnd.cs): past either end of a picture folder with no other item to go to, the reader goes around, both ways;
+  archives only while the list repeats. Fixed with it: `ShowVolume` read `_openAtEnd` after its first await, when the caller had already
+  cleared it, so going back to the previous volume always opened page 1 instead of the last page.
+- `FolderWatch.cs` + `MainWindow.Live.cs`: FileSystemWatcher on the opened folders. A path is reported once it had no change for 300 ms and
+  opens without a writer. New videos/archives/picture folders join the list, deleted and renamed ones leave it, pictures join the volume
+  being read (`RefreshPages` keeps the picture shown). `MediaItem.KeySize`: a growing folder keeps its database key until the next opening,
+  when `NoteVolumes` moves the rating to the new key by path. Items taken out by hand stay out (`Library.TakenOut`).
+- Tested with generated files (dev build): add, half-written, burst of 25, delete, rename, moved-in folder, lone picture that gets company,
+  1 page / 2 pages / vertical scroll, rating after growth. The wheel itself was not (keys run the same `ScreenStep`), nor network drives.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

@@ -27,7 +27,7 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public int? Stars { get; init; }
     public string Badge => Stars is { } s ? Config.ByStars(s)?.Label ?? "" : "?";
     public string Arrow => Folded ? "\uE76C" : "\uE70D"; // chevron right / down
-    public bool IsHeader => GroupId != null && Item == null && Series == null;
+    public bool IsHeader => GroupId != null && Item == null && Series == null && Page == null;
     /// <summary>A comic series line (tiers view); its volumes follow it while it is open.</summary>
     public SeriesNode? Series { get; init; }
     public bool IsSeries => Series != null;
@@ -37,10 +37,27 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public bool InSeries { get; init; }
     public string? Tip { get; init; }
 
+    /// <summary>A picture of an opened folder volume (<see cref="Volume"/>), listed under it (PlaylistView.Pages.cs).</summary>
+    public PageFile? Page { get; init; }
+    public MediaItem? Volume { get; init; }
+    public bool IsPage => Page != null;
+    /// <summary>A folder volume: its row has an arrow that lists its pictures.</summary>
+    public bool CanOpen => Item is { IsFolder: true };
+    public bool PagesOpen { get; init; }
+    public string PagesArrow => PagesOpen ? "\uE70D" : "\uE76C"; // chevron down / right
+    bool _isShown;
+    /// <summary>Picture row: the picture in the reader now.</summary>
+    public bool IsShown
+    {
+        get => _isShown;
+        set { if (_isShown != value) { _isShown = value; PropertyChanged?.Invoke(this, new(nameof(IsShown))); } }
+    }
+
     /// <summary>Cell text of a registry column (PlaylistColumns); bound as <c>[id]</c>.</summary>
     [System.Runtime.CompilerServices.IndexerName("Cell")]
     public string this[string id] =>
-        Item == null ? ""
+        Page != null ? Page.Cell(id)
+        : Item == null ? ""
         : id.StartsWith("tip:", StringComparison.Ordinal) ? PlaylistColumns.Get(id[4..])?.Tip?.Invoke(Item) ?? ""
         : PlaylistColumns.Get(id) is { } c ? c.Text(Item) : "";
 }
@@ -121,6 +138,7 @@ public partial class PlaylistView : UserControl
             Scope.Clear();
             Hidden.Clear();
             _folded.Clear();
+            ForgetPages();
             foreach (var id in Settings.Current.Playlist.Folded) _folded.Add(id);
             Rebuild();
         }
@@ -418,7 +436,9 @@ public partial class PlaylistView : UserControl
     {
         if (_library != null) foreach (var i in _library.Items) i.IsPlaying = ReferenceEquals(i, item);
         if (List.SelectedItems.Count > 1) return; // keep a multi-selection the user is working on
-        var row = (List.ItemsSource as List<Row>)?.FirstOrDefault(r => r.Item == item);
+        var rows = List.ItemsSource as List<Row>;
+        // A folder volume with its pictures listed: the one being shown.
+        var row = rows?.FirstOrDefault(r => r.IsShown && r.Volume == item) ?? rows?.FirstOrDefault(r => r.Item == item);
         if (row == null) return;
         List.SelectedItem = row;
         List.ScrollIntoView(row);
@@ -463,7 +483,7 @@ public partial class PlaylistView : UserControl
         return order.Where(want.Contains).Concat(want.Except(order)).Distinct().ToList();
     }
 
-    static bool Same(Row a, Row b) => a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId && a.Series == b.Series;
+    static bool Same(Row a, Row b) => a.Page != null || b.Page != null ? a.Page?.Path == b.Page?.Path && a.GroupId == b.GroupId : a.Item != null ? a.Item == b.Item : b.Item == null && a.GroupId == b.GroupId && a.Series == b.Series;
 
     static bool SameLayout(List<Row> a, List<Row> b)
     {
@@ -471,7 +491,7 @@ public partial class PlaylistView : UserControl
         for (int i = 0; i < a.Count; i++)
         {
             Row x = a[i], y = b[i];
-            if (x.Item != y.Item || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Summary != y.Summary || x.Folded != y.Folded
+            if (x.Item != y.Item || x.Page != y.Page || x.PagesOpen != y.PagesOpen || x.GroupId != y.GroupId || x.Label != y.Label || x.Count != y.Count || x.Summary != y.Summary || x.Folded != y.Folded
                 || x.Scoped != y.Scoped || x.Dim != y.Dim || x.IsTier != y.IsTier || x.Stars != y.Stars
                 || x.Series != y.Series || x.Estimated != y.Estimated || x.InSeries != y.InSeries || x.Tip != y.Tip) return false;
         }
@@ -483,8 +503,9 @@ public partial class PlaylistView : UserControl
     {
         var items = picked.Where(r => r.Item != null).Select(r => r.Item!).ToHashSet();
         var groups = picked.Where(r => r.IsHeader).Select(r => r.GroupId!).ToHashSet();
+        var pages = picked.Where(r => r.Page != null).Select(r => (r.GroupId, r.Page!.Path)).ToHashSet();
         foreach (var r in rows)
-            if (r.Item != null ? items.Contains(r.Item) : r.IsHeader && groups.Contains(r.GroupId!))
+            if (r.Page != null ? pages.Contains((r.GroupId, r.Page.Path)) : r.Item != null ? items.Contains(r.Item) : r.IsHeader && groups.Contains(r.GroupId!))
                 List.SelectedItems.Add(r);
     }
 
@@ -570,6 +591,7 @@ public partial class PlaylistView : UserControl
     {
         if (e.ClickCount == 1) BeginPress(e); // may become a selection box (PlaylistView.Selection.cs)
         if (RowAt(e.OriginalSource) is { IsSeries: true } line) { if (SeriesMouseDown(line, e)) e.Handled = true; return; }
+        if (PagesMouseDown(e)) { e.Handled = true; return; }
         if (RowAt(e.OriginalSource) is not { IsHeader: true } header) return;
 
         if (e.OriginalSource is TextBlock { Tag: "fold" })
@@ -605,7 +627,10 @@ public partial class PlaylistView : UserControl
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (RowAt(e.OriginalSource) is { Item: { } item }) PlayRequested?.Invoke(item);
+        if (e.OriginalSource is TextBlock { Tag: "fold" }) return;
+        var row = RowAt(e.OriginalSource);
+        if (row is { Page: { } page, Volume: { } volume }) PageRequested?.Invoke(volume, page.Path);
+        else if (row is { Item: { } item }) PlayRequested?.Invoke(item);
     }
 
     /// <summary>
@@ -631,7 +656,7 @@ public partial class PlaylistView : UserControl
         e.Handled = true;
         if (List.SelectedItems.Count > 1) { FoldSelected(fold: e.Key == Key.Left); return; }
         if (List.SelectedItem is not Row row || row.GroupId == null) return;
-        if (SeriesKey(row, e.Key)) return;
+        if (PagesKey(row, e.Key) || SeriesKey(row, e.Key)) return;
         var rows = (List<Row>)List.ItemsSource;
         var header = row.IsHeader ? row : rows.LastOrDefault(r => r.IsHeader && r.GroupId == row.GroupId
                                                                   && rows.IndexOf(r) < rows.IndexOf(row));
@@ -685,7 +710,8 @@ public partial class PlaylistView : UserControl
     {
         if (e.Key != Key.Enter || List.SelectedItem is not Row row) return;
         if (row.Series is { } series) { if (StartOf(series) is { } first) PlayRequested?.Invoke(first); }
-        else         if (row.Item != null) PlayRequested?.Invoke(row.Item);
+        else if (row is { Page: { } page, Volume: { } volume }) PageRequested?.Invoke(volume, page.Path);
+        else if (row.Item != null) PlayRequested?.Invoke(row.Item);
         else SetScopeOnly(row);
         e.Handled = true;
     }

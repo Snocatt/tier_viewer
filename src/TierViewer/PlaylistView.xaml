@@ -61,6 +61,10 @@
                                 <Setter TargetName="Row" Property="Background" Value="{StaticResource PlayingRowBrush}" />
                                 <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding IsShown}" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource PlayingRowBrush}" />
+                                <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedRowBrush}" />
                                 <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
@@ -189,14 +193,36 @@
         <local:RowStyleSelector x:Key="RowStyles" ItemStyle="{StaticResource ItemRowStyle}"
                                 HeaderStyle="{StaticResource HeaderRowStyle}" SeriesStyle="{StaticResource SeriesRowStyle}" />
     <!-- Special list cells (PlaylistColumns Template). -->
+        <!-- Name; a folder volume has an arrow that lists its pictures, which are indented under it. -->
+        <DataTemplate x:Key="NameCell">
+            <DockPanel x:Name="Cell">
+                <TextBlock x:Name="Arrow" Text="{Binding PagesArrow}" Tag="fold" Width="20" Cursor="Hand" Visibility="Collapsed"
+                           FontFamily="{StaticResource IconFont}" FontSize="10" Padding="0,4" VerticalAlignment="Center"
+                           Foreground="{StaticResource MutedBrush}" Background="Transparent"
+                           ToolTip="{local:T 'list.pagesArrow', En='Show / hide the pictures in this folder'}" />
+                <TextBlock x:Name="Label" Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding CanOpen}" Value="True">
+                    <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPage}" Value="True">
+                    <Setter TargetName="Label" Property="Text" Value="{Binding [name]}" />
+                    <Setter TargetName="Cell" Property="Margin" Value="32,0,0,0" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
         <DataTemplate x:Key="NumberCell">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="Marker" Text="▶" Foreground="{StaticResource AccentBrush}" Width="14"
                            Visibility="Hidden" />
-                <TextBlock Text="{Binding Item.Number, StringFormat=00}" />
+                <TextBlock Text="{Binding [number]}" />
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Item.IsPlaying}" Value="True">
+                    <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsShown}" Value="True">
                     <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -213,6 +239,9 @@
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Item.Stars}" Value="{x:Null}">
+                    <Setter TargetName="Badge" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPage}" Value="True">
                     <Setter TargetName="Badge" Property="Visibility" Value="Hidden" />
                 </DataTrigger>
             </DataTemplate.Triggers>

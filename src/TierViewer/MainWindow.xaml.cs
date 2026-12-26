@@ -62,6 +62,8 @@ public partial class MainWindow : Window
         InitStart();
 
         Playlist.PlayRequested += Play;
+        Playlist.PageRequested += OpenPage;
+        Playlist.PagesTrashRequested += TrashPages;
         Playlist.DetachToggleRequested += ToggleDetached;
         Playlist.SelectionRulesChanged += UpdateBadges;
         Playlist.FilterMenuRequested += ShowFilterMenu;

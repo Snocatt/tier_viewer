@@ -140,13 +140,14 @@ public partial class MainWindow
         if (files == null || _library != library) return; // cancelled, failed, or another list was opened meanwhile
         var added = library.AddFiles(paths, files);
         library.Opened.AddRange(paths);
-        if (added.Count == 0) { if (OpenedPicture(library) is { } known) Play(known); else Osd(L.T("main.opening.Nothing new to add: those videos are already in", "Nothing new to add: those videos are already in the list")); return; }
+        WatchFolders(library);
+        if (added.Count == 0) { if (OpenedPicture(library) is { } known) { Playlist.OpenPages(known); Play(known); } else Osd(L.T("main.opening.Nothing new to add: those videos are already in", "Nothing new to add: those videos are already in the list")); return; }
         if (!Modes.Private) Settings.Current.LastOpened = Settings.Current.LastOpened.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Settings.Current.AddRecent(paths);
         Osd(L.F("main.opening.Added {} video{} to the list", "Added {0} video{1} to the list", added.Count, (added.Count == 1 ? "" : "s")));
         LoadDurations(library);
         LoadFingerprints(library);
-        if (OpenedPicture(library) is { } volume) Play(volume);
+        if (OpenedPicture(library) is { } volume) { Playlist.OpenPages(volume); Play(volume); }
     }
 
     /// <summary>Make this the open library and start playing its first item (if asked and it has one).</summary>
@@ -182,7 +183,9 @@ public partial class MainWindow
         Activate();
 
         var order = Playlist.PlayOrder();
-        if (play && OpenedPicture(_library) is { } picked) Play(picked);
+        if (_watched != library) WatchFolders(library);
+        // A picture opened from Explorer: its folder shows the pictures in it.
+        if (play && OpenedPicture(_library) is { } picked) { Playlist.OpenPages(picked); Play(picked); }
         else if (play && order.Count > 0) Play(order.FirstOrDefault(Playlist.InScope) ?? order[0]);
         else if (order.Count == 0) Osd(L.T("main.opening.No videos yet: paste a YouTube or Dailymotion ad", "No videos yet: paste a YouTube or Dailymotion address (Ctrl+V or Ctrl+L)"));
         AfterOpenInsight();
@@ -196,7 +199,7 @@ public partial class MainWindow
     {
         InsightChanged();
         Playlist.Rebuild();
-        if (_current != null) Playlist.ShowCurrent(_current);
+        if (_current != null && !_quietChange) Playlist.ShowCurrent(_current);
         UpdateInfo();
     }
 

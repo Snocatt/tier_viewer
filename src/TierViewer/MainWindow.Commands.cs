@@ -245,6 +245,13 @@ public partial class MainWindow
     /// <summary>Run a command on an item (default: the one playing).</summary>
     public void RunCommand(string cmd, MediaItem? target = null)
     {
+        // Pictures of an opened folder volume selected in the list: the keys mean those files, never the whole folder.
+        if (target == null && _tagPick == null && cmd is ("remove" or "trash") && Playlist.FocusedPages() is { Count: > 0 } pages)
+        {
+            if (cmd == "trash") TrashPages(pages);
+            else Osd(L.T("list.pageRemove", "Pictures of a folder can't be taken out one by one (Shift+Del moves them to the Recycle Bin)"));
+            return;
+        }
         if (target == null && _tagPick == null && cmd is "remove" or "trash" && RemoveGroups(cmd == "trash")) return;
         if (target == null && _tagPick == null && SeriesCommand(cmd)) return;
         // Several files selected in the focused list: rating, tag and remove keys act on all of them.

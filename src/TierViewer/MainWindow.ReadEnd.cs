@@ -121,7 +121,34 @@ public partial class MainWindow
     void NextVolume()
     {
         if (_readItem is { } item && !_random && NextVolumeOf(item) is { } next) { Play(next); return; }
-        Step(+1);
+        if (!WrapPages(+1)) Step(+1);
+    }
+
+    /// <summary>Turning back before the first page: the previous item, opened on its last page.</summary>
+    void BeforeFirstPage()
+    {
+        if (WrapPages(-1)) return;
+        _openAtEnd = true;
+        Step(-1);
+        _openAtEnd = false;
+    }
+
+    /// <summary>Turning past the end of a folder of pictures with no other item to go on to: around to its other end,
+    /// the same both ways. Archives do so only while the list repeats (they end like a book).</summary>
+    bool WrapPages(int dir)
+    {
+        if (_readItem is not { } item || _pages.Count < 2) return false;
+        var ok = Playable();
+        if (_random && Playlist.PlayOrder().Any(i => i != item && ok(i))) return false; // random mode picks the next item
+        var next = _random ? null : NextInOrder(dir);
+        if (next == null ? !item.IsFolder : next != item) return false;
+        if (dir > 0) ShowPage(0);
+        else
+        {
+            ShowPage(_pages.Count - 1, from: +1);
+            if (Strip) _reader!.JumpToY(double.MaxValue);
+        }
+        return true;
     }
 
     MediaItem? NextVolumeOf(MediaItem item)

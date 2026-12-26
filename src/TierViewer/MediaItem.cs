@@ -15,7 +15,7 @@ public sealed class MediaItem : INotifyPropertyChanged
     {
         Number = number;
         var info = new FileInfo(path);
-        Size = info.Length;
+        Size = KeySize = info.Length;
         Modified = info.LastWriteTime;
         Created = info.CreationTime;
         if (Volumes.IsArchive(path) || Volumes.IsImage(path)) Kind = MediaKind.Volume; // a picture: a folder rated picture by picture
@@ -29,7 +29,7 @@ public sealed class MediaItem : INotifyPropertyChanged
         Kind = MediaKind.Volume;
         IsFolder = true;
         var info = new DirectoryInfo(dir);
-        Size = pages.Sum(p => p.Length);
+        Size = KeySize = pages.Sum(p => p.Length);
         Modified = info.LastWriteTime;
         Created = info.CreationTime;
         _pages = pages.Count;
@@ -96,8 +96,11 @@ public sealed class MediaItem : INotifyPropertyChanged
     }
 
     public int Number { get; }
-    public long Size { get; }
-    public DateTime Modified { get; }
+    public long Size { get; private set; }
+    /// <summary>The size in the database key. A folder that gets more pictures while it is open keeps the key it was
+    /// opened with (its rating follows it to the new key the next time the library is opened).</summary>
+    public long KeySize { get; }
+    public DateTime Modified { get; private set; }
     /// <summary>File creation time (online items: when added).</summary>
     public DateTime Created { get; }
 
@@ -115,17 +118,27 @@ public sealed class MediaItem : INotifyPropertyChanged
         if (IsOnline) return;
         FullPath = path;
         Name = Path.GetFileName(path);
-        Key = IsFolder ? Volumes.FolderKey(path, Size) : TagDb.AsciiLower(Name) + "|" + Size;
+        Key = IsFolder ? Volumes.FolderKey(path, KeySize) : TagDb.AsciiLower(Name) + "|" + KeySize;
         NameSortKey = NaturalKey(Name);
         OnChanged(nameof(FullPath));
         OnChanged(nameof(Name));
+    }
+
+    /// <summary>A folder volume has other pictures now (live changes of an open folder).</summary>
+    public void SetFolderPages(IReadOnlyCollection<FileInfo> pages)
+    {
+        Size = pages.Sum(p => p.Length);
+        if (pages.Count > 0) Modified = pages.Max(p => p.LastWriteTime);
+        Pages = pages.Count;
+        OnChanged(nameof(SizeText));
     }
 
     /// <summary>Digits padded so "clip2" sorts before "clip10".</summary>
     public static string NaturalKey(string s) =>
         Regex.Replace(s.ToLowerInvariant(), @"\d+", m => m.Value.PadLeft(12, '0'));
 
-    public string SizeText => IsOnline ? Video!.SiteName : Size >= 1L << 30 ? L.F("mediaitem.{} GB", "{0:0.0} GB", Size / (double)(1L << 30)) : L.F("mediaitem.{} MB", "{0:0.0} MB", Size / (double)(1L << 20));
+    public string SizeText => IsOnline ? Video!.SiteName : SizeOf(Size);
+    public static string SizeOf(long bytes) => bytes >= 1L << 30 ? L.F("mediaitem.{} GB", "{0:0.0} GB", bytes / (double)(1L << 30)) : L.F("mediaitem.{} MB", "{0:0.0} MB", bytes / (double)(1L << 20));
 
     // ---- rating and tags (copied from the database by Library.Refresh) ----
 

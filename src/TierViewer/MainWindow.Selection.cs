@@ -214,6 +214,29 @@ public partial class MainWindow
         ShowVolume(_readItem);
     }
 
+    /// <summary>Send picture files of folder volumes to the Recycle Bin (picture rows of the list). The live folder
+    /// update (MainWindow.Live.cs) then takes them out of the list and of the open volume.</summary>
+    void TrashPages(IReadOnlyList<string> files)
+    {
+        files = files.Where(File.Exists).ToList();
+        if (files.Count == 0) return;
+        var ask = files.Count == 1
+            ? L.F("list.pageTrashAsk", "Move {0} to the Recycle Bin?", Path.GetFileName(files[0]))
+            : L.F("list.pagesTrashAsk", "Move {0} pictures to the Recycle Bin?", files.Count);
+        if (MessageBox.Show(this, ask, AppInfo.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        int done = 0;
+        foreach (var file in files)
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                done++;
+            }
+            catch (Exception) { }
+        Osd(done == files.Count ? L.F("list.pagesTrashDone", "Moved to the Recycle Bin: {0}", done)
+            : L.F("list.pagesTrashSome", "Moved to the Recycle Bin: {0} of {1}", done, files.Count));
+    }
+
     void ShowPageInfo()
     {
         if (!ReaderReady || _pages.Count == 0 || _readItem == null) return;

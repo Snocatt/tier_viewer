@@ -40,7 +40,7 @@ public partial class PlaylistView
         {
             if (CollapsedTop(item) is not { } top)
             {
-                rows.Add(new Row { Item = item, GroupId = groupId, Dim = !InScope(item) });
+                AddItemRow(rows, new Row { Item = item, GroupId = groupId, Dim = !InScope(item), PagesOpen = _pagesOpen.Contains(item) });
                 continue;
             }
             if (!done.Add(top)) continue;
@@ -60,7 +60,7 @@ public partial class PlaylistView
                 Tip = tier + "\n" + L.T("series.tipKeys", "1-5: rate the series · t: tag the series · →/←: open/close · Enter: read"),
             });
             if (open)
-                foreach (var v in vols) rows.Add(new Row { Item = v, GroupId = groupId, Dim = !InScope(v), InSeries = true });
+                foreach (var v in vols) AddItemRow(rows, new Row { Item = v, GroupId = groupId, Dim = !InScope(v), InSeries = true, PagesOpen = _pagesOpen.Contains(v) });
         }
     }
 

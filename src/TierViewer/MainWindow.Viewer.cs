@@ -125,6 +125,8 @@ public partial class MainWindow
     async void ShowVolume(MediaItem item)
     {
         PageDecoder.Log("open\t" + item.FullPath);
+        bool atEnd = _openAtEnd; // read now: the caller clears it as soon as the first wait below begins
+        _openAtEnd = false;
         if (_reader == null) InitReader();
         if (!ReaderOpen) Stop(); // a playing video stops (saves its position and watch time)
         else EndReading();
@@ -144,7 +146,15 @@ public partial class MainWindow
         string? note = null, comicInfo = null;
         if (item.IsFolder)
         {
-            _pages = Volumes.FolderPages(item.FullPath).Select(f => f.FullName).ToList();
+            var files = Volumes.FolderPages(item.FullPath);
+            if (_watch?.Unfinished() is { Count: > 0 } writing) files.RemoveAll(f => writing.Contains(f.FullName)); // they join when done
+            _pages = files.Select(f => f.FullName).ToList();
+            if (_pages.Count > 0)
+            {
+                item.SetFolderPages(files);
+                _library?.NoteVolumePages(item, files.Count);
+                if (Playlist.PagesChanged(item, files)) Playlist.Rebuild();
+            }
             if (_pages.Count == 0) note = L.T("viewer.noPages", "No pages found in this folder.");
             else comicInfo = ReaderLayouts.FolderComicInfo(item.FullPath);
         }
@@ -178,6 +188,7 @@ public partial class MainWindow
 
         if (_pages.Count == 0)
         {
+            _openAtFile = null;
             _reader.ShowText("", note);
             UpdateTime();
             return;
@@ -205,17 +216,15 @@ public partial class MainWindow
         int start = 0;
         int picked = _openAtFile != null && item.IsFolder ? _pages.FindIndex(p => string.Equals(p, _openAtFile, StringComparison.OrdinalIgnoreCase)) : -1;
         _openAtFile = null;
-        if (_openAtEnd) start = _pages.Count - 1;
+        if (atEnd) start = _pages.Count - 1;
         else if (picked >= 0) start = picked;
         else if (Modes.Resume && CentralDb.Current.UsageOf(item)?.LastPage is { } last && last > 0 && last < _pages.Count - 1)
         {
             start = last;
             Osd(L.F("viewer.resumed", "Resumed at page {0}", last + 1));
         }
-        _readDir = _openAtEnd ? -1 : +1;
+        _readDir = atEnd ? -1 : +1;
         _page = start;
-        bool atEnd = _openAtEnd;
-        _openAtEnd = false;
         // The reader may have just become visible: settle its size first, so the first pages are decoded once, for the
         // size they are shown at (not at full size and then again).
         _reader.UpdateLayout();
@@ -389,6 +398,7 @@ public partial class MainWindow
         var indexes = Enumerable.Range(spread.First, spread.Count).ToList();
         var tasks = indexes.Select(PageTask).ToList();
         var item = _readItem;
+        var pages = _pages; // another list: the folder changed and the pages have new numbers
         var all = Task.WhenAll(tasks);
         if (all.IsCompletedSuccessfully) ShowDecoded(spread, tasks.Select(t => t.Result).ToList(), from);
         else
@@ -397,7 +407,7 @@ public partial class MainWindow
             ShowUnpacking(all);
             all.ContinueWith(_ => Dispatcher.BeginInvoke(() =>
             {
-                if (_readItem == item && _page == spread.First && !Strip)
+                if (_readItem == item && _pages == pages && _page == spread.First && !Strip)
                     ShowDecoded(spread, tasks.Select(t => t.IsCompletedSuccessfully ? t.Result : null).ToList(), from);
             }));
         }
@@ -446,6 +456,7 @@ public partial class MainWindow
         RecordPage();
         UpdateTime();
         _reader!.ShowText(PageLabel());
+        if (_readItem is { IsFolder: true } reading && _page < _pages.Count) Playlist.MarkPage(reading, _pages[_page]);
     }
 
     string PageLabel()
@@ -548,6 +559,7 @@ public partial class MainWindow
         int from = Math.Max(0, first - (_readDir < 0 ? 3 : 1)), to = Math.Min(_pages.Count - 1, last + (_readDir > 0 ? 3 : 1));
         double width = StripWidth();
         var item = _readItem;
+        var pages = _pages;
         for (int i = from; i <= to; i++)
         {
             if (_stripLoaded.Contains(i)) continue;
@@ -556,7 +568,7 @@ public partial class MainWindow
             var task = PageTask(index);
             void Put(BitmapSource? b)
             {
-                if (_readItem != item || !Strip || !_stripLoaded.Contains(index)) return;
+                if (_readItem != item || _pages != pages || !Strip || !_stripLoaded.Contains(index)) return;
                 if (b != null) NoteSize(index, (b.PixelWidth, b.PixelHeight));
                 PageDecoder.Log($"strip\t{index + 1}");
                 double w = StripWidth();
@@ -602,7 +614,7 @@ public partial class MainWindow
         int current = Strip ? _reader!.StripPage() : delta > 0 ? here.First + here.Count - 1 : here.First;
         if (SkimTarget(delta, current) is { } skim) target = skim;
         if (target >= _pages.Count) { AfterLastPage(); return; }
-        if (target < 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; return; }
+        if (target < 0) { BeforeFirstPage(); return; }
         if (Strip) { _readDir = delta; _reader!.ScrollToPage(target, smooth: true); }
         else ShowPage(target);
     }
@@ -614,7 +626,7 @@ public partial class MainWindow
         if (!ReaderOpen || _reader == null || (_pages.Count > 0 && !_viewReady)) return;
         TourSaw("page");
         if (_pages.Count > 0 && _reader.CanScroll(dir)) { _readDir = dir; _reader.ScrollBy(dir, share); return; }
-        if (Strip) { if (dir > 0) AfterLastPage(); else if (_page == 0) { _openAtEnd = true; Step(-1); _openAtEnd = false; } return; }
+        if (Strip) { if (dir > 0) AfterLastPage(); else if (_page == 0) BeforeFirstPage(); return; }
         // Turning back by screens shows the end of the previous page.
         if (dir < 0 && _pages.Count > 0)
         {
@@ -717,10 +729,11 @@ public partial class MainWindow
     Task<BitmapSource?> ThumbTask(int index)
     {
         if (_readItem is not { } item || index < 0 || index >= _pages.Count) return Task.FromResult<BitmapSource?>(null);
-        var key = VolumeThumbs.Key(item, index, ThumbBox);
-        if (VolumeThumbs.TryCached(key, out var hit)) return Task.FromResult(hit);
         var book = _book;
         var path = _pages[index];
+        // Pictures of a folder go by file, not by number: files may come, go or be written again while it is open.
+        var key = item.IsFolder ? $"{path}|{File.GetLastWriteTimeUtc(path).Ticks}|{ThumbBox}" : VolumeThumbs.Key(item, index, ThumbBox);
+        if (VolumeThumbs.TryCached(key, out var hit)) return Task.FromResult(hit);
         return Task.Run(() => VolumeThumbs.Get(key, ThumbBox, () =>
         {
             try { return (book != null ? book.Read(index) : File.ReadAllBytes(path), Path.GetFileName(path)); }

@@ -84,11 +84,11 @@ public static class PlaylistColumns
     {
         new("number", "#", "file", 52, true, i => i.Number, i => i.Number.ToString("00"), Template: "NumberCell"),
         new("tier", L.T("playlistcolumns.Rating", "Rating"), "rating", 64, true, i => -(i.Stars ?? Config.UnratedRank), i => i.RatingText, Template: "TierCell"),
-        new("name", L.T("playlistcolumns.Name", "Name"), "file", 200, true, i => i.NameSortKey, i => i.Name, Bind: "Item.Name"),
+        new("name", L.T("playlistcolumns.Name", "Name"), "file", 200, true, i => i.NameSortKey, i => i.Name, Template: "NameCell"),
         new("tags", L.T("playlistcolumns.Tags", "Tags"), "tags", 80, true, i => i.TagsText, i => i.TagsText, Bind: "Item.TagsText"),
         new("subs", L.T("playlistcolumns.Subs", "Subs"), "file", 64, false, i => SubtitleInfo.Text(i), i => SubtitleInfo.Text(i)),
         new("time", L.T("playlistcolumns.Time", "Time"), "file", 60, true, i => i.Duration ?? TimeSpan.Zero, i => i.DurationText, true, Bind: "Item.DurationText"),
-        new("size", L.T("playlistcolumns.Size", "Size"), "file", 72, true, i => i.Size, i => i.SizeText, true, Bind: "Item.SizeText"),
+        new("size", L.T("playlistcolumns.Size", "Size"), "file", 72, true, i => i.Size, i => i.SizeText, true),
         new("modified", L.T("playlistcolumns.Modified", "Modified"), "file", 100, true, i => i.Modified, i => Date(i.Modified), true),
         new("plays", L.T("playlistcolumns.Plays", "Plays"), "watching", 46, true, i => U(i)?.Plays ?? 0, i => (U(i)?.Plays ?? 0).ToString(), true),
         new("watched", L.T("playlistcolumns.Watched", "Watched"), "watching", 64, true, i => U(i)?.Seconds ?? 0, i => PlaylistView.Watched(U(i)?.Seconds ?? 0), true),

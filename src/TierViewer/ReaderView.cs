@@ -565,6 +565,9 @@ public sealed class ReaderView : UserControl
     /// <summary>Scroll smoothly to <paramref name="y"/> (past the end: the end).</summary>
     public void ScrollToY(double y) => ScrollYTo(Math.Min(y, _scroll.ScrollableHeight));
 
+    /// <summary>Scroll to <paramref name="y"/> at once.</summary>
+    public void JumpToY(double y) => ScrollYNow(y);
+
     public void ScrollToPage(int index, bool smooth)
     {
         double y = Math.Min(StripTop(index), _scroll.ScrollableHeight);

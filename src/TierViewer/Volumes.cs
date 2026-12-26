@@ -80,6 +80,22 @@ public static class Volumes
         catch (Exception) { return new(); }
     }
 
+    /// <summary>Whether this one folder makes a volume: two or more pictures directly in it and no videos.</summary>
+    public static bool IsVolumeFolder(string dir)
+    {
+        try
+        {
+            int images = 0;
+            foreach (var f in Directory.EnumerateFiles(dir, "*", Flat))
+            {
+                if (Library.IsMedia(f)) return false;
+                if (IsImage(f) && !Junk(Path.GetFileName(f))) images++;
+            }
+            return images >= 2;
+        }
+        catch (Exception) { return false; }
+    }
+
     /// <summary>Folder volumes in and under <paramref name="root"/> (the root itself included).
     /// Folders whose name starts with "." are skipped, like for videos.</summary>
     public static List<string> FindFolders(string root, CancellationToken cancel = default, Action? seen = null)

@@ -201,6 +201,7 @@ public partial class MainWindow
 
     void OnClosed(object? sender, EventArgs e)
     {
+        _watch?.Dispose();
         Gallery.ClearTemp();
         _durationScan?.Cancel();
         _fingerprintScan?.Cancel();

@@ -19,7 +19,8 @@ public partial class PlaylistView
         // Right-click inside a multi-selection acts on all of it; elsewhere it picks the row.
         var many = row.Item != null && List.SelectedItems.Contains(row) ? SelectedFiles() : new();
         if (many.Count < 2) { List.SelectedItem = row; many.Clear(); }
-        if (row.Series is { } series) BuildSeriesMenu(menu, series);
+        if (row.Page != null) BuildPageMenu(menu, row);
+        else if (row.Series is { } series) BuildSeriesMenu(menu, series);
         else if (row.IsHeader) BuildGroupMenu(menu, row);
         else BuildFileMenu(menu, many.Count > 1 ? many : new List<MediaItem> { row.Item! });
     }
@@ -35,6 +36,9 @@ public partial class PlaylistView
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem(many ? L.T("playlistview.menus.Play the first one", "Play the first one") : L.T("playlistview.menus.Play", "Play"), () => PlayRequested?.Invoke(item), Glyph.Play, "Enter"));
         if (many) menu.Items.Add(MenuItem(L.T("playlistview.menus.Play only these", "Play only these"), () => PlayOnly(items, L.F("playlistview.menus.{} files", "{0} files", items.Count)), Glyph.Play));
+        if (!many && item.IsFolder)
+            menu.Items.Add(MenuItem(_pagesOpen.Contains(item) ? L.T("list.pagesHide", "Hide the pictures in this folder") : L.T("list.pagesShow", "Show the pictures in this folder"),
+                () => TogglePages(item), _pagesOpen.Contains(item) ? Glyph.Up : Glyph.Down));
         menu.Items.Add(new Separator());
 
         menu.Items.Add(RateMenu(many ? L.F("playlistview.menus.Rate {} files", "Rate {0} files", items.Count) : L.T("playlistview.menus.Rate", "Rate"), items, Run));

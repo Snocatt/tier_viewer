@@ -335,6 +335,7 @@ public sealed partial class Library
         foreach (var f in (files ?? MediaFiles(paths)).Select(Path.GetFullPath))
         {
             if (!have.Add(f)) continue;
+            TakenOut.Remove(f);
             var item = MediaItem.For(Items.Count + 1, f);
             if (!item.IsVolume) item.Video = VideoRef.FromFile(f, deep: false);
             Items.Add(item);
@@ -755,10 +756,23 @@ public sealed partial class Library
 
     static string CleanTag(string tag) => string.Join("_", tag.Trim().TrimStart('#').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Paths the user took out of the list: live folder changes don't bring them back.</summary>
+    public HashSet<string> TakenOut { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Files that were deleted or renamed outside the app leave the list (their ratings stay in the database).</summary>
+    public void DropMissing(IReadOnlyCollection<MediaItem> items)
+    {
+        Items.RemoveAll(items.Contains);
+        _pending.RemoveAll(m => items.Contains(m.Item));
+        if (items.Any(i => i.IsVolume)) { BuildSeries(); foreach (var i in Items.Where(i => i.IsVolume)) Refresh(i); }
+        RaiseChanged();
+    }
+
     /// <summary>Take an item out of this session's list (the file and its rating stay).</summary>
     public void Remove(MediaItem item)
     {
         Items.Remove(item);
+        if (!item.IsOnline) TakenOut.Add(item.FullPath);
         // An online item lives only in this list, so taking it out forgets it (its rating stays in the central database).
         if (item.IsOnline && Db.Online.Remove(item.Key, out var rec))
         {
@@ -1143,7 +1157,7 @@ public sealed partial class Library
             SubtitleQueue.Moved(m.To!, m.From);
         }
         if (m.NewKey != null && m.Db.Files.Remove(m.NewKey, out var e))
-            m.Db.Files[m.Item.IsFolder ? Volumes.FolderKey(m.From, m.Item.Size) : TagDb.FileKey(m.From)] = e;
+            m.Db.Files[m.Item.IsFolder ? Volumes.FolderKey(m.From, m.Item.KeySize) : TagDb.FileKey(m.From)] = e;
         m.Item.SetPath(m.From);
         UnitFollows(m.Item, m.To!, m.From);
         m.Done = false;

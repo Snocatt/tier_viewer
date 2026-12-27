@@ -225,6 +225,8 @@ public partial class MainWindow
         if (GridKey(e)) return;
         if (CardKey(e)) return;
         if (SelectionKey(e)) return;
+        // Enter on a picture row picked in the list opens it (the reader's fullscreen key, unless that picture is up already).
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && Playlist.OtherPagePicked) return;
         // Play / pause and the file-jump keys win over a focused list or button.
         var cmd = Lookup(e);
         // While reading, page keys win too (a focused list would take arrows, Space, Home and End).

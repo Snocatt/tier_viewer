@@ -770,7 +770,9 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
 - `PlaylistView.Pages.cs`: a folder volume's row has an arrow (→ / ← too) that lists its pictures under it (`Row.Page`, columns through
   `PageFile.Cell`); double-click / Enter opens that picture (`PageRequested` → `OpenPage`), the shown one is marked (`MarkPage`). A picture
   opened from Explorer opens its folder's list by itself. Del / Shift+Del on picture rows mean those files (Shift+Del asks, Recycle Bin),
-  never the folder. Pictures always list in reading order, whatever column the list is sorted by.
+  never the folder. The pictures follow the clicked column and direction (#, name, size, modified,
+  created, type; reading order for columns a picture has no value in: `PageFile.SortValue`). Turning pages stays in reading order.
+  Enter on a picked picture row wins over the reader's fullscreen Enter unless that picture is already shown (`OtherPagePicked`).
 - `WrapPages` (MainWindow.ReadEnd.cs): past either end of a picture folder with no other item to go to, the reader goes around, both ways;
   archives only while the list repeats. Fixed with it: `ShowVolume` read `_openAtEnd` after its first await, when the caller had already
   cleared it, so going back to the previous volume always opened page 1 instead of the last page.

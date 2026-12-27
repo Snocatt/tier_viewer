@@ -22,10 +22,22 @@ public sealed record PageFile(string Path, int Number, long Size, DateTime Modif
         "tip:created" => Created.ToString("g"),
         _ => "",
     };
+
+    /// <summary>What a list column sorts it by; null where a picture has no value of its own (then reading order stays).</summary>
+    public IComparable? SortValue(string id) => id switch
+    {
+        "number" or "name" or "folder" or "path" => Number, // reading order = by folder, then by name, numbers as numbers
+        "size" => Size,
+        "modified" => Modified,
+        "created" => Created,
+        "ext" => Cell("ext"),
+        _ => null,
+    };
 }
 
 /// <summary>
-/// The pictures of a folder volume in the list: the arrow on its row (or → / ←) lists them under it, in reading order.
+/// The pictures of a folder volume in the list: the arrow on its row (or → / ←) lists them under it, in
+/// the order the list is sorted by (the reader itself always turns pages in reading order).
 /// A double-click or Enter opens the volume at that picture; the one being shown is marked. The folder stays one item:
 /// ratings and tags belong to it, not to its pictures.
 /// </summary>
@@ -50,13 +62,21 @@ public partial class PlaylistView
     static List<PageFile> ToPages(IEnumerable<FileInfo> files) =>
         files.Select((f, i) => new PageFile(f.FullName, i + 1, f.Length, f.LastWriteTime, f.CreationTime)).ToList();
 
+    /// <summary>The pictures in the list's order: the clicked column and its direction, ties in reading order.</summary>
+    IEnumerable<PageFile> SortedPages(List<PageFile> pages)
+    {
+        if (pages.Count == 0 || pages[0].SortValue(_sortKey) == null) return pages;
+        return _sortDescending ? pages.OrderByDescending(p => p.SortValue(_sortKey)).ThenBy(p => p.Number)
+                               : pages.OrderBy(p => p.SortValue(_sortKey)).ThenBy(p => p.Number);
+    }
+
     /// <summary>An item's row and, for a volume whose pictures are listed, theirs.</summary>
     void AddItemRow(List<Row> rows, Row row)
     {
         rows.Add(row);
         if (!row.PagesOpen || row.Item is not { IsFolder: true } volume) return;
         if (!_pageFiles.TryGetValue(volume, out var pages)) _pageFiles[volume] = pages = ToPages(Volumes.FolderPages(volume.FullPath));
-        foreach (var p in pages)
+        foreach (var p in SortedPages(pages))
             rows.Add(new Row
             {
                 Page = p, Volume = volume, GroupId = row.GroupId, Dim = row.Dim, InSeries = row.InSeries,
@@ -113,6 +133,10 @@ public partial class PlaylistView
         var rows = List.SelectedItems.Cast<Row>().ToList();
         return rows.Count > 0 && rows.All(r => r.Page != null) ? rows.Select(r => r.Page!.Path).Distinct().ToList() : new();
     }
+
+    /// <summary>The focused list has one picture selected, and it is not the one being shown.</summary>
+    public bool OtherPagePicked =>
+        List.IsKeyboardFocusWithin && List.SelectedItems.Count == 1 && List.SelectedItem is Row { Page: not null, IsShown: false };
 
     /// <summary>A click on the arrow of a folder volume. True when handled.</summary>
     bool PagesMouseDown(MouseButtonEventArgs e)

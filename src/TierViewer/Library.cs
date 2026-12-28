@@ -421,6 +421,7 @@ public sealed partial class Library
         item.StarsKnown = true;
         string? Folder(int? s) => s is { } v ? Config.ByStars(v)?.Folder : null;
         if (first) CentralDb.Current.CheckTier(item, Folder(item.Stars));
+        else if (old != item.Stars && TierSource == "copy") CentralDb.Current.RecordCopyTier(item, Folder(old), Folder(item.Stars));
         else if (old != item.Stars) CentralDb.Current.RecordTier(item, Folder(old), Folder(item.Stars), TierSource);
         var own = Db.Get(item.Key)?.Tags ?? (IReadOnlyList<string>)Array.Empty<string>();
         var inherited = SeriesTags(item.Series).Where(t => !own.Any(o => string.Equals(o, t, StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -442,6 +443,9 @@ public sealed partial class Library
 
     sealed record EntryUndo(MediaItem Item, string Key, Entry? Prev)
     {
+        public Entry? Prev { get; set; } = Prev;
+        /// <summary>A rating: what it replaced on identical copies.</summary>
+        public SharedUndo? Shared { get; set; }
         public Move? Move { get; set; }
         public Entry? After { get; set; }
         public DateTime When { get; } = DateTime.Now;
@@ -685,6 +689,9 @@ public sealed partial class Library
         Save();
         PushUndo(rec);
         Refresh(item);
+        if (item.Fingerprint == null) _early[item] = rec; // shared with its copies once the fingerprint is read
+        else rec.Shared = ShareTier(item);
+        if (rec.Shared is { Copies.Count: > 0 and var copies }) note += "  ·  " + L.F("library.andCopies", "+{0} identical copies", copies);
         Say(note);
         ProcessPending();
         RaiseChanged();
@@ -1022,6 +1029,8 @@ public sealed partial class Library
         else if (r.Move != null) _pending.Remove(r.Move);
         Db.Set(r.Key, r.Prev?.Clone());
         Refresh(r.Item);
+        if (_early.GetValueOrDefault(r.Item) == r) _early.Remove(r.Item);
+        if (r.Shared != null) UndoShared(r.Shared);
         return null;
     }
 
@@ -1340,60 +1349,18 @@ public sealed partial class Library
     void MirrorToCentral()
     {
         var central = CentralDb.Current;
-        // Identical copies share a fingerprint: keep the one that has a rating or tags.
+        // Identical copies share a fingerprint: keep the one the record is about, else one with a tier, else one with tags.
         foreach (var group in Items.Where(i => i.Fingerprint != null).GroupBy(i => i.Fingerprint!))
         {
-            var rated = group.FirstOrDefault(i => Db.Get(i.Key) is { IsEmpty: false });
-            if (rated != null) central.Put(group.Key, Db.Get(rated.Key), rated.Key, rated.FullPath);
+            var path = central.Get(group.Key)?.Path;
+            var rated = group.Where(i => Db.Get(i.Key) is { IsEmpty: false })
+                .OrderBy(i => path != null && string.Equals(i.FullPath, path, StringComparison.OrdinalIgnoreCase) ? 0 : Db.Get(i.Key)!.Tier != null ? 1 : 2)
+                .FirstOrDefault();
+            if (rated != null) PutRated(group.Key, rated);
             else if (central.Get(group.Key) is { } rec && rec.Path != null && group.Any(i => Same(i.FullPath, rec.Path)))
                 central.Put(group.Key, null, "", ""); // cleared on the file it belonged to
         }
         central.RegisterTags(Db.Files.Values.SelectMany(e => e.Tags));
-        central.SaveIfChanged();
-    }
-
-    /// <summary>
-    /// Fingerprints arrived for these items. An item with an entry here is copied into the central
-    /// database; an item without one gets its rating back from there (it was renamed or moved).
-    /// </summary>
-    public void ApplyFingerprints(IEnumerable<(MediaItem Item, string Fp)> found)
-    {
-        var central = CentralDb.Current;
-        int restored = 0;
-        var list = found.Where(f => Items.Contains(f.Item)).ToList();
-        foreach (var (item, fp) in list) item.Fingerprint = fp;
-        foreach (var (item, fp) in list)
-        {
-            if (Db.Get(item.Key) is { IsEmpty: false } entry)
-            {
-                central.Put(fp, entry, item.Key, item.FullPath);
-                continue;
-            }
-            if (central.Get(fp) is not { } rec || (rec.Tier == null && rec.Tags.Count == 0)) continue;
-            // The rated file still exists where it was: this is an identical copy, not the same file.
-            if (rec.Path != null && !Same(rec.Path, item.FullPath) && (File.Exists(rec.Path) || item.IsFolder && Directory.Exists(rec.Path))) continue;
-            // Several unrated identical copies here: no way to tell which one was renamed, so don't guess.
-            if (Items.Count(i => i.Fingerprint == fp && Db.Get(i.Key) is not { IsEmpty: false }) > 1) continue;
-
-            Db.Set(item.Key, CentralDb.ToEntry(rec));
-            // Renamed inside this library: drop the entry left under the old name.
-            if (rec.Key is { } oldKey && oldKey != item.Key && !Items.Any(i => i.Key == oldKey))
-            {
-                Db.Files.Remove(oldKey);
-                Db.Volumes.Remove(oldKey);
-                if (Db.Meta.Remove(oldKey, out var secs)) Db.Meta.TryAdd(item.Key, secs);
-            }
-            central.Put(fp, Db.Get(item.Key), item.Key, item.FullPath);
-            Refresh(item);
-            restored++;
-        }
-        if (restored > 0)
-        {
-            if (!Db.Save()) Say(L.T("library.Failed to save tag DB:", "Failed to save tag DB: ") + Db.SavePath);
-            Say(restored == 1 ? L.T("library.Found 1 rating for a renamed or moved file", "Found 1 rating for a renamed or moved file")
-                              : L.F("library.Found {} ratings for renamed or moved files", "Found {0} ratings for renamed or moved files", restored));
-            RaiseChanged();
-        }
         central.SaveIfChanged();
     }
 

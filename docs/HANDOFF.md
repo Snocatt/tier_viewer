@@ -783,6 +783,16 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
 - Tested with generated files (dev build): add, half-written, burst of 25, delete, rename, moved-in folder, lone picture that gets company,
   1 page / 2 pages / vertical scroll, rating after growth. The wheel itself was not (keys run the same `ScreenStep`), nor network drives.
 
+## One tier for identical copies (2026-12-28, branch claude/project-thread-aqm5a5)
+- **Shared tier** (`Library.Shared.cs`): files with one `v1:` fingerprint have one tier in all libraries (tags stay per copy; picture folders `d1:`
+  are left out, their fingerprint changes as they grow). `Rate` calls `ShareTier`: copies here change at once, `CentralDb.SharedTiers`
+  keeps the decision (also a clear) and the paths that have it; other libraries follow in `ApplyFingerprints` → `FollowShared`. A path
+  already in line that differs again was changed by another program and counts as the newer decision. Undo puts back each copy's own tier.
+- Copies that had different tiers before this keep them (nothing is chosen for the user, and opening a library no longer flips the central
+  tier); the next rating of any of them goes to all. `TierHistory` notes a replaced one as `copy`.
+- Tested: checks on a scratch library (hard links, plain copies, closed libraries, clear, undo/redo, old conflicts, renames) and end to
+  end in a dev build with picture albums. Not tested: network drives, very large libraries.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

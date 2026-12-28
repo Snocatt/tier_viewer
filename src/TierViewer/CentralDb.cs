@@ -312,6 +312,56 @@ public sealed class CentralDb
     public static string FilePath { get; } = System.IO.Path.Combine(
         AppInfo.DataDir, "library.json");
 
+    // ---------------- one tier for identical copies ----------------
+
+    /// <summary>The last decision about the tier of a file and all its identical copies (by fingerprint).</summary>
+    public sealed class SharedTier
+    {
+        /// <summary>Tier folder name; null = the rating was cleared.</summary>
+        public string? Tier { get; set; }
+        /// <summary>When it was decided (UTC).</summary>
+        public DateTime At { get; set; }
+        /// <summary>Copies that already have it. Any other copy takes it when its library opens.</summary>
+        public List<string> Paths { get; set; } = new();
+        public bool Has(string path) => Paths.Contains(path, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public Dictionary<string, SharedTier> SharedTiers { get; set; } = new(StringComparer.Ordinal);
+
+    public void ShareTier(string fp, string? tier, IEnumerable<string> paths)
+    {
+        SharedTiers[fp] = new SharedTier { Tier = tier, At = DateTime.UtcNow, Paths = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList() };
+        _dirty = true;
+    }
+
+    public void NoteShared(string fp, string path)
+    {
+        if (SharedTiers.GetValueOrDefault(fp) is not { } s || s.Has(path)) return;
+        s.Paths.Add(path);
+        _dirty = true;
+    }
+
+    /// <summary>Undo: the decision before (null = there was none).</summary>
+    public void RestoreShared(string fp, SharedTier? before)
+    {
+        if (before == null) SharedTiers.Remove(fp); else SharedTiers[fp] = before;
+        _dirty = true;
+    }
+
+    /// <summary>Change only the tier of a record, whichever copy it is about. Made from <paramref name="entry"/> when there is none.</summary>
+    public void SetTier(string fp, string? tier, Entry? entry, string? key, string? path)
+    {
+        if (Items.TryGetValue(fp, out var r))
+        {
+            if (r.Tier == tier) return;
+            r.Tier = tier;
+            if (tier == null && r.Tags.Count == 0) Items.Remove(fp);
+        }
+        else if (tier != null) Items[fp] = new Record { Tier = tier, Tags = new List<string>(entry?.Tags ?? new()), Key = key, Path = path };
+        else return;
+        _dirty = true;
+    }
+
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
 
@@ -325,7 +375,8 @@ public sealed class CentralDb
         public DateTime At { get; set; }
         public string? From { get; set; }
         public string? To { get; set; }
-        /// <summary>What changed it: manual, arena, undo, cleanup, duplicates, tier deleted, outside (moved by another program).</summary>
+        /// <summary>What changed it: manual, arena, undo, cleanup, duplicates, tier deleted, outside (moved by another program),
+        /// copy (a different tier an identical copy had before it took this one).</summary>
         public string Src { get; set; } = "manual";
     }
 
@@ -359,6 +410,14 @@ public sealed class CentralDb
         else list.Add(new TierChange { At = now, From = from, To = to, Src = src });
         if (list.Count == 0) TierHistory.Remove(id);
         _dirty = true;
+    }
+
+    /// <summary>A copy took the shared tier. That decision is in the history already (copies have one history), so only a
+    /// rating that would be lost without a trace is written down.</summary>
+    public void RecordCopyTier(MediaItem item, string? from, string? to)
+    {
+        if (from == null || TierHistoryOf(item).Any(c => c.From == from || c.To == from)) return;
+        RecordTier(item, from, to, "copy");
     }
 
     /// <summary>On opening: a file whose tier differs from its last recorded one was changed elsewhere (moved by hand).</summary>
@@ -543,6 +602,7 @@ public sealed class CentralDb
                     db.HallOfFame = new(db.HallOfFame ?? new(), StringComparer.Ordinal);
                     db.Added = new(db.Added ?? new(), StringComparer.Ordinal);
                     db.Pictures = new(db.Pictures ?? new(), StringComparer.Ordinal);
+                    db.SharedTiers = new(db.SharedTiers ?? new(), StringComparer.Ordinal);
                     if (db.Tags != null) db.Tags = new(db.Tags, StringComparer.Ordinal);
                     db.TagRenames = new(db.TagRenames ?? new(), StringComparer.Ordinal);
                     return db;

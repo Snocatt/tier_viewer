@@ -79,6 +79,7 @@ public sealed class TierHistoryWindow : Window
         "duplicates" => "duplicates",
         "tier deleted" => L.T("tierhistory.tier deleted", "tier deleted"),
         "outside" => L.T("tierhistory.moved outside the app", "moved outside the app"),
+        "copy" => L.T("tierhistory.copy", "an identical copy's rating, replaced"),
         _ => src,
     };
 

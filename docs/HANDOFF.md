@@ -42,7 +42,7 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 ## Versions
 Sean (2026-12-12): first installer = 1.0.0-alpha (GitHub release/tag v1.0), the build he had installed = 1.0.0-beta,
 the tier-editor build = 1.0.0-beta.2, tiers-in-DB + folder reorganizer = 1.0.0-beta.3 (2026-12-13). The official 1.0.0 was to come only after the
-image/comic viewer worked; the 1.0.0 installer was built on 2026-12-22, on 2026-12-26 with the viewer and moving-picture work, and on 2026-12-27 with picture folder watching (no GitHub Release yet; tag v1.0 still marks the 12-12 alpha).
+image/comic viewer worked; the 1.0.0 installer was built on 2026-12-22, on 2026-12-26 with the viewer and moving-picture work, on 2026-12-27 with picture folder watching, and on 2027-01-01 for a friend (main b97df04 + the new English guide; `dist\For friend (2027-01-01)`; packaged app starts, setup wizard and uninstall not run) (no GitHub Release yet; tag v1.0 still marks the 12-12 alpha).
 `<Version>` in the .csproj carries the label (About shows the informational version); the .iss has `AppVersion`
 (label) and `AppNumVersion` (numeric, for Windows file version fields).
 
@@ -55,7 +55,7 @@ image/comic viewer worked; the 1.0.0 installer was built on 2026-12-22, on 2026-
   (yt-dlp, Deno, ffmpeg), on by default. Uninstall runs `tierp --unregister` (default-player entries) and keeps %APPDATA%\TierPlayer.
 - `OnlineTools.cs`: if yt-dlp is missing, opening an address offers to download the three tools (beside the exe, else
   `%LOCALAPPDATA%\TierPlayer\tools`); `yt-dlp -U` runs in the background at most once a day.
-- `installer/GUIDE.html` (Korean user guide: tiers, tags, API keys, arena, streaming) is copied to the output; Help → User guide opens it.
+- `installer/GUIDE.html` (English, rewritten 2027-01-01 with embedded screenshots; prints to a clean PDF with Edge headless) and `GUIDE-ko.html` (Korean, older text) is copied to the output; Help → User guide opens it.
   `LICENSE.txt` (GPL-3.0), `THIRD-PARTY-NOTICES.txt` at the repo root. The uninstall step was not tested on Sean's PC
   (it would have removed his default-player registration).
 

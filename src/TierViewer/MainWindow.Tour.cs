@@ -160,7 +160,7 @@ public partial class MainWindow
             TourStep.Open => L.T("tour.open", "Drag a folder with videos or comics onto this window. It becomes your practice ground; nothing is moved or changed."),
             TourStep.Play => L.T("tour.play", "Pick a video: double-click it in the list, or click a cover."),
             TourStep.Read => L.T("tour.read", "Pick a book: double-click it in the list, or click a cover."),
-            TourStep.Page => L.T("tour.page", "Turn a page: → or ←, Space, or click the right or left side of the page."),
+            TourStep.Page => L.T("tour.page", "Turn a page: → or ←, or Space."),
             TourStep.View => L.F("tour.view", "Press {0} to switch between 1 page, 2 pages and vertical scroll.", TourKey("view:layout", "d")),
             TourStep.Rate => L.F("tour.rate", "Now rate it: press a number from 1 to {0}. {0} is the S tier, 1 is D. You can change it any time.", max),
             TourStep.Tag => L.F("tour.tag", "Give it a tag: press {0}, type a word (say \"funny\") and press Enter.", TourKey("addtag", "t")),

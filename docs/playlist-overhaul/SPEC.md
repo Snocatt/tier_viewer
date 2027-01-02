@@ -1,7 +1,7 @@
 # Playlist overhaul: columns, sorting, filters, drag selection
 
 Design only (2026-12-16). Implementation is split into the slices at the end; each slice is one small
-thread. Read `docs/HANDOFF.md` first. Decisions marked **[D1]..[D8]** wait for Sean; the text describes the
+thread. Decisions marked **[D1]..[D8]** wait for Sean; the text describes the
 recommended choice.
 
 ## 1. What is wrong today (checked in the Debug build, 2026-12-16)

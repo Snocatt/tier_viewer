@@ -1,7 +1,7 @@
 # Code map
 
 One row per feature: the files it lives in and the names to look for. Written by hand; no line numbers, so nothing here goes stale
-when code moves. A new source file needs a row (or a place in an existing one). Details of each feature are in `docs/HANDOFF.md`.
+when code moves. A new source file needs a row (or a place in an existing one).
 
 | Feature | Files | Look for | Notes |
 |---|---|---|---|
@@ -70,5 +70,5 @@ when code moves. A new source file needs a row (or a place in an existing one). 
 | Explorer right-click menu, default player | `src/TierViewer/ExplorerMenu.cs`, `src/TierViewer/FileAssociations.cs` | `ExplorerMenu.Sync`, `FileAssociations.Register` |  |
 | Helper programs end with the app | `src/TierViewer/ChildProcesses.cs` | `ChildProcesses.Tie` |  |
 | Send feedback | `src/TierViewer/FeedbackWindow.cs` | `FeedbackWindow.Open` | only opens web pages, sends nothing |
-| Build, libraries, install, installer | `src/TierViewer/TierViewer.csproj`, `./tools/get-libmpv.ps1`, `./tools/get-ytdlp.ps1`, `./tools/get-7zip.ps1`, `./tools/install.ps1`, `./tools/reinstall-quiet.ps1`, `./tools/build-installer.ps1`, `./tools/make-brand.ps1`, `./tools/set-ai-ollama.ps1`, `installer/TierPlayer.iss` |  | see "Build and install" and "Release" in `docs/HANDOFF.md` |
+| Build, libraries, install, installer | `src/TierViewer/TierViewer.csproj`, `./tools/get-libmpv.ps1`, `./tools/get-ytdlp.ps1`, `./tools/get-7zip.ps1`, `./tools/install.ps1`, `./tools/reinstall-quiet.ps1`, `./tools/build-installer.ps1`, `./tools/make-brand.ps1`, `./tools/set-ai-ollama.ps1`, `installer/TierPlayer.iss` |  | |
 | User guide, README, licence texts | `installer/GUIDE.html`, `installer/GUIDE-ko.html`, `README.md`, `README.ko.md`, `THIRD-PARTY-NOTICES.txt` |  | |

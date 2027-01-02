@@ -38,6 +38,23 @@ public sealed class ArchiveBook : IDisposable
 
     static bool IsZip(string path) => Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".cbz";
 
+    /// <summary>The most one page may unpack to. A tiny "archive bomb" can claim or hold far more and would fill the memory.</summary>
+    const long MaxPage = 512L * 1024 * 1024;
+
+    /// <summary>The rest of a stream, refusing one that goes past <see cref="MaxPage"/> whatever size its archive states.</summary>
+    static byte[] ReadPage(Stream s, long size)
+    {
+        var ms = new MemoryStream(size is > 0 and <= MaxPage ? (int)size : 0);
+        var buffer = new byte[1 << 16];
+        int n;
+        while ((n = s.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (ms.Length + n > MaxPage) throw new InvalidDataException("The page is too large.");
+            ms.Write(buffer, 0, n);
+        }
+        return ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray(); // no second copy of the page
+    }
+
     static bool IsPage(string key) =>
         Volumes.IsImage(key) && !key.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(key).StartsWith("._");
 
@@ -170,9 +187,7 @@ public sealed class ArchiveBook : IDisposable
             try
             {
                 using var stream = _zipEntries != null ? _zipEntries[key].Open() : _entries![key].OpenEntryStream();
-                var ms = new MemoryStream();
-                stream.CopyTo(ms);
-                return ms.ToArray();
+                return ReadPage(stream, _zipEntries != null ? _zipEntries[key].Length : _entries![key].Size);
             }
             catch (Exception) { return null; }
         }
@@ -245,13 +260,15 @@ public sealed class ArchiveBook : IDisposable
                     try { if (Directory.GetCreationTimeUtc(old) < DateTime.UtcNow.AddHours(-12)) Directory.Delete(old, true); } catch (Exception) { }
             Directory.CreateDirectory(dir);
             var slots = _solid!.ToDictionary(p => p.Key.Replace('\\', '/'), p => p.Value, StringComparer.Ordinal);
-            using var seven = new SevenZipExtractor.ArchiveFile(_path!);
+            // Our own copy by its full path, never one found elsewhere on the PC.
+            using var seven = new SevenZipExtractor.ArchiveFile(_path!, Path.Combine(AppContext.BaseDirectory, "x64", "7z.dll"));
             int n = 0;
             seven.Extract(entry =>
             {
                 if (_cancel.IsCancellationRequested) throw new OperationCanceledException();
                 Finish(all: false);
                 if (entry.IsFolder || entry.FileName == null || !slots.TryGetValue(entry.FileName.Replace('\\', '/'), out var slot) || slot.Task.IsCompleted) return null;
+                if (entry.Size > (ulong)MaxPage) return null;
                 string file = Path.Combine(dir, (n++).ToString("00000"));
                 waiting.Add((slot, file, (long)entry.Size));
                 return file;
@@ -282,9 +299,7 @@ public sealed class ArchiveBook : IDisposable
                 try
                 {
                     using var s = reader.OpenEntryStream();
-                    var ms = new MemoryStream(entry.Size is > 0 and < int.MaxValue ? (int)entry.Size : 0);
-                    s.CopyTo(ms);
-                    slot.TrySetResult(ms.Length == ms.Capacity ? ms.GetBuffer() : ms.ToArray()); // no second copy of the page
+                    slot.TrySetResult(ReadPage(s, entry.Size));
                 }
                 catch (Exception) { slot.TrySetResult(null); }
             }

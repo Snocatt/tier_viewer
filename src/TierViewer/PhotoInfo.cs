@@ -22,6 +22,7 @@ public static class PhotoInfo
         Place? where = null;
         try
         {
+            MagickSafe.Ready();
             using var image = new MagickImage();
             image.Ping(bytes); // headers and metadata only, no pixels
             if (image.GetExifProfile() is not { } exif) return (lines, null);

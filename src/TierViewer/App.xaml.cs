@@ -7,6 +7,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         PageDecoder.Mark("app startup");
+        AppInfo.LeaveStartFolder(e.Args); // first: nothing may be looked up in the opened file's folder
         Crash.Install(this); // unexpected errors: crash.log and a dialog instead of a silent close
         Backups.WaitForPrevious(e.Args); // a restart after a restore waits for the old copy to close
         // The uninstaller runs "tierp --unregister" to take the default-player entries out of Windows.

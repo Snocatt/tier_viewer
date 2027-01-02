@@ -59,7 +59,7 @@ The library database is `<library root>/.tags.json`, and existing user data must
 - **Licensing is open**: the default libmpv build is GPL, so shipping it makes TierViewer GPL
   (open source). Closed source would need an LGPL libmpv build. Ask the user before choosing.
   Don't present this as legal advice.
-- .NET 8 SDK (8.0.427) is installed; no Python. Ask before installing anything else, one install at a time.
+- .NET 10 SDK (10.0.405) is installed (the app moved from .NET 8 on 2027-01-02, after its support ended); no Python. Ask before installing anything else, one install at a time.
 
 ## How to work (the user cares about token cost)
 - Keep context lean. Grep before you read. Read file ranges, not whole files. Don't re-read files

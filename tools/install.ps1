@@ -17,6 +17,10 @@ if (-not (Test-Path (Join-Path $root 'lib\yt-dlp.exe')) -or -not (Test-Path (Joi
     & (Join-Path $PSScriptRoot 'get-ytdlp.ps1')
 }
 
+if (-not (Test-Path (Join-Path $root 'lib\7z.dll'))) {
+    & (Join-Path $PSScriptRoot 'get-7zip.ps1')
+}
+
 Get-Process tierp, TierViewer -ErrorAction SilentlyContinue | Where-Object Path -like '*\Programs\Tier*' | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
@@ -25,6 +29,10 @@ Start-Sleep -Milliseconds 500
 Write-Host "Building and installing to $target ..."
 dotnet publish $project -c Release -p:Platform=x64 -r win-x64 --self-contained true -o $target -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+
+# Left by older versions: a 32-bit 7z.dll that was never used.
+$x86 = Join-Path $target 'x86'
+if (Test-Path $x86) { Remove-Item $x86 -Recurse -Force }
 
 $exe = Join-Path $target 'tierp.exe'
 $startMenu = Join-Path $programs 'Tier Player.lnk'

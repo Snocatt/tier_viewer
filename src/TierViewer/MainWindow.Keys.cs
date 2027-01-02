@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         // Folders/files passed on the command line (or dropped onto the exe/shortcut) open right away.
         PageDecoder.Mark("loaded: begin");
-        var raw = Environment.GetCommandLineArgs().Skip(1).Concat(_shellPaths).ToList();
+        var raw = AppInfo.Args.Concat(_shellPaths).ToList();
         _shellPaths.Clear();
         var args = Modes.Paths(raw);
         // Light start: launched with pictures or comic archives only, the reader shows without the video engine,

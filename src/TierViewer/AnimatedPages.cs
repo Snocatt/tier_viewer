@@ -320,6 +320,7 @@ sealed class WebpFrames : FrameReader
             _at = (int)Math.Min(_b.Length, at + size + (size & 1));
             if (!frame || size < 24) continue;
             int x = U24(at) * 2, y = U24(at + 3) * 2, w = 1 + U24(at + 6), h = 1 + U24(at + 9), flags = _b[at + 15];
+            MagickSafe.Ready();
             using var image = new MagickImage(Still(_b.AsSpan(at + 16, (int)size - 16), w, h), new MagickReadSettings { Format = MagickFormat.WebP });
             var pixels = image.ToByteArray(MagickFormat.Bgra);
             if ((int)image.Width != w || (int)image.Height != h) return -1;
@@ -553,6 +554,7 @@ sealed class AllFrames : FrameReader
 
     public AllFrames(byte[] bytes, int w, int h)
     {
+        MagickSafe.Ready();
         using var all = new MagickImageCollection(bytes);
         all.Coalesce();
         long used = 0;

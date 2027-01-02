@@ -5,53 +5,66 @@ Tier Player is free software under the GNU General Public License, version 3
 (see LICENSE.txt). Source code: https://github.com/Snocatt/tier_viewer
 
 It ships with, or can download, the following programs. Each keeps its own
-license; their source code is available at the addresses below.
+license; their source code is available at the addresses below. The license texts
+are in the "licenses" folder beside the app (GPL version 3: LICENSE.txt).
+
+Source code of the GPL and LGPL programs: the exact versions are named below and
+can be downloaded free of charge from the addresses given. If an address no
+longer works, please say so at https://github.com/Snocatt/tier_viewer/issues.
 
 mpv / libmpv (libmpv-2.dll)
   Video playback engine. https://mpv.io  Source: https://github.com/mpv-player/mpv
   This build (shinchiro, https://github.com/shinchiro/mpv-winbuild-cmake) is
   licensed under the GNU GPL, version 2 or later, because it includes GPL parts
-  (FFmpeg and others). Using it is why Tier Player itself is GPL.
+  (FFmpeg and others), and is passed on under version 3. Using it is why Tier
+  Player itself is GPL.
+  Version: mpv commit afd386480, built by release 20261210 of mpv-winbuild-cmake,
+  whose build files name the source of every library inside.
 
 FFmpeg (ffmpeg.exe, "online video support" component)
   https://ffmpeg.org  Build: https://github.com/yt-dlp/FFmpeg-Builds
   GNU GPL, version 3 (GPL build). Source: https://git.ffmpeg.org/ffmpeg.git
+  Version: N-131284-g8283f1cbc9 (commit 8283f1cbc9), build of 2027-01-01. The build
+  repository holds the scripts that fetch the source of every library inside.
 
 yt-dlp (yt-dlp.exe, "online video support" component)
   https://github.com/yt-dlp/yt-dlp
   The Unlicense (public domain). The Windows build bundles Python and other
-  components under their own licenses, listed in yt-dlp's repository.
+  components under their own licenses, listed in yt-dlp.txt.
 
 Deno (deno.exe, "online video support" component)
   https://deno.com  Source: https://github.com/denoland/deno
-  MIT License, Copyright 2018-2026 the Deno authors.
+  MIT License, Copyright 2018-2026 the Deno authors (MIT.txt).
 
 .NET runtime and WPF
-  https://github.com/dotnet  MIT License, Copyright (c) .NET Foundation and Contributors.
+  https://github.com/dotnet  MIT License, Copyright (c) .NET Foundation and Contributors
+  (MIT.txt). Parts by others: dotnet-NOTICES.txt.
 
 Microsoft Edge WebView2 SDK (Microsoft.Web.WebView2.*.dll)
   https://aka.ms/webview2  Copyright (C) Microsoft Corporation.
   Licensed under the Microsoft WebView2 SDK license (BSD-style), which allows
-  redistribution of these files with applications.
+  redistribution of these files with applications: WebView2.txt.
 
 7-Zip library (x64\7z.dll)
   Unpacks solid 7z and RAR comic archives. https://www.7-zip.org
-  Copyright (C) 1999-2024 Igor Pavlov. GNU LGPL, version 2.1 or later; some
+  Copyright (C) 1999-2026 Igor Pavlov. GNU LGPL, version 2.1 or later; some
   parts are under the BSD 3-clause license, and the RAR code is under the GNU
   LGPL with the "unRAR license restriction" (it may not be used to build a
-  RAR-compatible archiver). Source: https://www.7-zip.org/download.html
+  RAR-compatible archiver): 7-Zip.txt, LGPL-2.1.txt. Version 26.07, unchanged.
+  Source: https://github.com/ip7z/7zip/releases/tag/26.07
 
 SevenZipExtractor (SevenZipExtractor.dll)
   .NET wrapper around 7z.dll. https://github.com/adoconnection/SevenZipExtractor
-  MIT License, Copyright (c) Alexander Selishchev.
+  MIT License, Copyright (c) 2017 Alexander Selishchev (MIT.txt).
 
 Magick.NET and ImageMagick (Magick.*.dll, pictures and comics)
   https://github.com/dlemstra/Magick.NET  Copyright 2013-2026 Dirk Lemstra.
-  Apache License 2.0. The bundled ImageMagick and image libraries have their own
+  Apache License 2.0 (Apache-2.0.txt). The bundled ImageMagick and image libraries have their own
   licenses, listed in Magick.NET-NOTICE.txt.
 
 SharpCompress (SharpCompress.dll, comic archives)
-  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) 2025 Adam Hathcock.
+  https://github.com/adamhathcock/sharpcompress  MIT License, Copyright (c) 2014 Adam Hathcock
+  (MIT.txt).
 
 gallery-dl (not included; downloaded only if you ask for it)
   https://github.com/mikf/gallery-dl  GNU GPL, version 2.
@@ -60,7 +73,7 @@ The Movie Database (TMDB)
   Optional tag search. This product uses the TMDB API but is not endorsed or
   certified by TMDB. https://www.themoviedb.org
 
-Other optional tag-search sources (R18.dev, rule34.xxx, rule34video, StashDB,
-YouTube, Dailymotion) are separate services with their own terms.
+Other optional sources for tags and videos (YouTube, Dailymotion, AniList,
+MangaDex, MyAnimeList and others) are separate services with their own terms.
 Tier Player is not affiliated with any of them. Keys for services that need one
 are entered by each user in Preferences; none are included.

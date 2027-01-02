@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -52,10 +52,15 @@
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-x64" Version="15.1.2" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
-    <PackageReference Include="SevenZipExtractor" Version="1.0.19" />
+    <!-- Without its own build files: they bring an old 7z.dll. Ours comes from tools/get-7zip.ps1 (below). -->
+    <PackageReference Include="SevenZipExtractor" Version="1.0.19" ExcludeAssets="build" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\lib\7z.dll" Condition="Exists('..\..\lib\7z.dll')">
+      <Link>x64\7z.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\..\lib\yt-dlp.exe" Condition="Exists('..\..\lib\yt-dlp.exe')">
       <Link>yt-dlp.exe</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

@@ -69,7 +69,13 @@ Source: "{#AppDir}\deno.exe"; DestDir: "{app}"; Flags: ignoreversion; Components
 Source: "{#AppDir}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: online
 Source: "{#Root}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\dist\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Files of older versions that this one no longer has (the 32-bit 7z.dll was never used).
+Type: filesandordirs; Name: "{app}\x86"
+Type: files; Name: "{app}\Magick.NET-NOTICE.txt"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

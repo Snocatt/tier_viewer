@@ -41,8 +41,8 @@
 <h2 id="install">1. Install</h2>
 <p>You need 64-bit Windows 10 or 11. Nothing else has to be installed first, and no administrator password is needed.</p>
 <ol>
-<li>Run the <code>TierPlayer-1.0.0-Setup</code> file you were given.</li>
-<li>Windows may say <b>"Windows protected your PC"</b>. This appears because the installer has no paid signing certificate. If you got the file from someone you trust, click <b>More info</b>, then <b>Run anyway</b>.</li>
+<li>Download the newest <code>TierPlayer-…-Setup</code> file from the <a href="https://github.com/Snocatt/tier_viewer/releases">download page</a> and run it.</li>
+<li>Windows may say <b>"Windows protected your PC"</b>. This appears because the installer has no paid signing certificate. If you downloaded it from the page above, click <b>More info</b>, then <b>Run anyway</b>.</li>
 <li>Accept the license and keep <b>Full installation</b>. It includes what YouTube and other online videos need.</li>
 <li>Start <b>Tier Player</b> from the Start menu.</li>
 </ol>
@@ -106,7 +106,7 @@
 <li>Open your profile → Settings → API and request a Developer key for personal use.</li>
 <li>Paste it into Preferences → Tags and tag search → TMDB API key.</li>
 </ol>
-<p class="muted">The same page has key boxes for some adult-only sites. Leave them empty if you don't use those sites. Search sources for adult content are off unless you turn them on.</p>
+<p class="muted">Search sources for adult content are off, and not shown, unless you turn them on.</p>
 
 <h2 id="watch">5. Watching</h2>
 <table>
@@ -165,8 +165,8 @@
 <li><kbd>Del</kbd> only takes a file off the list. <kbd>Shift</kbd>+<kbd>Del</kbd> moves the real file to the Recycle Bin.</li>
 <li>Ratings and tags are saved in a small hidden file, <code>.tags.json</code>, in the folder you opened. Copy it along when you move the folder to another PC.</li>
 <li>Settings and history are in <code>%APPDATA%\TierPlayer</code>, with a daily backup. Restore one in Preferences → Data and backup.</li>
-<li>Website keys such as TMDB are stored as plain text in that settings folder, so don't share the folder. AI keys are kept in Windows' own password store.</li>
-<li>To uninstall, use Windows Settings → Apps → Installed apps. Your ratings and settings stay, in case you come back.</li>
+<li>Keys for websites (TMDB) and AI services are kept encrypted in Windows' own password store, the Credential Manager. They are not in the settings folder, so enter them again on a new PC.</li>
+<li>To uninstall, use Windows Settings → Apps → Installed apps. Your ratings, settings and saved keys stay, in case you come back.</li>
 </ul>
 
 <h2 id="new">9. What's new since the first alpha (December 2026)</h2>

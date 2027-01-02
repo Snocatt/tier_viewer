@@ -50,7 +50,7 @@ public sealed partial class PreferencesWindow : Window
         AddPage("Playback", "재생 탐색 건너뛰기 이어보기 훑어보기 seek arrow skim resume", BuildPlayback());
         AddPage("Subtitles", "자막 번역 위스퍼 그래픽 온도 크기 whisper translate gpu size", BuildSubtitles());
         AddPage("Tiers", "티어 등급 색 이름 tier colour color name", BuildTiers());
-        AddPage("Tags and tag search", "태그 빠른 태그 검색 키 api key tmdb rule34 stashdb quick tag", BuildTags());
+        AddPage("Tags and tag search", "태그 빠른 태그 검색 키 api key tmdb quick tag" + (Settings.Current.ShowAdultSources ? " rule34 stashdb" : ""), BuildTags());
         AddPage("Library and Insight", "라이브러리 인사이트 홈 보류 명예의 전당 열기 추가 재생목록 home hold hall of fame trophy cover open add playlist", BuildLibrary());
         AddPage("Streaming", "스트리밍 다운로드 화질 youtube download quality", BuildStreaming());
         AddPage("AI", "인공지능 모델 키 서버 ollama gemini grok openai model provider", BuildAi());
@@ -174,12 +174,17 @@ public sealed partial class PreferencesWindow : Window
         _scroll.ScrollToTop();
     }
 
+    /// <summary>A row that shows and hides by itself: paging and search set the visibility of a page's direct children,
+    /// so it goes one level down, where they leave it alone.</summary>
+    static StackPanel Own(UIElement row) => new() { Children = { row } };
+
     /// <summary>All the words a row shows (labels, check boxes, buttons, list entries, tool tips).</summary>
     static string TextOf(DependencyObject e)
     {
         var parts = new List<string>();
         void Walk(object o)
         {
+            if (o != (object)e && o is UIElement { Visibility: Visibility.Collapsed }) return; // hidden by its own rule
             switch (o)
             {
                 case TextBlock t: parts.Add(t.Text); break;
@@ -224,11 +229,10 @@ public sealed partial class PreferencesWindow : Window
         _error.Text = "";
         var s = Settings.Current;
         if (!CheckPlayback() || !CheckTags() || !CheckLibrary() || !CheckSubtitles() || !CheckData()) return;
-        if (!SaveTiers(s) || !SaveAi(s)) return;
+        if (!SaveTiers(s) || !SaveAi(s) || !SaveTags(s)) return;
         SavePlayback(s);
         SaveLibrary(s);
         SaveSubtitles(s);
-        SaveTags(s);
         SaveStreaming(s);
         SaveData(s);
 

@@ -16,6 +16,7 @@
 알아두기
   - 등급과 태그는 연 폴더의 ".tags.json" 파일에 저장됩니다. 영상 파일 자체는 바뀌지 않습니다.
   - 설정은 %APPDATA%\TierPlayer 에 저장되고, 프로그램을 지워도 남습니다.
+  - 태그 검색과 AI 키는 Windows 자격 증명 관리자에 암호화되어 저장됩니다.
   - 유튜브 등 온라인 영상은 "온라인 영상 지원"(yt-dlp, Deno, ffmpeg)이 필요합니다.
     설치 때 뺐다면 처음 쓸 때 내려받을지 물어봅니다.
   - 기본 플레이어로 쓰려면: File > Preferences > General > "Set as default player"
@@ -37,6 +38,7 @@ Getting started
 Notes
   - Ratings and tags are saved in ".tags.json" in the opened folder. Media files are never changed.
   - Settings live in %APPDATA%\TierPlayer and stay after uninstalling.
+  - Keys for tag search and AI are kept encrypted in the Windows Credential Manager.
   - Online videos need "online video support" (yt-dlp, Deno, ffmpeg). If you left it out,
     the app offers to download it the first time.
 

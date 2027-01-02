@@ -112,6 +112,7 @@ public static class PageDecoder
         }
         try
         {
+            MagickSafe.Ready();
             var info = Hint(name) is { } format ? new MagickImageInfo(bytes, new MagickReadSettings { Format = format }) : new MagickImageInfo(bytes);
             return ((int)info.Width, (int)info.Height);
         }
@@ -247,6 +248,7 @@ public static class PageDecoder
 
     static MagickImage Read(byte[] bytes, string name)
     {
+        MagickSafe.Ready();
         if (Hint(name) is { } format)
             try { return new MagickImage(bytes, new MagickReadSettings { Format = format }); }
             catch (MagickException) { } // a wrong extension: let Magick look at the bytes

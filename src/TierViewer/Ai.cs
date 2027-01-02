@@ -263,10 +263,11 @@ public sealed class OpenAiClient : AiClient
     }
 }
 
-/// <summary>API keys in the Windows Credential Manager (generic credentials "TierPlayer:ai:&lt;provider&gt;"), never in settings.json.</summary>
+/// <summary>API keys in the Windows Credential Manager, which encrypts them for this Windows user, never in settings.json:
+/// generic credentials "TierPlayer:ai:&lt;provider&gt;", and "TierPlayer:tags:&lt;site&gt;" for tag search (<see cref="SiteKeys"/>).</summary>
 public static class Secrets
 {
-    static string Target(string provider) => $"{AppInfo.Id}:ai:{provider}";
+    static string Target(string name) => $"{AppInfo.SecretsId}:{(name.Contains(':') ? name : "ai:" + name)}";
 
     public static string? Get(string provider)
     {

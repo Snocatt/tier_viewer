@@ -23,8 +23,10 @@ original spec and data rules. State as of 2026-12-12. Work continued on branch `
 - Brand assets: `assets/brand` (tierp.ico, icon PNGs, wordmark, logo_wide), built from `assets/design2.0` by
   `tools/make-brand.ps1` (icon redrawn as vectors; 16-32 px are a simplified pixel-snapped variant). The exe,
   window and default-app registration all use `tierp.ico`; Help → About (`AboutWindow`) shows `logo_wide.png`.
-- Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net8.0-windows\tierp.exe`.
+- Debug build: `dotnet build src/TierViewer`. Output goes to `bin\Debug\net10.0-windows\tierp.exe`.
 - libmpv: `lib/libmpv-2.dll` (shinchiro x64 build, gitignored). `tools/get-libmpv.ps1` fetches it again.
+- .NET 10 since 2027-01-02 (.NET 8 support ended 2026-11-10). The published app carries the runtime, so build releases with the newest SDK patch.
+- 7-Zip: `lib/7z.dll` (pinned version and checksum in `tools/get-7zip.ps1`), copied to `x64\7z.dll`; the old one inside the SevenZipExtractor package is left out.
 - Install: `tools/install.ps1` publishes Release to `%LOCALAPPDATA%\Programs\TierPlayer` (tierp.exe), adds Win+R `tierp` (App Paths) and a
   Start menu shortcut. Run it in Sean's real terminal (Terminal panel, `run_in_terminal`). The app's
   own shell redirects %APPDATA%/%LOCALAPPDATA%. For the same reason you can't read Sean's real
@@ -792,6 +794,24 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
   tier); the next rating of any of them goes to all. `TierHistory` notes a replaced one as `copy`.
 - Tested: checks on a scratch library (hard links, plain copies, closed libraries, clear, undo/redo, old conflicts, renames) and end to
   end in a dev build with picture albums. Not tested: network drives, very large libraries.
+
+## Release readiness (2027-01-02)
+- Keys: tag search keys (TMDB, Rule34 user id + key, StashDB) moved from settings.json to the Credential Manager
+  (`SiteKeys.cs`, targets `TierPlayer:tags:*`; AI keys were already there as `TierPlayer:ai:*`). `SiteKeys.MoveOld` runs when settings load:
+  a key leaves the file only after it was read back; `.bak` and the old `%APPDATA%\TierViewer` copies are cleaned too. Debug builds with
+  `TIERP_DATA_DIR` use `TierPlayer-test:*`.
+- `AppInfo.LeaveStartFolder` (first line of OnStartup): file names on the command line are made absolute, then the current folder becomes the
+  app's own, so a program planted beside a downloaded video is never started. Use `AppInfo.Args`, not `Environment.GetCommandLineArgs`.
+- `MagickSafe.Ready()` before any use of Magick: only the reader's picture types are allowed (no SVG, MVG, MSL, PDF...). A new picture type has to
+  be added there as well as in `Volumes`.
+- `ArchiveBook.MaxPage` (512 MB): a page that unpacks to more is refused.
+- Preferences: a row that hides by itself must be wrapped with `Own(...)`; paging and search reset the visibility of direct children. Adult
+  site names, key boxes and the gallery option show only while "sources for adult content" is ticked.
+- Licenses: `licenses/` plus texts collected by `tools/build-installer.ps1` go to `<app>\licenses`. Update the versions in
+  `THIRD-PARTY-NOTICES.txt` whenever libmpv, ffmpeg or 7z.dll change.
+- Before each release: `dotnet list src/TierViewer package --vulnerable --include-transitive`, refresh `lib/` with the get-*.ps1 scripts
+  (delete ffmpeg.exe first, or it is kept).
+- `README.md` / `README.ko.md` are the public download page; `GUIDE-ko.html` matches the English guide again.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

@@ -23,6 +23,30 @@ public static class AppInfo
 #endif
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Id);
 
+    /// <summary>Start of the names in the Credential Manager. A debug build on a test data folder keeps its keys apart from the real ones.</summary>
+    public static string SecretsId =>
+#if DEBUG
+        Environment.GetEnvironmentVariable("TIERP_DATA_DIR") is { Length: > 0 } ? Id + "-test" :
+#endif
+        Id;
+
+    /// <summary>The command line, with file names made absolute (see <see cref="LeaveStartFolder"/>).</summary>
+    public static string[] Args { get; private set; } = [];
+
+    /// <summary>
+    /// Opening a file from Explorer starts the app with that file's folder as the current one, and Windows looks there
+    /// for programs and libraries named without a path: a planted "explorer.exe" beside a downloaded video would run.
+    /// So the file names given are made absolute and the app moves to its own folder before anything else happens.
+    /// </summary>
+    public static void LeaveStartFolder(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+            try { if (!args[i].Contains("://") && (File.Exists(args[i]) || Directory.Exists(args[i]))) args[i] = Path.GetFullPath(args[i]); }
+            catch (Exception) { }
+        Args = args;
+        try { Environment.CurrentDirectory = AppContext.BaseDirectory; } catch (Exception) { }
+    }
+
     /// <summary>The first run after the rename copies %APPDATA%\TierViewer into the new folder.
     /// The old folder stays as it is, as a fallback.</summary>
     public static void MigrateData()

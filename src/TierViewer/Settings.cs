@@ -85,13 +85,12 @@ public sealed class Settings
     public string TagKeys { get; set; } = Config.TagSpec;
     /// <summary>Command -> keys, only where the user changed the default.</summary>
     public Dictionary<string, List<string>> Hotkeys { get; set; } = new();
-    /// <summary>TMDB API key (v3 key or v4 read access token) for tag search. Empty = TMDB off.</summary>
-    public string TmdbKey { get; set; } = "";
-    /// <summary>rule34.xxx account user id and API key for tag search.</summary>
-    public string Rule34UserId { get; set; } = "";
-    public string Rule34ApiKey { get; set; } = "";
-    /// <summary>StashDB API key for tag search (Western scenes).</summary>
-    public string StashDbKey { get; set; } = "";
+    // Tag search keys as older versions kept them, in plain text. They move to the Credential Manager at the first
+    // start (SiteKeys.MoveOld) and are then no longer written here. Use SiteKeys to read them.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? TmdbKey { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Rule34UserId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Rule34ApiKey { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? StashDbKey { get; set; }
     /// <summary>Default AI provider (<see cref="Ai.Providers"/> id; "none" = AI off). API keys live in the Credential Manager.</summary>
     public string AiProvider { get; set; } = Ai.None;
     /// <summary>Per provider: chosen model and server address (empty = the provider's default).</summary>
@@ -270,6 +269,7 @@ public sealed class Settings
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new();
                 s.Existing = true;
                 if (!s.KeysAd) s.MoveKeysAd();
+                SiteKeys.MoveOld(s);
                 return s;
             }
         }

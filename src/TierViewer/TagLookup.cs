@@ -141,7 +141,7 @@ public sealed class TmdbProvider : ITagProvider
 {
     const string Base = "https://api.themoviedb.org/3/";
     public string Name => L.T("taglookup.Movies & TV (TMDB)", "Movies & TV (TMDB)");
-    static string Key => Settings.Current.TmdbKey?.Trim() ?? "";
+    static string Key => SiteKeys.Get(SiteKeys.Tmdb);
     public string? Unavailable => Key == "" ? L.T("taglookup.Add a free TMDB API key in Preferences → Tag sea", "Add a free TMDB API key in Preferences → Tag search (themoviedb.org/settings/api).") : null;
     public int? Year { get; set; }
     public bool TvHint { get; set; }
@@ -256,11 +256,11 @@ public sealed class Rule34Provider : ITagProvider
     const string Base = "https://api.rule34.xxx/index.php?page=dapi&q=index&json=1";
     public string Name => L.T("taglookup.Rule34 videos (rule34.xxx)", "Rule34 videos (rule34.xxx)");
     // The site shows the credentials as "&api_key=…&user_id=…"; that whole line may be pasted into either box.
-    static string Both => (Settings.Current.Rule34UserId ?? "") + "&" + (Settings.Current.Rule34ApiKey ?? "");
+    static string Both => SiteKeys.Get(SiteKeys.Rule34User) + "&" + SiteKeys.Get(SiteKeys.Rule34);
     static string Pick(string name, string? plain) =>
         Regex.Match(Both, name + @"=([^&\s]+)") is { Success: true } m ? m.Groups[1].Value : plain?.Trim() ?? "";
-    static string User => Pick("user_id", Settings.Current.Rule34UserId);
-    static string Key => Pick("api_key", Settings.Current.Rule34ApiKey);
+    static string User => Pick("user_id", SiteKeys.Get(SiteKeys.Rule34User));
+    static string Key => Pick("api_key", SiteKeys.Get(SiteKeys.Rule34));
     public string? Unavailable =>
         User == "" || Key == "" ? L.T("taglookup.Rule34 needs a free rule34.xxx account: add its", "Rule34 needs a free rule34.xxx account: add its user id and API key in Preferences → Tag search.")
         : !User.All(char.IsAsciiDigit) ? L.F("taglookup.The Rule34 user id is a number (shown as user_id", "The Rule34 user id is a number (shown as user_id= next to the API key), not the login name \"{0}\".", User)
@@ -608,7 +608,7 @@ public sealed class StashDbProvider : ITagProvider
 {
     const string Url = "https://stashdb.org/graphql";
     public string Name => L.T("taglookup.Western scenes (StashDB)", "Western scenes (StashDB)");
-    static string Key => Settings.Current.StashDbKey?.Trim() ?? "";
+    static string Key => SiteKeys.Get(SiteKeys.StashDb);
     public string? Unavailable => Key == "" ? L.T("taglookup.StashDB needs a free account: stashdb.org → your", "StashDB needs a free account: stashdb.org → your profile → API key, then Preferences → Tag search.") : null;
     public string FilePath { get; set; } = "";
     public TimeSpan? Length { get; set; }

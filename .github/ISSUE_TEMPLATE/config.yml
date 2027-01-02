@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: GitHub 계정 없이 비공개로 보내기 / Private feedback form
+    url: https://docs.google.com/forms/d/e/1FAIpQLSf5OKcFi5wzN3RxXZJV4T-GDUMI5Ltz04uHzz1lpvLv0edpzQ/viewform
+    about: 계정이 필요 없고 개발자만 봅니다. / No account needed; only the developer reads it.

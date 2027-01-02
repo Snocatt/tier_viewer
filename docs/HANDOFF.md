@@ -822,9 +822,9 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
 
 ## Feedback channels (2027-01-02)
 - GitHub issue forms: `.github/ISSUE_TEMPLATE` (bug_report.yml, feature_request.yml, Korean and English in one form). GitHub reads them from main only.
-- Google Form: made by `tools/make-feedback-form.gs` (run in Sean's Google account): no sign-in, no e-mail collection.
+- Google Form in Sean's Google account (made by hand, 2027-01-02): open to anyone with the link, no sign-in, no e-mail collection. Answers are in the form's Responses tab.
 - App: Help > Send feedback (`FeedbackWindow.cs`, command `feedback`). It only opens web pages; the app and Windows versions go in the link
-  (`version=` is the id of the issue forms' version field, so keep that id). `FormUrl` / `FormVersionField` hold the Google Form; empty hides its button.
+  (`version=` is the id of the issue forms' version field, so keep that id). `FormUrl` / `FormVersionField` hold the Google Form's address and its version question; if that question is deleted and made again its number changes.
 - Issues are public and the log can hold file names: keep the privacy notes in all three places.
 
 ## Untested / known gaps

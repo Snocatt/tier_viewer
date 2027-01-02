@@ -51,7 +51,7 @@ The full guide opens from **Help → User guide** in the app.
 
 ## Problems and ideas
 
-[Open an issue](https://github.com/Snocatt/tier_viewer/issues) and say what you were doing. If the app showed an error, `%APPDATA%\TierPlayer\crash.log` helps. Look through it first, because it can contain file names.
+Fill in the [feedback form](https://docs.google.com/forms/d/e/1FAIpQLSf5OKcFi5wzN3RxXZJV4T-GDUMI5Ltz04uHzz1lpvLv0edpzQ/viewform) (no account needed, only the developer reads it) or [open an issue](https://github.com/Snocatt/tier_viewer/issues/new/choose) on GitHub (public). Korean and English are both fine; for a bug, say what you were doing. If the app showed an error, `%APPDATA%\TierPlayer\crash.log` helps. Look through it first, because it can contain file names.
 
 ## Build it yourself
 

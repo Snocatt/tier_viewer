@@ -13,9 +13,9 @@ namespace TierViewer;
 public sealed class FeedbackWindow : Window
 {
     /// <summary>The public Google Form (no sign-in). Empty hides its button.</summary>
-    const string FormUrl = "";
+    const string FormUrl = "https://docs.google.com/forms/d/e/1FAIpQLSf5OKcFi5wzN3RxXZJV4T-GDUMI5Ltz04uHzz1lpvLv0edpzQ/viewform";
     /// <summary>The form's version question, filled in through the link ("entry.123456").</summary>
-    const string FormVersionField = "";
+    const string FormVersionField = "entry.597172865";
 
     static string Versions
     {

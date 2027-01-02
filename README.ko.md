@@ -51,7 +51,7 @@
 
 ## 문제와 제안
 
-[이슈](https://github.com/Snocatt/tier_viewer/issues)에 무엇을 하던 중이었는지 적어 주세요. 오류 창이 떴다면 `%APPDATA%\TierPlayer\crash.log`가 도움이 됩니다. 파일 이름이 들어 있을 수 있으니 올리기 전에 한번 읽어 보세요.
+[의견 양식](https://docs.google.com/forms/d/e/1FAIpQLSf5OKcFi5wzN3RxXZJV4T-GDUMI5Ltz04uHzz1lpvLv0edpzQ/viewform)(계정 필요 없음, 개발자만 봄)이나 GitHub [이슈](https://github.com/Snocatt/tier_viewer/issues/new/choose)(누구나 볼 수 있음)에 적어 주세요. 버그라면 무엇을 하던 중이었는지도 알려 주세요. 오류 창이 떴다면 `%APPDATA%\TierPlayer\crash.log`가 도움이 됩니다. 파일 이름이 들어 있을 수 있으니 올리기 전에 한번 읽어 보세요.
 
 ## 라이선스
 

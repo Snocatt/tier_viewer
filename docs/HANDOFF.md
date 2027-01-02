@@ -4,8 +4,8 @@ The app is **Tier Player** (exe `tierp.exe`), renamed from TierViewer on 2026-12
 `AppInfo.cs` (Name, Id = "TierPlayer", DataDir); the exe name is AssemblyName in the .csproj. The code
 namespace, project folder `src/TierViewer`, local folder and GitHub repo keep the old name.
 
-Read this before starting a new thread. It saves re-reading the code. CLAUDE.md still holds the
-original spec and data rules. State as of 2026-12-12. Work continued on branch `claude/project-thread-h8di0p` (from `feat/ui-mockup`).
+This is the reference for every feature, not something to read whole: start with `dt resume` (see CLAUDE.md), then grep here
+and read the section you need. CLAUDE.md still holds the original spec and data rules. State as of 2026-12-12. Work continued on branch `claude/project-thread-h8di0p` (from `feat/ui-mockup`).
 
 ## Working with Sean
 - Reply in **Korean**: short and plain. Code, comments, commits and docs are in English.

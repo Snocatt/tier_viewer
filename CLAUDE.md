@@ -1,6 +1,16 @@
 # TierViewer — project instructions
 
-**Start here:** `docs/HANDOFF.md` has the current state, features, hotkeys, key files and Sean's standing rules.
+**Start here:** run `dt resume` (one screen: state, next step, what to read). `docs/HANDOFF.md` holds the details of every
+feature: grep it and read only the section you need. Without `dt`, read its "Working with Sean" section and the one for your task.
+
+## dev-toolkit (`dt`)
+On Sean's PC `dt` is on the PATH (else `C:\AI\DevToolkit\dt.cmd`). Run it from your own worktree.
+- Find code: `dt map <words>` (feature to files and lines, from `docs/CODEMAP.md`), `dt find <name>`, `dt ctx <name>`. `dt decisions <words>` before reopening a choice.
+- After a verified change, ONE command: `dt finish --title "..." --summary "..." --next "..."`. It builds, writes the status and commits.
+  The build is the only automatic check, so try the change in the app first. Add `--trailer "..."` for attribution lines.
+- **It does not push.** This repository is public: pushing needs Sean's yes each time. After the yes: the same command with `--push` (branch and PR; it never pushes `main`).
+- The title and summary become public with the commit: no personal details. Next steps, status and decisions stay in `C:\Tier Viewer\.dt` (not in Git); add a new decision of Sean's there, in `DECISIONS.md`, as one line.
+- A new source file needs a row in `docs/CODEMAP.md`. Update `docs/HANDOFF.md` only where a feature's details changed.
 
 ## What this is
 TierViewer is a standalone Windows video/comic player for **watching and rating at the same time**:

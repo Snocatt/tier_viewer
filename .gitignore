@@ -488,3 +488,6 @@ lib/
 
 # Installer output (tools/build-installer.ps1)
 dist/
+
+# Local status and decisions of dev-toolkit (never in this public repository)
+.dt/

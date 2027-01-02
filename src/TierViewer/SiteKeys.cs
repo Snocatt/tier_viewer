@@ -48,12 +48,16 @@ public static class SiteKeys
         s.StashDbKey = Move(StashDb, s.StashDbKey);
         s.Save();
         if (s.TmdbKey != null || s.Rule34UserId != null || s.Rule34ApiKey != null || s.StashDbKey != null) return;
-        // Older copies of the file hold the same keys: the .bak beside it, and the folder from before the rename.
-        Clean(Settings.FilePath + ".bak");
+        // Older copies of the file hold the same keys: the .bak and others beside it, and the folder from before the rename.
+        CleanCopies(AppInfo.DataDir);
         if (AppInfo.SecretsId != AppInfo.Id) return; // a test run leaves real folders alone
-        var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer", "settings.json");
-        Clean(old);
-        Clean(old + ".bak");
+        CleanCopies(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TierViewer"));
+    }
+
+    static void CleanCopies(string folder)
+    {
+        try { foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder, "settings.json*") : []) Clean(file); }
+        catch (Exception ex) { Crash.Log("looking for old settings files", ex); }
     }
 
     /// <summary>Null when the key is safe (or there was none), else the key.</summary>

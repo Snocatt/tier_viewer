@@ -102,7 +102,14 @@ Type: files; Name: "{app}\yt-dlp.exe"
 Type: files; Name: "{app}\yt-dlp.exe.old"
 Type: files; Name: "{app}\deno.exe"
 Type: files; Name: "{app}\ffmpeg.exe"
-Type: filesandordirs; Name: "{localappdata}\TierPlayer\tools"
+; Only what the app fetched itself: people also keep Faster-Whisper-XXL and its models in this folder.
+Type: files; Name: "{localappdata}\TierPlayer\tools\yt-dlp.exe"
+Type: files; Name: "{localappdata}\TierPlayer\tools\yt-dlp.exe.old"
+Type: files; Name: "{localappdata}\TierPlayer\tools\deno.exe"
+Type: files; Name: "{localappdata}\TierPlayer\tools\ffmpeg.exe"
+Type: files; Name: "{localappdata}\TierPlayer\tools\gallery-dl.exe"
+Type: files; Name: "{app}\gallery-dl.exe"
+Type: dirifempty; Name: "{localappdata}\TierPlayer\tools"
 Type: filesandordirs; Name: "{app}\tierp.exe.WebView2"
 
 [Code]

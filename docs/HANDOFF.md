@@ -812,6 +812,13 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
 - Before each release: `dotnet list src/TierViewer package --vulnerable --include-transitive`, refresh `lib/` with the get-*.ps1 scripts
   (delete ffmpeg.exe first, or it is kept).
 - `README.md` / `README.ko.md` are the public download page; `GUIDE-ko.html` matches the English guide again.
+- Installer: until 2027-01-01 the uninstaller deleted all of `%LOCALAPPDATA%\TierPlayer\tools`, Faster-Whisper-XXL included. Now only the
+  tools the app fetched go. `UninstallLogMode=overwrite` is needed for updates: by default Inno appends to the old log and the old rule lives on
+  (checked with a dummy installer). New subfolders in the package must be added to `[Dirs]`.
+- Install test (2027-01-02, silent, into a folder with a space in its name): install, start, play a video, uninstall all fine; library, settings
+  and Faster-Whisper stayed. Testing from the Claude app's shell is only half isolated: the registry, settings.json and library.json are private
+  copies, but Start menu shortcuts and `%APPDATA%\TierPlayer\backups` are the real ones. Back them up first. Never run an old installer's
+  uninstaller on Sean's PC.
 
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,

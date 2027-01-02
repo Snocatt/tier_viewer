@@ -34,6 +34,9 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+; Installers up to 2027-01-01 told their uninstaller to delete the whole tools folder (with Faster-Whisper-XXL in it).
+; Appending to that log, the default, would keep the rule alive after an update.
+UninstallLogMode=overwrite
 VersionInfoVersion={#AppNumVersion}
 
 [Languages]
@@ -71,6 +74,27 @@ Source: "{#Root}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\dist\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[Dirs]
+; After an update the folders already existed, so without this the uninstaller would leave them behind empty.
+Name: "{app}\cs"; Flags: uninsalwaysuninstall
+Name: "{app}\de"; Flags: uninsalwaysuninstall
+Name: "{app}\es"; Flags: uninsalwaysuninstall
+Name: "{app}\fr"; Flags: uninsalwaysuninstall
+Name: "{app}\it"; Flags: uninsalwaysuninstall
+Name: "{app}\ja"; Flags: uninsalwaysuninstall
+Name: "{app}\ko"; Flags: uninsalwaysuninstall
+Name: "{app}\pl"; Flags: uninsalwaysuninstall
+Name: "{app}\pt-BR"; Flags: uninsalwaysuninstall
+Name: "{app}\ru"; Flags: uninsalwaysuninstall
+Name: "{app}\tr"; Flags: uninsalwaysuninstall
+Name: "{app}\zh-Hans"; Flags: uninsalwaysuninstall
+Name: "{app}\zh-Hant"; Flags: uninsalwaysuninstall
+Name: "{app}\runtimes"; Flags: uninsalwaysuninstall
+Name: "{app}\runtimes\win-x64"; Flags: uninsalwaysuninstall
+Name: "{app}\runtimes\win-x64\native"; Flags: uninsalwaysuninstall
+Name: "{app}\x64"; Flags: uninsalwaysuninstall
+Name: "{app}\licenses"; Flags: uninsalwaysuninstall
 
 [InstallDelete]
 ; Files of older versions that this one no longer has (the 32-bit 7z.dll was never used).
@@ -111,6 +135,7 @@ Type: files; Name: "{localappdata}\TierPlayer\tools\gallery-dl.exe"
 Type: files; Name: "{app}\gallery-dl.exe"
 Type: dirifempty; Name: "{localappdata}\TierPlayer\tools"
 Type: filesandordirs; Name: "{app}\tierp.exe.WebView2"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 function FullType(Param: String): String;

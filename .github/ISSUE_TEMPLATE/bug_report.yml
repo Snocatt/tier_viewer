@@ -1,0 +1,49 @@
+name: 버그 신고 / Bug report
+description: 앱이 이상하게 동작할 때 / Something doesn't work as it should
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        한국어나 영어로 편하게 적어 주세요. **이 글은 누구나 볼 수 있습니다.** 파일 이름, 폴더 경로, 화면 캡처에 보이고 싶지 않은 내용이 있으면 지우거나 가려 주세요.
+
+        Write in Korean or English. **Everyone can read this page.** Remove or cover file names, folder paths and anything in screenshots that you want to keep private.
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요? / What happened?
+      description: 원래 어떻게 되어야 하는지도 적어 주세요. / Also say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 어떻게 하면 다시 생기나요? / How can it be repeated?
+      description: 모르면 비워 두세요. / Leave it empty if you don't know.
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: input
+    id: version
+    attributes:
+      label: 버전 / Version
+      description: 도움말 → Tier Player 정보에 있습니다. / See Help → About Tier Player.
+      placeholder: Tier Player 1.0.0, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 화면 캡처나 오류 기록 / Screenshots or error log
+      description: |
+        오류 창이 떴다면 `%APPDATA%\TierPlayer\crash.log`의 마지막 부분이 도움이 됩니다. 파일 이름과 Windows 사용자 이름이 들어 있을 수 있으니 먼저 읽어 보세요.
+        If the app showed an error, the end of `%APPDATA%\TierPlayer\crash.log` helps. Read it first: it can contain file names and your Windows user name.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: 올리기 전 확인 / Before you post
+      options:
+        - label: 공개하고 싶지 않은 내용이 없는지 확인했습니다. / I checked that nothing private is included.
+          required: true

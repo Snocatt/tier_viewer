@@ -820,6 +820,13 @@ Sean uses the app as the default image viewer and watches a folder while ComfyUI
   copies, but Start menu shortcuts and `%APPDATA%\TierPlayer\backups` are the real ones. Back them up first. Never run an old installer's
   uninstaller on Sean's PC.
 
+## Feedback channels (2027-01-02)
+- GitHub issue forms: `.github/ISSUE_TEMPLATE` (bug_report.yml, feature_request.yml, Korean and English in one form). GitHub reads them from main only.
+- Google Form: made by `tools/make-feedback-form.gs` (run in Sean's Google account): no sign-in, no e-mail collection.
+- App: Help > Send feedback (`FeedbackWindow.cs`, command `feedback`). It only opens web pages; the app and Windows versions go in the link
+  (`version=` is the id of the issue forms' version field, so keep that id). `FormUrl` / `FormVersionField` hold the Google Form; empty hides its button.
+- Issues are public and the log can hold file names: keep the privacy notes in all three places.
+
 ## Untested / known gaps
 - Not tested by Claude because the tools can't send these keys: right Ctrl seeks, number pad keys,
   and Num / quick tag. Sean should try them.

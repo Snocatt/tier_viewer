@@ -80,7 +80,7 @@ public static class Crash
             _showing = true;
             var msg = L.T("crash.message", "Sorry, Tier Player ran into an unexpected problem.") + "\n\n"
                 + (ex?.Message ?? "") + "\n\n"
-                + L.F("crash.saved", "The details were saved to:\n{0}\nSending this file with a bug report helps fix it.", LogPath);
+                + L.F("crash.saved", "The details were saved to:\n{0}\nYou can report it from Help › Send feedback. Read this file before sharing it: it can contain file names.", LogPath);
             if (canContinue)
             {
                 msg += "\n\n" + L.T("crash.ask", "Keep using Tier Player? (Yes: keep going, No: close it)");
